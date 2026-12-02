@@ -14,6 +14,10 @@
   <strong>A desktop music library builder that turns Spotify, YouTube Music, Apple Music, Amazon Music, Tidal, Qobuz, and Deezer links into a fully tagged local library in FLAC, ALAC, AAC, or MP3.</strong>
 </p>
 
+<h3 align="center">
+  Want a player too? <a href="https://github.com/anandprtp/Antra-Go">Antra-GO</a> plays lossless and hi-res, made for Antra's supporters
+</h3>
+
 <p align="center">
   <a href="https://github.com/anandprtp/Antra/releases"><img src="https://img.shields.io/github/v/release/anandprtp/Antra?color=0ea5e9&label=latest&style=flat-square&labelColor=0d1117"/></a>
   <img src="https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-supported-0ea5e9?style=flat-square&labelColor=0d1117"/>
