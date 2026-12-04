@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -59,7 +61,7 @@ func TestTooManyDevices(t *testing.T) {
 	a, fk := testApp(t)
 	fk.MaxDevices = 0
 	r := a.SignInPoll("dc")
-	if r.Status != "error" || !strings.Contains(r.Error, "1h0m0s") {
+	if r.Status != "error" || !strings.Contains(r.Error, "about 1 hour") || strings.Contains(r.Error, "0s") {
 		t.Fatalf("want the wait time in the message: %+v", r)
 	}
 	if a.AccountStatus().SignedIn {
@@ -130,5 +132,51 @@ func TestSignInStartError(t *testing.T) {
 	}
 	if c := a.SignInStart(); c.UserCode != "AB-CD" || c.Interval != 5 || c.Error != "" {
 		t.Fatalf("%+v", c)
+	}
+}
+
+func TestHumanWait(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		0: "try again later", 3 * time.Minute: "a few minutes", 30 * time.Minute: "about 30 minutes",
+		time.Hour: "about 1 hour", 5 * time.Hour: "about 5 hours",
+	} {
+		if got := humanWait(d); !strings.Contains(got, want) || strings.Contains(got, "0s") {
+			t.Errorf("%v: %q", d, got)
+		}
+	}
+}
+
+func TestTransientMeErrorKeepsSession(t *testing.T) {
+	a, fk := testApp(t)
+	a.SignInPoll("dc")
+	fk.Force["/go/v1/free/me"] = &freelanetest.Forced{Status: 503, Kind: "unavailable"}
+	st := a.AccountStatus()
+	if !st.SignedIn || st.UsageKnown {
+		t.Fatalf("%+v", st)
+	}
+	for _, f := range []string{"session.json", "at.json"} {
+		if _, err := os.Stat(filepath.Join(a.acc.dir, f)); err != nil {
+			t.Fatalf("%s lost: %v", f, err)
+		}
+	}
+	delete(fk.Force, "/go/v1/free/me")
+	if st := a.AccountStatus(); !st.SignedIn || !st.UsageKnown {
+		t.Fatalf("%+v", st)
+	}
+}
+
+func TestRevokedClearsAT(t *testing.T) {
+	a, fk := testApp(t)
+	a.SignInPoll("dc")
+	fk.RevokeAll()
+	a.AccountStatus()
+	if _, err := a.acc.store.LoadAT(); err == nil {
+		t.Fatal("at.json kept after revoke")
+	}
+}
+
+func TestDeviceName(t *testing.T) {
+	if deviceName("", errors.New("x")) != "Antra" || deviceName("", nil) != "Antra" || deviceName("pc", nil) != "Antra on pc" {
+		t.Fatal("device name")
 	}
 }

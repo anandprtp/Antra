@@ -35,7 +35,8 @@ type AccountStatus struct {
 	SignedIn     bool   `json:"signedIn"`
 	TracksToday  int    `json:"tracksToday"`
 	TracksPerDay int    `json:"tracksPerDay"`
-	ResetsAt     string `json:"resetsAt"` // next UTC midnight, RFC 3339
+	UsageKnown   bool   `json:"usageKnown"` // false when the counts could not be fetched
+	ResetsAt     string `json:"resetsAt"`   // next UTC midnight, RFC 3339
 }
 
 // accountState is created lazily so a broken config dir shows up as a sign-in error, not a crash.
@@ -111,17 +112,38 @@ func (a *App) SignInPoll(code string) SignInResult {
 	if err != nil {
 		return SignInResult{Status: "error", Error: err.Error()}
 	}
-	host, _ := os.Hostname()
-	if err := s.lane.Activate(ctx, at, "Antra on "+host); err != nil {
+	host, herr := os.Hostname()
+	if err := s.lane.Activate(ctx, at, deviceName(host, herr)); err != nil {
 		return SignInResult{Status: "error", Error: activateMessage(err)}
 	}
 	return SignInResult{Status: "signed_in"}
 }
 
+func deviceName(host string, err error) string {
+	if err != nil || host == "" {
+		return "Antra"
+	}
+	return "Antra on " + host
+}
+
+func humanWait(d time.Duration) string {
+	switch {
+	case d <= 0:
+		return "try again later"
+	case d < 10*time.Minute:
+		return "try again in a few minutes"
+	case d < 45*time.Minute:
+		return fmt.Sprintf("try again in about %d minutes", int(d.Minutes()))
+	case d < 90*time.Minute:
+		return "try again in about 1 hour"
+	}
+	return fmt.Sprintf("try again in about %d hours", int((d + 30*time.Minute).Hours()))
+}
+
 func activateMessage(err error) string {
 	var le *freelane.LimitError
 	if errors.As(err, &le) && le.Kind == "too_many_devices" {
-		return fmt.Sprintf("This account is already signed in on the maximum number of devices. Remove one on the website, or try again in %s.", le.RetryAfter.Round(time.Minute))
+		return "This account is already signed in on the maximum number of devices. Remove one on the website, or " + humanWait(le.RetryAfter) + "."
 	}
 	if errors.Is(err, freelane.ErrClock) {
 		return err.Error()
@@ -164,10 +186,12 @@ func (a *App) AccountStatus() AccountStatus {
 	}
 	me, err := s.lane.Me(a.context())
 	if errors.Is(err, freelane.ErrSignedOut) {
-		return st // revoked: the client already cleared the session, so we do not retry
+		os.Remove(filepath.Join(s.dir, "at.json")) // revoked: session already cleared by the client; no retry
+		return st
 	}
 	st.SignedIn = true
 	if err == nil {
+		st.UsageKnown = true
 		st.TracksToday, st.TracksPerDay = me.Usage.TracksToday, me.Usage.TracksPerDay
 	}
 	return st

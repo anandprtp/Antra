@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import { startSignIn, pollSignIn, openSignInPage } from '../lib/account'
 
   let { onsignedin }: { onsignedin: () => void } = $props()
@@ -7,6 +8,8 @@
   let message = $state('')
   let waiting = $state(false)
   let timer: ReturnType<typeof setTimeout> | undefined
+
+  onDestroy(() => clearTimeout(timer))
 
   async function begin() {
     clearTimeout(timer)
