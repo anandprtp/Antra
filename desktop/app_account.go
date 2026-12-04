@@ -1,0 +1,186 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/anandprtp/Antra/desktop/internal/account"
+	"github.com/anandprtp/Antra/desktop/internal/devicekey"
+	"github.com/anandprtp/Antra/desktop/internal/freelane"
+)
+
+const gatewayURL = "https://go.anandserver.cfd"
+
+// SignInCode is what the sign-in screen shows. Error is set when sign-in could not start.
+type SignInCode struct {
+	DeviceCode string `json:"deviceCode"`
+	UserCode   string `json:"userCode"`
+	VerifyURL  string `json:"verifyUrl"`
+	Interval   int    `json:"interval"`
+	ExpiresIn  int    `json:"expiresIn"`
+	Error      string `json:"error"`
+}
+
+// SignInResult.Status: pending | slow_down | signed_in | denied | expired | error.
+type SignInResult struct {
+	Status string `json:"status"`
+	Error  string `json:"error"`
+}
+
+type AccountStatus struct {
+	SignedIn     bool   `json:"signedIn"`
+	TracksToday  int    `json:"tracksToday"`
+	TracksPerDay int    `json:"tracksPerDay"`
+	ResetsAt     string `json:"resetsAt"` // next UTC midnight, RFC 3339
+}
+
+// accountState is created lazily so a broken config dir shows up as a sign-in error, not a crash.
+type accountState struct {
+	dir   string
+	store *freelane.Store
+	lane  *freelane.Client
+}
+
+func newAccountState(base, dir string) (*accountState, error) {
+	key, _, err := devicekey.LoadOrCreate(dir)
+	if err != nil {
+		return nil, err
+	}
+	st := freelane.NewStore(dir)
+	return &accountState{dir: dir, store: st, lane: freelane.New(base, key, st)}, nil
+}
+
+func (a *App) acct() (*accountState, error) {
+	a.acctMu.Lock()
+	defer a.acctMu.Unlock()
+	if a.acc == nil {
+		cfg, err := os.UserConfigDir()
+		if err != nil {
+			return nil, err
+		}
+		if a.acc, err = newAccountState(gatewayURL, filepath.Join(cfg, "Antra")); err != nil {
+			return nil, err
+		}
+	}
+	return a.acc, nil
+}
+
+func (a *App) context() context.Context {
+	if a.ctx != nil {
+		return a.ctx
+	}
+	return context.Background()
+}
+
+func (a *App) SignInStart() SignInCode {
+	start := a.startLogin
+	if start == nil {
+		start = account.StartLogin
+	}
+	c, err := start(a.context())
+	if err != nil {
+		return SignInCode{Error: "Could not reach the Antra website: " + err.Error()}
+	}
+	return SignInCode{c.DeviceCode, c.UserCode, c.VerifyURL, c.Interval, c.ExpiresIn, ""}
+}
+
+func (a *App) SignInPoll(code string) SignInResult {
+	poll := a.pollLogin
+	if poll == nil {
+		poll = account.Poll
+	}
+	ctx := a.context()
+	at, err := poll(ctx, code)
+	switch {
+	case errors.Is(err, account.ErrPending):
+		return SignInResult{Status: "pending"}
+	case errors.Is(err, account.ErrSlowDown):
+		return SignInResult{Status: "slow_down"}
+	case errors.Is(err, account.ErrDenied):
+		return SignInResult{Status: "denied", Error: "Sign-in was denied."}
+	case errors.Is(err, account.ErrExpired):
+		return SignInResult{Status: "expired", Error: "The sign-in code expired. Start again."}
+	case err != nil:
+		return SignInResult{Status: "error", Error: err.Error()}
+	}
+	s, err := a.acct()
+	if err != nil {
+		return SignInResult{Status: "error", Error: err.Error()}
+	}
+	host, _ := os.Hostname()
+	if err := s.lane.Activate(ctx, at, "Antra on "+host); err != nil {
+		return SignInResult{Status: "error", Error: activateMessage(err)}
+	}
+	return SignInResult{Status: "signed_in"}
+}
+
+func activateMessage(err error) string {
+	var le *freelane.LimitError
+	if errors.As(err, &le) && le.Kind == "too_many_devices" {
+		return fmt.Sprintf("This account is already signed in on the maximum number of devices. Remove one on the website, or try again in %s.", le.RetryAfter.Round(time.Minute))
+	}
+	if errors.Is(err, freelane.ErrClock) {
+		return err.Error()
+	}
+	if errors.Is(err, freelane.ErrUnavailable) {
+		return "The Antra download service is unavailable right now. Try again in a few minutes."
+	}
+	return "Sign-in failed: " + err.Error()
+}
+
+// SignOut deactivates this device, then forgets the session and website token locally.
+// Local state is cleared even if the server could not be reached; that error is returned.
+func (a *App) SignOut() error {
+	s, err := a.acct()
+	if err != nil {
+		return err
+	}
+	var derr error
+	if sess, lerr := s.store.Load(); lerr == nil {
+		derr = s.lane.Deactivate(a.context(), sess.DeviceID)
+		if errors.Is(derr, freelane.ErrSignedOut) {
+			derr = nil
+		}
+	}
+	s.store.Clear()
+	if err := os.Remove(filepath.Join(s.dir, "at.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return derr
+}
+
+func (a *App) AccountStatus() AccountStatus {
+	st := AccountStatus{ResetsAt: nextUTCMidnight(a.clock()).Format(time.RFC3339)}
+	s, err := a.acct()
+	if err != nil {
+		return st
+	}
+	if _, err := s.store.Load(); err != nil {
+		return st
+	}
+	me, err := s.lane.Me(a.context())
+	if errors.Is(err, freelane.ErrSignedOut) {
+		return st // revoked: the client already cleared the session, so we do not retry
+	}
+	st.SignedIn = true
+	if err == nil {
+		st.TracksToday, st.TracksPerDay = me.Usage.TracksToday, me.Usage.TracksPerDay
+	}
+	return st
+}
+
+func (a *App) clock() time.Time {
+	if a.now != nil {
+		return a.now()
+	}
+	return time.Now()
+}
+
+func nextUTCMidnight(t time.Time) time.Time {
+	t = t.UTC()
+	return time.Date(t.Year(), t.Month(), t.Day()+1, 0, 0, 0, 0, time.UTC)
+}
