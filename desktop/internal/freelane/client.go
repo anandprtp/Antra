@@ -34,7 +34,7 @@ var (
 
 // LimitError is a 429 from the gateway.
 type LimitError struct {
-	Kind       string // daily_limit, busy, rate_limited, too_many_devices
+	Kind       string // daily_limit, rate_limited, too_many_devices
 	RetryAfter time.Duration
 }
 
@@ -80,7 +80,7 @@ func New(base string, key *devicekey.Key, store *Store) *Client {
 		Proxy:                 http.ProxyFromEnvironment,
 		DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 60 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConnsPerHost:   8,
 	}

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -297,37 +298,53 @@ func str(v any) string { s, _ := v.(string); return s }
 // stream answers like free_stream: Range support, one open stream per account, a per-day count
 // that only grows on 2xx and once per track. It runs without the lock while writing the body.
 func (s *Server) stream(w http.ResponseWriter, r *http.Request, key string, release func()) {
-	sb, ok := s.streams[key]
-	service, _, _ := strings.Cut(key, "/")
-	if !ok || s.NotFound[service] {
-		errReply(w, 404, "not_found", 0)
+	service, id, _ := strings.Cut(key, "/")
+	rng := r.Header.Get("Range")
+	if !validStream(service, id, r.URL.Query().Get("quality")) || (rng != "" && !rangeRe.MatchString(rng)) {
+		errReply(w, 400, "bad_request", 0)
 		return
 	}
-	if s.open > 0 {
-		errReply(w, 429, "busy", 5)
+	if s.open > 0 { // go_data._limited: a held slot is rate_limited, there is no "busy" kind
+		w.Header().Set("Retry-After", "5")
+		reply(w, 429, map[string]any{"error": "rate_limited", "retry_after": 5})
 		return
 	}
 	if !s.seen[key] && s.TracksToday >= s.PerDay {
 		errReply(w, 429, "daily_limit", 600)
 		return
 	}
+	sb, ok := s.streams[key]
+	if !ok || s.NotFound[service] {
+		errReply(w, 404, "not_found", 0)
+		return
+	}
 	body, status := sb.body, 200
 	h := w.Header()
 	h.Set("Content-Type", sb.ct)
 	h.Set("Accept-Ranges", "bytes")
-	if rng := r.Header.Get("Range"); rng != "" && !s.IgnoreRange {
-		var from int
-		if _, err := fmt.Sscanf(rng, "bytes=%d-", &from); err != nil {
-			errReply(w, 400, "bad_request", 0)
-			return
+	if rng != "" && !s.IgnoreRange {
+		m := rangeRe.FindStringSubmatch(rng)
+		from, to := 0, len(body)-1
+		switch {
+		case m[1] == "" && m[2] == "":
+			from = len(body)
+		case m[1] == "": // suffix range
+			n, _ := strconv.Atoi(m[2])
+			from = max(0, len(body)-n)
+		default:
+			from, _ = strconv.Atoi(m[1])
+			if m[2] != "" {
+				e, _ := strconv.Atoi(m[2])
+				to = min(to, e)
+			}
 		}
-		if from >= len(body) {
+		if from >= len(body) || from > to {
 			h.Set("Content-Range", fmt.Sprintf("bytes */%d", len(body)))
 			errReply(w, 416, "bad_range", 0)
 			return
 		}
-		h.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, len(body)-1, len(body)))
-		body, status = body[from:], 206
+		h.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, to, len(body)))
+		body, status = body[from:to+1], 206
 	}
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	if !s.seen[key] {
@@ -362,4 +379,20 @@ func isrc12(v string) bool {
 		}
 	}
 	return true
+}
+
+var rangeRe = regexp.MustCompile(`^bytes=([0-9]{0,15})-([0-9]{0,15})$`)
+
+// validStream mirrors go_free.FREE_MIRRORS (qualities) and go_data._ID_RE.
+func validStream(service, id, quality string) bool {
+	qs := map[string][]string{"deezer": {"", "lossless", "mp3"}, "tidal": {"", "lossless", "hires", "aac"},
+		"amazon": {"", "hires", "lossless", "opus"}, "apple": {"", "lossless", "aac"}}[service]
+	ok := false
+	for _, q := range qs {
+		ok = ok || q == quality
+	}
+	if service == "amazon" {
+		return ok && regexp.MustCompile(`^[A-Z0-9]{10}$`).MatchString(id)
+	}
+	return ok && regexp.MustCompile(`^[0-9]{1,20}$`).MatchString(id)
 }

@@ -190,7 +190,7 @@ func TestUnavailable(t *testing.T) {
 
 func TestLimitErrors(t *testing.T) {
 	c, fk, _ := activated(t)
-	for _, kind := range []string{"daily_limit", "busy", "rate_limited", "too_many_devices"} {
+	for _, kind := range []string{"daily_limit", "rate_limited", "too_many_devices"} {
 		fk.Force["/go/v1/free/stream/deezer/1"] = &freelanetest.Forced{Status: 429, Kind: kind, RetryAfter: 120}
 		_, err := c.Do(ctx, "GET", "/go/v1/free/stream/deezer/1", nil, nil)
 		var le *LimitError

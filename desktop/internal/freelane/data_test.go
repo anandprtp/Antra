@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -140,8 +141,8 @@ func TestLimitsAndBusy(t *testing.T) {
 	}
 	_, err = c.OpenStream(ctx, "deezer", "2", "", 0)
 	var le *LimitError
-	if !errors.As(err, &le) || le.Kind != "busy" {
-		t.Fatalf("want busy, got %v", err)
+	if !errors.As(err, &le) || le.Kind != "rate_limited" {
+		t.Fatalf("want rate_limited, got %v", err)
 	}
 	first.Body.Close()
 	deadline := time.Now().Add(5 * time.Second)
@@ -175,6 +176,37 @@ func TestLimitsAndBusy(t *testing.T) {
 	c.OpenStream(ctx, "deezer", "555", "", 0)
 	if fk.TracksToday != before {
 		t.Fatal("a 404 was counted")
+	}
+}
+
+func TestFakeStreamOrderAndRange(t *testing.T) {
+	c, fk, _ := activated(t)
+	fk.Stream("deezer", "5", []byte("0123456789"), "audio/flac")
+	get := func(path, rng string) (int, string, string) {
+		h := http.Header{}
+		if rng != "" {
+			h.Set("Range", rng)
+		}
+		resp, err := c.Do(ctx, "GET", path, nil, h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b), resp.Header.Get("Content-Range")
+	}
+	if st, b, cr := get("/go/v1/free/stream/deezer/5", "bytes=2-4"); st != 206 || b != "234" || cr != "bytes 2-4/10" {
+		t.Fatalf("end honoured: %d %q %q", st, b, cr)
+	}
+	// validation comes before the lookup: a bad quality is 400 even for an unknown id, an unknown id is 404
+	if st, _, _ := get("/go/v1/free/stream/deezer/5?quality=hires", ""); st != 400 {
+		t.Fatalf("quality: %d", st)
+	}
+	if st, _, _ := get("/go/v1/free/stream/deezer/5", "bytes=1-2,5-6"); st != 400 {
+		t.Fatalf("range: %d", st)
+	}
+	if st, _, _ := get("/go/v1/free/stream/deezer/6", ""); st != 404 {
+		t.Fatalf("unknown id: %d", st)
 	}
 }
 
