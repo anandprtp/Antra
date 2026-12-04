@@ -1,0 +1,243 @@
+// Package freelanetest is a fake Antra-GO free lane for tests. It is not a test
+// file so tests in other packages (package main) can reuse it.
+package freelanetest
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// GoodAT is the website token the fake accepts at activate.
+const GoodAT = "at_good"
+
+const clockWindow = 120 * time.Second
+
+// Forced makes one path answer with a fixed status and {"error": Kind}.
+type Forced struct {
+	Status     int
+	Kind       string
+	RetryAfter int // seconds; 0 = no header
+	Times      int // how many requests it applies to; 0 = all
+}
+
+type device struct {
+	ID, Name string
+	Pub      ed25519.PublicKey
+	Created  int64
+}
+
+type token struct {
+	dev string
+	exp time.Time
+}
+
+// Server is the fake. Change knobs under Lock/Unlock or before requests.
+type Server struct {
+	*httptest.Server
+	sync.Mutex
+	Skew        time.Duration // the fake's clock = real time + Skew
+	DateLie     time.Duration // extra offset on the Date header only (a skew the client cannot fix)
+	TokenTTL    time.Duration // lifetime of minted tokens (default 24 h)
+	MaxDevices  int           // default 3
+	PerDay      int           // free tracks per day (default 2000)
+	Force       map[string]*Forced
+	Calls       map[string]int // successful-signature or activate calls per path
+	Hits        map[string]int // every request per path
+	TracksToday int
+
+	devices map[string]*device
+	tokens  map[string]token
+}
+
+// New starts the fake and closes it when the test ends.
+func New(t testing.TB) *Server {
+	s := &Server{TokenTTL: 24 * time.Hour, MaxDevices: 3, PerDay: 2000,
+		Force: map[string]*Forced{}, Calls: map[string]int{}, Hits: map[string]int{},
+		devices: map[string]*device{}, tokens: map[string]token{}}
+	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
+	t.Cleanup(s.Close)
+	return s
+}
+
+func (s *Server) now() time.Time { return time.Now().Add(s.Skew) }
+
+func rnd(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func reply(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func errReply(w http.ResponseWriter, code int, kind string, retry int) {
+	if retry > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(retry))
+	}
+	reply(w, code, map[string]string{"error": kind})
+}
+
+func (s *Server) mint(dev string) map[string]any {
+	tok := "ft_" + rnd(16)
+	exp := s.now().Add(s.TokenTTL)
+	s.tokens[tok] = token{dev, exp}
+	return map[string]any{"token": tok, "expires_at": exp.Unix(), "tier": "free", "device_id": dev}
+}
+
+// ExpireTokens moves every token's expiry to now+d (fake clock).
+func (s *Server) ExpireTokens(d time.Duration) {
+	s.Lock()
+	defer s.Unlock()
+	for k, v := range s.tokens {
+		v.exp = s.now().Add(d)
+		s.tokens[k] = v
+	}
+}
+
+// RevokeAll drops every token and device (the account was signed out server-side).
+func (s *Server) RevokeAll() {
+	s.Lock()
+	defer s.Unlock()
+	s.tokens = map[string]token{}
+	s.devices = map[string]*device{}
+}
+
+// Devices is the number of activated devices.
+func (s *Server) Devices() int {
+	s.Lock()
+	defer s.Unlock()
+	return len(s.devices)
+}
+
+// verify checks token, clock window and signature; grace allows an expired token (renew).
+func (s *Server) verify(r *http.Request, grace time.Duration) (*device, bool) {
+	tk, ok := s.tokens[r.Header.Get("X-Go-Token")]
+	if !ok || s.now().After(tk.exp.Add(grace)) {
+		return nil, false
+	}
+	tsStr := r.Header.Get("X-Go-Ts")
+	ts, err := strconv.ParseInt(tsStr, 10, 64)
+	if err != nil {
+		return nil, false
+	}
+	if d := s.now().Sub(time.Unix(ts, 0)); d > clockWindow || d < -clockWindow {
+		return nil, false
+	}
+	dev := s.devices[tk.dev]
+	sig, err := base64.RawURLEncoding.DecodeString(r.Header.Get("X-Go-Sig"))
+	if dev == nil || err != nil {
+		return nil, false
+	}
+	msg := r.Method + "\n" + r.RequestURI + "\n" + tsStr
+	return dev, ed25519.Verify(dev.Pub, []byte(msg), sig)
+}
+
+func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
+	s.Lock()
+	defer s.Unlock()
+	w.Header().Set("Date", s.now().Add(s.DateLie).UTC().Format(http.TimeFormat))
+	path := r.URL.Path
+	s.Hits[path]++
+	if f := s.Force[path]; f != nil {
+		if f.Times > 0 {
+			f.Times--
+			if f.Times == 0 {
+				delete(s.Force, path)
+			}
+		}
+		errReply(w, f.Status, f.Kind, f.RetryAfter)
+		return
+	}
+	if !strings.HasPrefix(path, "/go/v1/free/") {
+		errReply(w, 404, "not_found", 0)
+		return
+	}
+	var body map[string]any
+	if r.Method == http.MethodPost {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+			errReply(w, 400, "bad_request", 0)
+			return
+		}
+	}
+	if path == "/go/v1/free/activate" {
+		s.Calls[path]++
+		pub, err := base64.RawURLEncoding.DecodeString(str(body["device_pubkey"]))
+		name := str(body["device_name"])
+		if err != nil || len(pub) != ed25519.PublicKeySize || len(name) > 64 {
+			errReply(w, 400, "bad_request", 0)
+			return
+		}
+		if str(body["at_token"]) != GoodAT {
+			errReply(w, 401, "unauthorized", 0)
+			return
+		}
+		if len(s.devices) >= s.MaxDevices {
+			errReply(w, 429, "too_many_devices", 3600)
+			return
+		}
+		d := &device{ID: "d_" + rnd(6), Name: name, Pub: pub, Created: s.now().Unix()}
+		s.devices[d.ID] = d
+		reply(w, 200, s.mint(d.ID))
+		return
+	}
+	grace := time.Duration(0)
+	if path == "/go/v1/free/renew" {
+		grace = 7 * 24 * time.Hour
+	}
+	dev, ok := s.verify(r, grace)
+	if !ok {
+		errReply(w, 401, "unauthorized", 0)
+		return
+	}
+	s.Calls[path]++
+	switch {
+	case path == "/go/v1/free/renew":
+		reply(w, 200, s.mint(dev.ID))
+	case path == "/go/v1/free/me":
+		var devs []map[string]any
+		for _, d := range s.devices {
+			devs = append(devs, map[string]any{"id": d.ID, "name": d.Name, "created": d.Created, "last_seen": d.Created})
+		}
+		exp := s.tokens[r.Header.Get("X-Go-Token")].exp.Unix()
+		reply(w, 200, map[string]any{"tier": "free", "expires_at": exp, "devices": devs,
+			"usage": map[string]int{"tracks_today": s.TracksToday, "tracks_per_day": s.PerDay, "active": 0}})
+	case path == "/go/v1/free/deactivate":
+		id := str(body["device_id"])
+		if s.devices[id] == nil {
+			errReply(w, 404, "not_found", 0)
+			return
+		}
+		delete(s.devices, id)
+		for k, v := range s.tokens {
+			if v.dev == id {
+				delete(s.tokens, k)
+			}
+		}
+		reply(w, 200, map[string]bool{"ok": true})
+	case strings.HasPrefix(path, "/go/v1/free/stream/"):
+		if s.TracksToday >= s.PerDay {
+			errReply(w, 429, "daily_limit", 600)
+			return
+		}
+		s.TracksToday++
+		w.Header().Set("Content-Type", "audio/flac")
+		w.Write([]byte("fLaC-fake-audio"))
+	default:
+		reply(w, 200, map[string]string{"ok": path})
+	}
+}
+
+func str(v any) string { s, _ := v.(string); return s }
