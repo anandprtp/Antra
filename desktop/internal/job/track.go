@@ -126,18 +126,19 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 	}
 	var reasons, debug []string
 	var ids freelane.IDs
+	var idsErr error
 	idsDone := false
 	lookup := func() error { // once, and only for a track with an ISRC
 		if idsDone {
-			return nil
+			return idsErr
 		}
 		idsDone = true
 		if !isrcRe.MatchString(strings.ToUpper(strings.TrimSpace(t.ISRC))) {
-			return freelane.ErrNoISRC
+			idsErr = freelane.ErrNoISRC
+			return idsErr
 		}
-		var err error
-		ids, err = c.IDs(ctx, t)
-		return err
+		ids, idsErr = c.IDs(ctx, t)
+		return idsErr
 	}
 	for _, s := range sources {
 		fail := func(err error, why string) {

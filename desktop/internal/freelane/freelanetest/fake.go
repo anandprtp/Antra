@@ -59,6 +59,7 @@ type Server struct {
 
 	IDsBody     map[string]any    // answer of /ids (default all null)
 	LastIDs     map[string]string // query of the last /ids call
+	BreakAlways bool              // BreakAfter applies to every stream, not just the next
 	BreakAfter  int               // close the next stream connection after N body bytes (once)
 	IgnoreRange bool              // answer 200 with the whole body to a Range request
 	NotFound    map[string]bool   // service -> 404
@@ -353,7 +354,9 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, key string, rele
 	}
 	s.open++
 	cut := s.BreakAfter
-	s.BreakAfter = 0
+	if !s.BreakAlways {
+		s.BreakAfter = 0
+	}
 	release()
 	defer func() {
 		s.Lock()

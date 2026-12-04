@@ -228,24 +228,32 @@ func TestShortOnDeezerThenTidalFreshPart(t *testing.T) {
 	c, fk, p := setup(t)
 	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
 	fk.Stream("deezer", "111", flac(200000), "audio/flac")
-	tb := flac(5000)
+	tb := flac(900) // under the break point, so tidal finishes
 	tb[100] = 'T'
 	fk.Stream("tidal", "222", tb, "audio/flac")
-	fk.BreakAfter = 1000
-	old := pause
-	pause = func(context.Context, time.Duration) error { return nil }
-	defer func() { pause = old }()
+	fk.BreakAfter, fk.BreakAlways = 1000, true // deezer breaks on every attempt
 	r, err := DownloadTrack(ctx, c, p, track, nil)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || r.Source != "tidal" || r.Reasons[0] != "deezer: download interrupted" {
+		t.Fatalf("%+v %v", r, err)
 	}
-	got, _ := os.ReadFile(r.Path)
-	// deezer may recover by resuming; either way the file is one source's bytes, never a mix
-	if !(bytes.Equal(got, tb) || (r.Source == "deezer" && len(got) == 200000)) {
-		t.Fatalf("mixed bytes from %s (%d)", r.Source, len(got))
+	if got, _ := os.ReadFile(r.Path); !bytes.Equal(got, tb) {
+		t.Fatalf("final file is not tidal's bytes (%d)", len(got))
 	}
 	if a, b := partFiles(p); a || b {
 		t.Fatal("part or marker left")
+	}
+}
+
+func TestIDsFailureReportedForEverySource(t *testing.T) {
+	c, fk, p := setup(t)
+	tr := track
+	tr.DeezerID = ""
+	fk.Force["/go/v1/free/ids"] = &freelanetest.Forced{Status: 503, Kind: "x"}
+	_, err := DownloadTrack(ctx, c, p, tr, nil)
+	var ns *NoSourceError
+	want := "id lookup failed (temporarily unavailable)"
+	if !errors.As(err, &ns) || ns.Reasons[0] != "deezer: "+want || ns.Reasons[1] != "tidal: "+want {
+		t.Fatalf("%v", err)
 	}
 }
 
