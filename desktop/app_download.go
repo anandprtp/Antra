@@ -1,0 +1,159 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/anandprtp/Antra/desktop/internal/job"
+	"github.com/anandprtp/Antra/desktop/internal/library"
+	"github.com/anandprtp/Antra/desktop/internal/meta"
+)
+
+type settings struct {
+	Library string `json:"library"`
+}
+
+func (a *App) settingsPath() (string, error) {
+	s, err := a.acct()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(s.dir, "settings.json"), nil
+}
+
+// Library is the chosen music folder, or "" when none is set.
+func (a *App) Library() string {
+	p, err := a.settingsPath()
+	if err != nil {
+		return ""
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return ""
+	}
+	var s settings
+	json.Unmarshal(b, &s)
+	return s.Library
+}
+
+func (a *App) SetLibrary(path string) error {
+	if !filepath.IsAbs(path) {
+		return errors.New("choose a full folder path")
+	}
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		return err
+	}
+	p, err := a.settingsPath()
+	if err != nil {
+		return err
+	}
+	b, _ := json.Marshal(settings{Library: path})
+	return os.WriteFile(p, b, 0o644)
+}
+
+// PickLibrary opens the folder dialog; "" means cancelled.
+func (a *App) PickLibrary() string {
+	dir, err := runtime.OpenDirectoryDialog(a.context(), runtime.OpenDialogOptions{Title: "Choose your music folder"})
+	if err != nil {
+		return ""
+	}
+	return dir
+}
+
+func (a *App) send(name string, data any) {
+	if a.emit != nil {
+		a.emit(name, data)
+	} else if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, name, data)
+	}
+}
+
+func (a *App) fail(kind, msg string) {
+	a.send("download:error", map[string]string{"kind": kind, "message": msg})
+}
+
+// DownloadLink starts one download job for a Deezer track link; the outcome arrives as events.
+func (a *App) DownloadLink(raw string) error {
+	id, ok := meta.ParseDeezerTrackLink(raw)
+	if !ok {
+		a.fail("link", "That is not a Deezer track link. Paste a link like https://www.deezer.com/track/123.")
+		return nil
+	}
+	lib := a.Library()
+	if lib == "" {
+		a.fail("library", "Choose a music folder first.")
+		return nil
+	}
+	s, err := a.acct()
+	if err != nil {
+		a.fail("other", err.Error())
+		return nil
+	}
+	a.dlMu.Lock()
+	if a.dlCancel != nil {
+		a.dlMu.Unlock()
+		return errors.New("a download is already running")
+	}
+	ctx, cancel := context.WithCancel(a.context())
+	a.dlCancel = cancel
+	a.dlMu.Unlock()
+
+	go func() {
+		defer func() {
+			cancel()
+			a.dlMu.Lock()
+			a.dlCancel = nil
+			a.dlMu.Unlock()
+		}()
+		fetch := a.fetchTrack
+		if fetch == nil {
+			fetch = meta.FetchDeezerTrack
+		}
+		t, err := fetch(ctx, id)
+		if err != nil {
+			a.fail("other", "Could not read the track from Deezer: "+err.Error())
+			return
+		}
+		var last time.Time
+		res, err := job.DownloadTrack(ctx, s.lane, library.New(lib), t, func(done, total int64) {
+			if time.Since(last) < 100*time.Millisecond && done < total {
+				return
+			}
+			last = time.Now()
+			a.send("download:progress", map[string]int64{"done": done, "total": total})
+		})
+		var dl *job.ErrDailyLimit
+		var ns *job.NoSourceError
+		switch {
+		case err == nil:
+			a.send("download:done", map[string]any{"path": res.Path, "source": res.Source, "skipped": res.Skipped})
+		case errors.As(err, &dl):
+			a.fail("daily_limit", "You reached today's free limit. It resets at "+dl.Reset.Local().Format("15:04")+" (your local time).")
+		case errors.Is(err, job.ErrSignedOut):
+			a.fail("signed_out", "You are signed out. Sign in again.")
+		case errors.As(err, &ns):
+			a.fail("no_source", "No source could provide this track: "+strings.Join(ns.Reasons, "; "))
+		case errors.Is(err, context.Canceled):
+			a.fail("other", "Download cancelled.")
+		default:
+			a.fail("other", fmt.Sprint(err))
+		}
+	}()
+	return nil
+}
+
+func (a *App) CancelDownload() {
+	a.dlMu.Lock()
+	defer a.dlMu.Unlock()
+	if a.dlCancel != nil {
+		a.dlCancel()
+	}
+}

@@ -2,6 +2,7 @@
   import './styles/tokens.css'
   import { onMount } from 'svelte'
   import SignIn from './views/SignIn.svelte'
+  import Download from './views/Download.svelte'
   import UsageChip from './components/UsageChip.svelte'
   import { accountStatus, signOut, type Status } from './lib/account'
 
@@ -42,7 +43,7 @@
     <UsageChip {status} />
     <button onclick={leave}>Sign out</button>
   </header>
-  <p class="dim body">Signed in. Downloading arrives in the next milestone.</p>
+  <Download onfinished={refresh} />
 {/if}
 
 <style>
@@ -50,6 +51,5 @@
   h1 { font-size: var(--fs-lg); margin: 0; flex: 1; }
   .notice { color: var(--danger); text-align: center; padding: var(--s4); }
   .dim { color: var(--text-dim); }
-  .body { padding: var(--s5); }
   p.dim:not(.body) { text-align: center; padding-top: 30vh; }
 </style>
