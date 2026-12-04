@@ -237,20 +237,9 @@ func gateway(t *testing.T, data []byte) (*freelane.Client, *freelanetest.Server)
 	return c, fk
 }
 
-// the fake frees its slot a moment after a dropped connection; wait it out so only a held body counts.
-func viaClient(c *freelane.Client, fk *freelanetest.Server, rateLimited *int) Opener {
+func viaClient(c *freelane.Client, fk *freelanetest.Server, _ *int) Opener {
 	return func(ctx context.Context, from int64) (*freelane.Stream, error) {
-		for i := 0; i < 100; i++ {
-			st, err := c.OpenStream(ctx, "deezer", "42", "lossless", from)
-			var le *freelane.LimitError
-			if errors.As(err, &le) && le.Kind == "rate_limited" {
-				*rateLimited++
-				time.Sleep(20 * time.Millisecond)
-				continue
-			}
-			return st, err
-		}
-		return nil, errors.New("slot never freed")
+		return c.OpenStream(ctx, "deezer", "42", "lossless", from)
 	}
 }
 
@@ -287,5 +276,138 @@ func TestGatewayMP4Refused(t *testing.T) {
 	}
 	if _, e := os.Stat(p); !os.IsNotExist(e) {
 		t.Fatal("part left")
+	}
+}
+
+func fastPause(t *testing.T) *[]time.Duration {
+	var got []time.Duration
+	old := pause
+	pause = func(_ context.Context, d time.Duration) error { got = append(got, d); return nil }
+	t.Cleanup(func() { pause = old })
+	return &got
+}
+
+// scripted wraps a fake: errs[i] (if non-nil) is the answer of open i instead of the fake's.
+func scripted(f *fake, errs ...error) Opener {
+	i := 0
+	return func(c context.Context, from int64) (*freelane.Stream, error) {
+		i++
+		if i-1 < len(errs) && errs[i-1] != nil {
+			f.froms = append(f.froms, from)
+			return nil, errs[i-1]
+		}
+		return f.opener(c, from)
+	}
+}
+
+func TestRateLimitedOnResumeWaitsThenSucceeds(t *testing.T) {
+	waits := fastPause(t)
+	d := body(900 << 10)
+	f := &fake{data: d, breaks: []int{100 << 10}}
+	op := scripted(f, nil, &freelane.LimitError{Kind: "rate_limited", RetryAfter: 5 * time.Second},
+		&freelane.LimitError{Kind: "rate_limited"})
+	p := part(t)
+	if _, err := Fetch(ctx, op, p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+		t.Fatal(err)
+	}
+	if len(*waits) != 2 || (*waits)[0] != 5*time.Second || (*waits)[1] != time.Second {
+		t.Fatalf("waits %v", *waits)
+	}
+}
+
+func TestRateLimitedWaitIsCapped(t *testing.T) {
+	waits := fastPause(t)
+	f := &fake{data: body(900 << 10), breaks: []int{100 << 10}}
+	op := scripted(f, nil, &freelane.LimitError{Kind: "rate_limited", RetryAfter: time.Hour})
+	Fetch(ctx, op, part(t), []byte("fLaC"), nil)
+	if len(*waits) != 1 || (*waits)[0] != 30*time.Second {
+		t.Fatalf("waits %v", *waits)
+	}
+}
+
+func TestRateLimitedForeverExhaustsAndKeepsPart(t *testing.T) {
+	fastPause(t)
+	f := &fake{data: body(900 << 10), breaks: []int{100 << 10}}
+	rl := &freelane.LimitError{Kind: "rate_limited"}
+	p := part(t)
+	_, err := Fetch(ctx, scripted(f, nil, rl, rl, rl, rl, rl), p, []byte("fLaC"), nil)
+	if !errors.Is(err, ErrShort) || len(f.froms) != 4 {
+		t.Fatalf("err %v opens %d", err, len(f.froms))
+	}
+	if st, e := os.Stat(p); e != nil || st.Size() != 100<<10 {
+		t.Fatalf("part %v", e)
+	}
+}
+
+func TestRateLimitedOnFirstOpenPassesThrough(t *testing.T) {
+	waits := fastPause(t)
+	f := &fake{data: body(1000)}
+	_, err := Fetch(ctx, scripted(f, &freelane.LimitError{Kind: "rate_limited"}), part(t), []byte("fLaC"), nil)
+	var le *freelane.LimitError
+	if !errors.As(err, &le) || len(*waits) != 0 {
+		t.Fatalf("%v %v", err, *waits)
+	}
+}
+
+func TestDailyLimitOnResumePassesThrough(t *testing.T) {
+	waits := fastPause(t)
+	f := &fake{data: body(900 << 10), breaks: []int{100 << 10}}
+	_, err := Fetch(ctx, scripted(f, nil, &freelane.LimitError{Kind: "daily_limit"}), part(t), []byte("fLaC"), nil)
+	var le *freelane.LimitError
+	if !errors.As(err, &le) || le.Kind != "daily_limit" || len(*waits) != 0 {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestDialFailureOnResumeRetries(t *testing.T) {
+	fastPause(t)
+	d := body(900 << 10)
+	f := &fake{data: d, breaks: []int{100 << 10}}
+	p := part(t)
+	if _, err := Fetch(ctx, scripted(f, nil, errors.New("dial tcp: refused")), p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+		t.Fatal(err)
+	}
+	// but the first open's failure passes through
+	boom := errors.New("dial tcp: refused")
+	if _, err := Fetch(ctx, scripted(f, boom), part(t), []byte("fLaC"), nil); !errors.Is(err, boom) {
+		t.Fatal(err)
+	}
+}
+
+func TestOddStartIsNeverWritten(t *testing.T) {
+	d := body(900 << 10)
+	f := &fake{data: d, breaks: []int{100 << 10}}
+	odd := false
+	op := func(c context.Context, from int64) (*freelane.Stream, error) {
+		st, err := f.opener(c, from)
+		if err == nil && from > 0 && !odd {
+			odd = true
+			st.Start = from + 7 // says it begins elsewhere
+		}
+		return st, err
+	}
+	p := part(t)
+	if _, err := Fetch(ctx, op, p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) || !odd {
+		t.Fatalf("%v", err)
+	}
+	if f.open != 0 {
+		t.Fatal("odd body left open")
+	}
+}
+
+func TestOversizedAtEOFRestarts(t *testing.T) {
+	d := body(20 << 10)
+	over := append(append([]byte{}, d...), "extra"...)
+	first := true
+	op := func(c context.Context, from int64) (*freelane.Stream, error) {
+		data := d
+		if first {
+			data, first = over, false
+		}
+		return &freelane.Stream{Body: io.NopCloser(bytes.NewReader(data[from:])), Status: 200, Total: int64(len(d)), Start: from}, nil
+	}
+	p := part(t)
+	if _, err := Fetch(ctx, op, p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+		t.Fatalf("%v", err)
 	}
 }

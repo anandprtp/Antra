@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
 )
@@ -15,6 +16,16 @@ var (
 	ErrNeedsRemux = errors.New("download: body is not the wanted format (needs conversion)")
 	ErrShort      = errors.New("download: fewer bytes than announced after 3 resumes")
 )
+
+// pause waits between a failed resume open and the next try (a var so tests stay fast).
+var pause = func(ctx context.Context, d time.Duration) error {
+	select {
+	case <-time.After(d):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
 
 // Opener opens the stream from byte offset from; the stream's Start says where its body really begins.
 type Opener func(ctx context.Context, from int64) (*freelane.Stream, error)
@@ -108,7 +119,23 @@ func Fetch(ctx context.Context, open Opener, partPath string, wantMagic []byte, 
 			continue
 		}
 		if err != nil {
-			return 0, err
+			var le *freelane.LimitError
+			if attempt == 0 || ctx.Err() != nil || (errors.As(err, &le) && le.Kind != "rate_limited") {
+				return 0, err
+			}
+			// a resume right after a break: the server may not have freed the stream slot yet
+			d := time.Second
+			if le != nil && le.RetryAfter > 0 {
+				d = min(le.RetryAfter, 30*time.Second)
+			}
+			if err := pause(ctx, d); err != nil {
+				return 0, err
+			}
+			continue
+		}
+		if st.Start != size && st.Start != 0 { // an answer from the wrong offset is never written
+			st.Body.Close()
+			continue
 		}
 		if st.Start != size { // the source ignored our Range and sent everything
 			if err := restart(); err != nil {
@@ -138,7 +165,7 @@ func Fetch(ctx context.Context, open Opener, partPath string, wantMagic []byte, 
 			}
 			if rerr != nil {
 				st.Body.Close() // freed before the next open, or the slot answers rate_limited
-				if rerr == io.EOF && (total < 0 || size >= total) {
+				if rerr == io.EOF && (total < 0 || size == total) {
 					return finish()
 				}
 				if err := ctx.Err(); err != nil {
