@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/anandprtp/Antra/desktop/internal/devicekey"
@@ -149,5 +150,19 @@ func TestDownloadTrackFreshRoot(t *testing.T) {
 	}
 	if _, err := os.Stat(res.Path); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPlaceMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no unix modes")
+	}
+	l := New(t.TempDir())
+	final, err := l.Place(context.Background(), tr, part(t, l))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(final); st.Mode().Perm() != 0o644 {
+		t.Fatalf("mode %v", st.Mode().Perm())
 	}
 }

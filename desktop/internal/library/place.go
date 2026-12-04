@@ -100,6 +100,10 @@ func (l *Library) Place(ctx context.Context, t meta.Track, partPath string) (str
 	}
 	tmp := tmpf.Name()
 	tmpf.Close()
+	if err := os.Chmod(tmp, 0o644); err != nil { // CreateTemp is 0600; media servers run as other users
+		os.Remove(tmp)
+		return "", err
+	}
 	defer os.Remove(tmp)
 	if err := f.Save(tmp); err != nil {
 		return "", err
