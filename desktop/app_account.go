@@ -143,7 +143,7 @@ func humanWait(d time.Duration) string {
 func activateMessage(err error) string {
 	var le *freelane.LimitError
 	if errors.As(err, &le) && le.Kind == "too_many_devices" {
-		return "This account is already signed in on the maximum number of devices. Remove one on the website, or " + humanWait(le.RetryAfter) + "."
+		return "This account is signed in on too many devices. Sign out on another device, or " + humanWait(le.RetryAfter) + "."
 	}
 	if errors.Is(err, freelane.ErrClock) {
 		return err.Error()

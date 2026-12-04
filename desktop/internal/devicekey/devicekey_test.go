@@ -91,3 +91,20 @@ func TestReset(t *testing.T) {
 		t.Fatalf("reset of missing file: %v", err)
 	}
 }
+
+func TestMismatchedPublicHalf(t *testing.T) {
+	dir := t.TempDir()
+	seed := make([]byte, 32)
+	bad := make([]byte, 64)
+	copy(bad, seed)
+	copy(bad[32:], make([]byte, 32)) // wrong public half
+	enc := base64.RawURLEncoding.EncodeToString(bad)
+	os.WriteFile(filepath.Join(dir, "device.key"), []byte(enc), 0o600)
+	k, created, err := LoadOrCreate(dir)
+	if err != nil || !created || k == nil {
+		t.Fatalf("%v %v", created, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "device.key.corrupt")); err != nil || string(got) != enc {
+		t.Fatalf("corrupt copy missing: %v", err)
+	}
+}

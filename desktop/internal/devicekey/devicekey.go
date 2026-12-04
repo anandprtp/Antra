@@ -2,6 +2,7 @@
 package devicekey
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
@@ -26,7 +27,11 @@ func LoadOrCreate(dir string) (*Key, bool, error) {
 	data, err := os.ReadFile(path)
 	if err == nil {
 		if raw, derr := b64.DecodeString(strings.TrimSpace(string(data))); derr == nil && len(raw) == ed25519.PrivateKeySize {
-			return &Key{priv: ed25519.PrivateKey(raw)}, false, nil
+			// the stored public half must match the seed, else signatures never verify
+			priv := ed25519.PrivateKey(raw)
+			if bytes.Equal(ed25519.NewKeyFromSeed(priv.Seed()), raw) {
+				return &Key{priv: priv}, false, nil
+			}
 		}
 		if err := os.WriteFile(path+".corrupt", data, 0o600); err != nil {
 			return nil, false, err
