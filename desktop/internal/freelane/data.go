@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
@@ -21,6 +22,7 @@ import (
 var (
 	ErrNotAvailable = errors.New("free lane: not available from this source")
 	ErrBadRange     = errors.New("free lane: range not satisfiable")
+	ErrNoISRC       = errors.New("free lane: track has no valid ISRC")
 )
 
 // BadRangeError is the 416 answer; errors.Is(err, ErrBadRange) matches it.
@@ -42,14 +44,31 @@ var (
 	}
 	numID  = regexp.MustCompile(`^[0-9]{1,20}$`)
 	asinID = regexp.MustCompile(`^[A-Z0-9]{10}$`)
+	isrcRe = regexp.MustCompile(`^[A-Z0-9]{12}$`)
 )
+
+// cut200 keeps the gateway's 200-byte limit on a rune boundary.
+func cut200(v string) string {
+	if len(v) <= 200 {
+		return v
+	}
+	n := 200
+	for n > 0 && !utf8.RuneStart(v[n]) {
+		n--
+	}
+	return v[:n]
+}
 
 // IDs asks the gateway which sources have the track (matched by ISRC, then title/artist).
 func (c *Client) IDs(ctx context.Context, t meta.Track) (IDs, error) {
+	isrc := strings.ToUpper(strings.TrimSpace(t.ISRC))
+	if !isrcRe.MatchString(isrc) {
+		return IDs{}, ErrNoISRC
+	}
 	q := url.Values{}
-	q.Set("isrc", strings.ToUpper(t.ISRC))
-	q.Set("title", t.Title)
-	q.Set("artist", t.Artist)
+	q.Set("isrc", isrc)
+	q.Set("title", cut200(t.Title))
+	q.Set("artist", cut200(t.Artist))
 	q.Set("duration_ms", strconv.Itoa(t.DurationMs))
 	resp, err := c.Do(ctx, "GET", "/go/v1/free/ids?"+q.Encode(), nil, nil)
 	if err != nil {

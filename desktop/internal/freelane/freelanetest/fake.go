@@ -274,8 +274,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		for _, k := range []string{"isrc", "title", "artist", "duration_ms"} {
 			s.LastIDs[k] = q.Get(k)
 		}
-		// the real server also 400s an empty ISRC; the fake is lenient so ISRC-less tracks can be tested
-		if isrc := q.Get("isrc"); isrc != "" && (len(isrc) != 12 || strings.ToUpper(isrc) != isrc) {
+		// same checks as go_free.free_ids
+		isrc, dur := strings.ToUpper(strings.TrimSpace(q.Get("isrc"))), q.Get("duration_ms")
+		if dur == "" {
+			dur = "0"
+		}
+		if n, err := strconv.Atoi(dur); !isrc12(isrc) || err != nil || n < 0 || n > 3600000 || dur[0] == '+' ||
+			len(q.Get("title")) > 200 || len(q.Get("artist")) > 200 {
 			errReply(w, 400, "bad_request", 0)
 			return
 		}
@@ -345,4 +350,16 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, key string, rele
 		panic(http.ErrAbortHandler) // drops the connection mid-body
 	}
 	w.Write(body)
+}
+
+func isrc12(v string) bool {
+	if len(v) != 12 {
+		return false
+	}
+	for _, c := range v {
+		if !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+			return false
+		}
+	}
+	return true
 }

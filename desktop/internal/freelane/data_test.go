@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
@@ -21,9 +23,40 @@ func TestIDsQueryAndNulls(t *testing.T) {
 	if q["isrc"] != "USUM72401994" || q["title"] != "Birds & Feather?" || q["artist"] != "Billie Eilish" || q["duration_ms"] != "210000" {
 		t.Fatalf("query %v", q)
 	}
-	// no ISRC: empty isrc is sent and the call still works
-	if got, err = c.IDs(ctx, meta.Track{Title: "x", Artist: "y"}); err != nil || fk.LastIDs["isrc"] != "" {
-		t.Fatalf("no-isrc: %+v %v %v", got, err, fk.LastIDs)
+	// long title/artist are cut to 200 bytes on a rune boundary (the fake 400s anything longer)
+	long := strings.Repeat("\u00e9", 150) // 300 bytes
+	if _, err = c.IDs(ctx, meta.Track{ISRC: "USUM72401994", Title: long, Artist: long}); err != nil ||
+		len(fk.LastIDs["title"]) != 200 || !utf8.ValidString(fk.LastIDs["artist"]) {
+		t.Fatalf("cut: %v %d", err, len(fk.LastIDs["title"]))
+	}
+}
+
+func TestIDsNoISRC(t *testing.T) {
+	c, fk, _ := activated(t)
+	for _, isrc := range []string{"", "short", "USUM7240199!"} {
+		before := fk.Hits["/go/v1/free/ids"]
+		if _, err := c.IDs(ctx, meta.Track{ISRC: isrc, Title: "x", Artist: "y"}); !errors.Is(err, ErrNoISRC) {
+			t.Fatalf("%q: %v", isrc, err)
+		}
+		if fk.Hits["/go/v1/free/ids"] != before {
+			t.Fatalf("%q: a request was sent", isrc)
+		}
+	}
+}
+
+// guards the fake against drifting from the real server, which 400s an empty ISRC.
+func TestFakeIDsRejectsEmptyISRC(t *testing.T) {
+	c, _, _ := activated(t)
+	for _, qs := range []string{"isrc=&title=x", "isrc=ABC&title=x", "isrc=USUM72401994&duration_ms=abc",
+		"isrc=USUM72401994&duration_ms=3600001", "isrc=USUM72401994&title=" + strings.Repeat("a", 201)} {
+		resp, err := c.Do(ctx, "GET", "/go/v1/free/ids?"+qs, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 400 {
+			t.Fatalf("%s: %d", qs, resp.StatusCode)
+		}
 	}
 }
 
