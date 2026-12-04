@@ -169,3 +169,69 @@ func filepathWalk(dir string, out *[]string) {
 		}
 	}
 }
+
+func TestSetLibraryRules(t *testing.T) {
+	r := newRig(t)
+	f := t.TempDir() + "/file"
+	os.WriteFile(f, []byte("x"), 0o644)
+	for _, p := range []string{"rel/dir", t.TempDir() + "/missing", f} {
+		if err := r.a.SetLibrary(p); err == nil {
+			t.Fatalf("accepted %q", p)
+		}
+	}
+	if _, err := os.Stat(t.TempDir() + "/missing"); err == nil {
+		t.Fatal("created")
+	}
+}
+
+func TestLibraryDeletedAfterSet(t *testing.T) {
+	r := newRig(t)
+	os.RemoveAll(r.setLib(t))
+	r.a.DownloadLink("https://www.deezer.com/track/111")
+	if d := r.wait(t, "download:error").(map[string]string); d["kind"] != "library" {
+		t.Fatal(d)
+	}
+}
+
+func TestDownloadSignedOutAndNoSource(t *testing.T) {
+	r := newRig(t)
+	r.setLib(t)
+	r.fk.NotFound = map[string]bool{"deezer": true, "tidal": true}
+	r.a.DownloadLink("https://www.deezer.com/track/111")
+	if d := r.wait(t, "download:error").(map[string]string); d["kind"] != "no_source" {
+		t.Fatal(d)
+	}
+	r2 := newRig(t)
+	r2.setLib(t)
+	r2.fk.RevokeAll()
+	r2.a.DownloadLink("https://www.deezer.com/track/111")
+	if d := r2.wait(t, "download:error").(map[string]string); d["kind"] != "signed_out" {
+		t.Fatal(d)
+	}
+}
+
+func TestMidStreamCancel(t *testing.T) {
+	r := newRig(t)
+	lib := r.setLib(t)
+	big := append(flacBody(), make([]byte, 3<<20)...)
+	r.fk.Stream("deezer", "111", big, "audio/flac")
+	var once sync.Once
+	inner := r.a.emit
+	r.a.emit = func(n string, d any) {
+		inner(n, d)
+		if n == "download:progress" {
+			once.Do(r.a.CancelDownload)
+		}
+	}
+	r.a.DownloadLink("https://www.deezer.com/track/111")
+	if d := r.wait(t, "download:error").(map[string]string); d["message"] != "Download cancelled." {
+		t.Fatal(d)
+	}
+	var files []string
+	filepathWalk(lib, &files)
+	for _, f := range files {
+		if strings.HasSuffix(f, ".flac") {
+			t.Fatal(files)
+		}
+	}
+}

@@ -157,6 +157,7 @@ func activateMessage(err error) string {
 // SignOut deactivates this device, then forgets the session and website token locally.
 // Local state is cleared even if the server could not be reached; that error is returned.
 func (a *App) SignOut() error {
+	a.CancelDownload()
 	s, err := a.acct()
 	if err != nil {
 		return err

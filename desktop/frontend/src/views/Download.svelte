@@ -29,8 +29,11 @@
   async function choose() { library = (await pickLibrary()) || library }
   async function go() {
     error = ''; result = ''; pct = 0
-    try { await downloadLink(link); busy = true } catch (e) { error = String(e) }
-    // an immediate link/library error arrives as an event that clears busy; a started job keeps it
+    busy = true // events (done/error) clear it; set first so a fast event is never overwritten
+    try { await downloadLink(link) } catch (e) {
+      error = String(e)
+      if (!error.includes('already running')) busy = false
+    }
   }
 </script>
 

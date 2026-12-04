@@ -48,8 +48,9 @@ func (a *App) SetLibrary(path string) error {
 	if !filepath.IsAbs(path) {
 		return errors.New("choose a full folder path")
 	}
-	if err := os.MkdirAll(path, 0o755); err != nil {
-		return err
+	path = filepath.Clean(path)
+	if fi, err := os.Stat(path); err != nil || !fi.IsDir() {
+		return errors.New("that folder does not exist")
 	}
 	p, err := a.settingsPath()
 	if err != nil {
@@ -88,8 +89,8 @@ func (a *App) DownloadLink(raw string) error {
 		return nil
 	}
 	lib := a.Library()
-	if lib == "" {
-		a.fail("library", "Choose a music folder first.")
+	if fi, err := os.Stat(lib); lib == "" || err != nil || !fi.IsDir() {
+		a.fail("library", "Choose an existing music folder first.")
 		return nil
 	}
 	s, err := a.acct()
@@ -118,13 +119,19 @@ func (a *App) DownloadLink(raw string) error {
 			fetch = meta.FetchDeezerTrack
 		}
 		t, err := fetch(ctx, id)
+		if ctx.Err() != nil {
+			a.fail("other", "Download cancelled.")
+			return
+		}
 		if err != nil {
 			a.fail("other", "Could not read the track from Deezer: "+err.Error())
 			return
 		}
 		var last time.Time
+		var ld, lt int64
 		res, err := job.DownloadTrack(ctx, s.lane, library.New(lib), t, func(done, total int64) {
-			if time.Since(last) < 100*time.Millisecond && done < total {
+			ld, lt = done, total
+			if time.Since(last) < 100*time.Millisecond && !(total > 0 && done == total) {
 				return
 			}
 			last = time.Now()
@@ -134,6 +141,7 @@ func (a *App) DownloadLink(raw string) error {
 		var ns *job.NoSourceError
 		switch {
 		case err == nil:
+			a.send("download:progress", map[string]int64{"done": ld, "total": lt})
 			a.send("download:done", map[string]any{"path": res.Path, "source": res.Source, "skipped": res.Skipped})
 		case errors.As(err, &dl):
 			a.fail("daily_limit", "You reached today's free limit. It resets at "+dl.Reset.Local().Format("15:04")+" (your local time).")
