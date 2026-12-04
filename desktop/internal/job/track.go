@@ -4,6 +4,7 @@ package job
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"regexp"
 	"strings"
@@ -48,7 +49,8 @@ type Placer interface {
 type Result struct {
 	Path, Source string
 	Skipped      bool
-	Reasons      []string
+	Reasons      []string // short, user-facing
+	Debug        []string // raw errors
 }
 
 // sources is the order and quality asked per service; every one is expected to be FLAC.
@@ -73,6 +75,46 @@ func nextMidnightUTC() time.Time {
 	return time.Date(n.Year(), n.Month(), n.Day()+1, 0, 0, 0, 0, time.UTC)
 }
 
+// openStream is c.OpenStream; a var so tests can inject transport failures.
+var openStream = func(ctx context.Context, c *freelane.Client, service, id, quality string, from int64) (*freelane.Stream, error) {
+	return c.OpenStream(ctx, service, id, quality, from)
+}
+
+// short turns an error into a fixed user-facing phrase.
+func short(err error) string {
+	var le *freelane.LimitError
+	var ne net.Error
+	switch {
+	case errors.Is(err, freelane.ErrNotAvailable):
+		return "not available"
+	case errors.Is(err, download.ErrNeedsRemux):
+		return "needs conversion (coming soon)"
+	case errors.Is(err, freelane.ErrNoISRC):
+		return "no ISRC"
+	case errors.Is(err, freelane.ErrUnavailable) && !errors.Is(err, context.DeadlineExceeded):
+		return "temporarily unavailable"
+	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()):
+		return "timed out"
+	case errors.As(err, &le) && le.Kind == "rate_limited":
+		return "rate limited"
+	case errors.Is(err, download.ErrShort):
+		return "download interrupted"
+	}
+	return "failed"
+}
+
+// claim makes sure a .part is only ever resumed by the source that wrote it: a marker file
+// "<part>.src" holds service:id. A part without a matching marker is deleted.
+func claim(part, key string) {
+	got, err := os.ReadFile(part + ".src")
+	if _, serr := os.Stat(part); serr == nil && (err != nil || string(got) != key) {
+		os.Remove(part)
+	}
+	os.WriteFile(part+".src", []byte(key), 0o600)
+}
+
+func rmPart(part string) { os.Remove(part); os.Remove(part + ".src") }
+
 // DownloadTrack fetches one FLAC track into the library, trying each source in turn.
 func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Track, progress func(done, total int64)) (Result, error) {
 	if path, ok := p.Exists(t); ok {
@@ -82,7 +124,7 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 	if err != nil {
 		return Result{}, err
 	}
-	var reasons []string
+	var reasons, debug []string
 	var ids freelane.IDs
 	idsDone := false
 	lookup := func() error { // once, and only for a track with an ISRC
@@ -98,17 +140,21 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		return err
 	}
 	for _, s := range sources {
-		fail := func(why string) { reasons = append(reasons, s.service+": "+why); os.Remove(part) }
+		fail := func(err error, why string) {
+			reasons = append(reasons, s.service+": "+why)
+			debug = append(debug, s.service+": "+err.Error())
+			rmPart(part)
+		}
 		id := ""
 		if s.service == "deezer" {
 			id = t.DeezerID
 		}
 		if id == "" {
 			if err := lookup(); err != nil && !errors.Is(err, freelane.ErrNoISRC) {
-				if r, fatal := classify(err); fatal {
+				if r, fatal := classify(ctx, err); fatal {
 					return Result{}, r
 				}
-				fail(err.Error())
+				fail(err, "id lookup failed ("+short(err)+")")
 				continue
 			}
 			if s.service == "deezer" {
@@ -118,23 +164,24 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			}
 		}
 		if id == "" {
-			why := "not available"
-			if !idsDone || !isrcRe.MatchString(strings.ToUpper(strings.TrimSpace(t.ISRC))) {
-				why = "no ISRC"
+			e := freelane.ErrNotAvailable
+			if !isrcRe.MatchString(strings.ToUpper(strings.TrimSpace(t.ISRC))) {
+				e = freelane.ErrNoISRC
 			}
-			fail(why)
+			fail(e, short(e))
 			continue
 		}
+		claim(part, s.service+":"+id)
 		first := true
 		open := func(ctx context.Context, from int64) (*freelane.Stream, error) {
-			st, err := c.OpenStream(ctx, s.service, id, s.quality, from)
+			st, err := openStream(ctx, c, s.service, id, s.quality, from)
 			var le *freelane.LimitError
 			if first && errors.As(err, &le) && le.Kind == "rate_limited" { // held slot: wait, once
 				first = false
 				if perr := pause(ctx, min(max(le.RetryAfter, time.Second), 30*time.Second)); perr != nil {
 					return nil, perr
 				}
-				return c.OpenStream(ctx, s.service, id, s.quality, from)
+				return openStream(ctx, c, s.service, id, s.quality, from)
 			}
 			first = false
 			return st, err
@@ -145,31 +192,28 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			if perr != nil {
 				return Result{}, perr
 			}
-			return Result{Path: final, Source: s.service, Reasons: reasons}, nil
+			os.Remove(part + ".src")
+			return Result{Path: final, Source: s.service, Reasons: reasons, Debug: debug}, nil
 		}
-		if r, fatal := classify(err); fatal {
+		if r, fatal := classify(ctx, err); fatal {
 			if ctx.Err() == nil { // cancel keeps the part for resume; a limit does not
-				os.Remove(part)
+				rmPart(part)
 			}
 			return Result{}, r
 		}
-		switch {
-		case errors.Is(err, freelane.ErrNotAvailable):
-			fail("not available")
-		case errors.Is(err, download.ErrNeedsRemux):
-			fail("needs conversion (coming soon)")
-		default:
-			fail(err.Error())
-		}
+		fail(err, short(err))
 	}
-	return Result{Reasons: reasons}, &NoSourceError{Reasons: reasons}
+	return Result{Reasons: reasons, Debug: debug}, &NoSourceError{Reasons: reasons}
 }
 
 // classify maps errors that end the whole track (not just one source).
-func classify(err error) (error, bool) {
+// A cancel/deadline is fatal only when the caller's own context ended; a transport timeout is not.
+func classify(ctx context.Context, err error) (error, bool) {
 	var le *freelane.LimitError
 	switch {
-	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded), errors.Is(err, freelane.ErrSignedOut):
+	case ctx.Err() != nil:
+		return ctx.Err(), true
+	case errors.Is(err, freelane.ErrSignedOut):
 		return err, true
 	case errors.As(err, &le) && le.Kind == "daily_limit":
 		return &ErrDailyLimit{Reset: nextMidnightUTC(), Err: err}, true

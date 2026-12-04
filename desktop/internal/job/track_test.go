@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -171,5 +172,136 @@ func TestSignedOut(t *testing.T) {
 	_, err := DownloadTrack(ctx, c, p, track, nil)
 	if !errors.Is(err, ErrSignedOut) {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestTransportTimeoutIsPerSource(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
+	fk.Stream("tidal", "222", flac(5000), "audio/flac")
+	old := openStream
+	openStream = func(ctx context.Context, c *freelane.Client, svc, id, q string, from int64) (*freelane.Stream, error) {
+		if svc == "deezer" {
+			return nil, fmt.Errorf("%w: %w", freelane.ErrUnavailable, context.DeadlineExceeded)
+		}
+		return old(ctx, c, svc, id, q, from)
+	}
+	defer func() { openStream = old }()
+	r, err := DownloadTrack(ctx, c, p, track, nil)
+	if err != nil || r.Source != "tidal" || r.Reasons[0] != "deezer: timed out" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestIDsFailureReason(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.Force["/go/v1/free/ids"] = &freelanetest.Forced{Status: 503, Kind: "x"}
+	_, err := DownloadTrack(ctx, c, p, track, nil)
+	var ns *NoSourceError
+	if !errors.As(err, &ns) || ns.Reasons[1] != "tidal: id lookup failed (temporarily unavailable)" {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestSecondRateLimitedFailsOver(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
+	fk.Stream("deezer", "111", flac(5000), "audio/flac")
+	fk.Stream("tidal", "222", flac(5000), "audio/flac")
+	fk.Force["/go/v1/free/stream/deezer/111"] = &freelanetest.Forced{Status: 429, Kind: "rate_limited", RetryAfter: 1}
+	old := pause
+	pause = func(context.Context, time.Duration) error { return nil }
+	defer func() { pause = old }()
+	r, err := DownloadTrack(ctx, c, p, track, nil)
+	if err != nil || r.Source != "tidal" || r.Reasons[0] != "deezer: rate limited" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func partFiles(p *placer) (part, marker bool) {
+	_, e1 := os.Stat(filepath.Join(p.dir, "t.part"))
+	_, e2 := os.Stat(filepath.Join(p.dir, "t.part.src"))
+	return e1 == nil, e2 == nil
+}
+
+func TestShortOnDeezerThenTidalFreshPart(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
+	fk.Stream("deezer", "111", flac(200000), "audio/flac")
+	tb := flac(5000)
+	tb[100] = 'T'
+	fk.Stream("tidal", "222", tb, "audio/flac")
+	fk.BreakAfter = 1000
+	old := pause
+	pause = func(context.Context, time.Duration) error { return nil }
+	defer func() { pause = old }()
+	r, err := DownloadTrack(ctx, c, p, track, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(r.Path)
+	// deezer may recover by resuming; either way the file is one source's bytes, never a mix
+	if !(bytes.Equal(got, tb) || (r.Source == "deezer" && len(got) == 200000)) {
+		t.Fatalf("mixed bytes from %s (%d)", r.Source, len(got))
+	}
+	if a, b := partFiles(p); a || b {
+		t.Fatal("part or marker left")
+	}
+}
+
+func TestPartNeverResumedByAnotherSource(t *testing.T) {
+	c, fk, p := setup(t)
+	part := filepath.Join(p.dir, "t.part")
+	os.WriteFile(part, append([]byte("fLaC"), bytes.Repeat([]byte("D"), 100)...), 0o600)
+	os.WriteFile(part+".src", []byte("deezer:111"), 0o600)
+	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
+	tb := flac(5000)
+	fk.Stream("tidal", "222", tb, "audio/flac") // deezer 111 not found -> tidal
+	r, err := DownloadTrack(ctx, c, p, track, nil)
+	if got, _ := os.ReadFile(r.Path); err != nil || r.Source != "tidal" || !bytes.Equal(got, tb) {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestSameSourceResumes(t *testing.T) {
+	c, fk, p := setup(t)
+	body := flac(5000)
+	fk.Stream("deezer", "111", body, "audio/flac")
+	part := filepath.Join(p.dir, "t.part")
+	os.WriteFile(part, body[:2000], 0o600)
+	os.WriteFile(part+".src", []byte("deezer:111"), 0o600)
+	r, err := DownloadTrack(ctx, c, p, track, nil)
+	if got, _ := os.ReadFile(r.Path); err != nil || !bytes.Equal(got, body) {
+		t.Fatalf("%v", err)
+	}
+	if fk.Hits["/go/v1/free/stream/deezer/111"] != 1 {
+		t.Fatal("no single resume open")
+	}
+	if _, m := partFiles(p); m {
+		t.Fatal("marker left after place")
+	}
+}
+
+func TestMissingMarkerDeletesPart(t *testing.T) {
+	c, fk, p := setup(t)
+	body := flac(5000)
+	fk.Stream("deezer", "111", body, "audio/flac")
+	part := filepath.Join(p.dir, "t.part")
+	os.WriteFile(part, []byte("fLaCgarbagegarbage"), 0o600)
+	r, err := DownloadTrack(ctx, c, p, track, nil)
+	if got, _ := os.ReadFile(r.Path); err != nil || !bytes.Equal(got, body) {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestClassifyContext(t *testing.T) {
+	live := context.Background()
+	if _, fatal := classify(live, context.DeadlineExceeded); fatal {
+		t.Fatal("transport deadline must not be fatal")
+	}
+	dead, cancel := context.WithCancel(live)
+	cancel()
+	if _, fatal := classify(dead, errors.New("x")); !fatal {
+		t.Fatal("caller cancel must be fatal")
 	}
 }
