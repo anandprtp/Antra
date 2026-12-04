@@ -1,6 +1,7 @@
 package main
 
 import (
+	"sync"
 	"context"
 	"encoding/json"
 	"errors"
@@ -108,22 +109,29 @@ func (a *App) DownloadLink(raw string) error {
 	a.dlMu.Unlock()
 
 	go func() {
-		defer func() {
-			cancel()
-			a.dlMu.Lock()
-			a.dlCancel = nil
-			a.dlMu.Unlock()
-		}()
+		var once sync.Once
+		// release frees the slot; it runs before the final event so a new link right after it is not refused.
+		release := func() {
+			once.Do(func() {
+				cancel()
+				a.dlMu.Lock()
+				a.dlCancel = nil
+				a.dlMu.Unlock()
+			})
+		}
+		defer release()
 		fetch := a.fetchTrack
 		if fetch == nil {
 			fetch = meta.FetchDeezerTrack
 		}
 		t, err := fetch(ctx, id)
 		if ctx.Err() != nil {
+			release()
 			a.fail("other", "Download cancelled.")
 			return
 		}
 		if err != nil {
+			release()
 			a.fail("other", "Could not read the track from Deezer: "+err.Error())
 			return
 		}
@@ -142,16 +150,22 @@ func (a *App) DownloadLink(raw string) error {
 		switch {
 		case err == nil:
 			a.send("download:progress", map[string]int64{"done": ld, "total": lt})
+			release()
 			a.send("download:done", map[string]any{"path": res.Path, "source": res.Source, "skipped": res.Skipped})
 		case errors.As(err, &dl):
+			release()
 			a.fail("daily_limit", "You reached today's free limit. It resets at "+dl.Reset.Local().Format("15:04")+" (your local time).")
 		case errors.Is(err, job.ErrSignedOut):
+			release()
 			a.fail("signed_out", "You are signed out. Sign in again.")
 		case errors.As(err, &ns):
+			release()
 			a.fail("no_source", "No source could provide this track: "+strings.Join(ns.Reasons, "; "))
 		case errors.Is(err, context.Canceled):
+			release()
 			a.fail("other", "Download cancelled.")
 		default:
+			release()
 			a.fail("other", fmt.Sprint(err))
 		}
 	}()

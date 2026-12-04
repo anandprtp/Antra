@@ -166,3 +166,47 @@ func TestPlaceMode(t *testing.T) {
 		t.Fatalf("mode %v", st.Mode().Perm())
 	}
 }
+
+func TestPlaceSyncsBeforePublishAndPartRemoval(t *testing.T) {
+	root := t.TempDir()
+	l := New(root)
+	p := part(t, l)
+	old := syncPath
+	defer func() { syncPath = old }()
+	calls := 0
+	syncPath = func(tmp string) error {
+		calls++
+		if _, err := os.Stat(p); err != nil {
+			t.Error(".part gone before sync")
+		}
+		if _, ok := l.Exists(tr); ok {
+			t.Error("final published before sync")
+		}
+		return old(tmp)
+	}
+	if _, err := l.Place(context.Background(), tr, p); err != nil || calls != 1 {
+		t.Fatalf("err=%v calls=%d", err, calls)
+	}
+}
+
+func TestTidyRemovesOnlyEmptyFolders(t *testing.T) {
+	root := t.TempDir()
+	l := New(root)
+	p := part(t, l)
+	os.Remove(p)
+	l.Tidy(tr)
+	if _, err := os.Stat(filepath.Join(root, RelPath(tr))); err == nil {
+		t.Fatal("unreachable")
+	}
+	if es, _ := os.ReadDir(root); len(es) != 0 {
+		t.Fatalf("empty folders left: %v", es)
+	}
+	if _, err := os.Stat(root); err != nil {
+		t.Fatal("root removed")
+	}
+	p = part(t, l) // folder with a file in it stays
+	l.Tidy(tr)
+	if _, err := os.Stat(p); err != nil {
+		t.Fatal("non-empty folder removed")
+	}
+}

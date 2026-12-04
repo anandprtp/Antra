@@ -313,3 +313,53 @@ func TestClassifyContext(t *testing.T) {
 		t.Fatal("caller cancel must be fatal")
 	}
 }
+
+type tidyPlacer struct {
+	placer
+	tidied int
+	final  string
+	perr   error
+}
+
+func (p *tidyPlacer) Tidy(meta.Track) { p.tidied++ }
+func (p *tidyPlacer) Place(_ context.Context, _ meta.Track, part string) (string, error) {
+	if p.perr != nil {
+		return p.final, p.perr
+	}
+	return p.placer.Place(ctx, track, part)
+}
+
+func TestFailedTrackTidiesFolders(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.PerDay = 0
+	tp := &tidyPlacer{placer: *p}
+	DownloadTrack(ctx, c, tp, track, nil)
+	if tp.tidied != 1 {
+		t.Fatalf("tidied %d", tp.tidied)
+	}
+}
+
+func TestPlacedButPartNotRemovedIsSuccess(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.Stream("deezer", "111", flac(5000), "audio/flac")
+	tp := &tidyPlacer{placer: *p, final: filepath.Join(p.dir, "t.flac"), perr: errors.New("part locked")}
+	res, err := DownloadTrack(ctx, c, tp, track, nil)
+	if err != nil || res.Path != tp.final || tp.tidied != 0 {
+		t.Fatalf("%v %v", res, err)
+	}
+}
+
+func TestSignedOutKeepsPart(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.Stream("deezer", "111", flac(5000), "audio/flac")
+	part := filepath.Join(p.dir, "t.part")
+	os.WriteFile(part, flac(100), 0o644)
+	os.WriteFile(part+".src", []byte("deezer:111"), 0o600)
+	fk.RevokeAll()
+	if _, err := DownloadTrack(ctx, c, p, track, nil); !errors.Is(err, ErrSignedOut) {
+		t.Fatalf("%v", err)
+	}
+	if _, e := os.Stat(part); e != nil {
+		t.Fatal("part removed on sign-out")
+	}
+}

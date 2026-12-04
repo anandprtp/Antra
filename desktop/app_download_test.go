@@ -235,3 +235,23 @@ func TestMidStreamCancel(t *testing.T) {
 		}
 	}
 }
+
+func TestSlotFreeBeforeFinalEvent(t *testing.T) {
+	r := newRig(t)
+	r.setLib(t)
+	free := make(chan bool, 1)
+	inner := r.a.emit
+	r.a.emit = func(n string, d any) {
+		if n == "download:done" || n == "download:error" {
+			r.a.dlMu.Lock()
+			free <- r.a.dlCancel == nil
+			r.a.dlMu.Unlock()
+		}
+		inner(n, d)
+	}
+	r.a.DownloadLink("https://www.deezer.com/track/111")
+	r.wait(t, "download:done")
+	if !<-free {
+		t.Fatal("slot still held when the final event was sent")
+	}
+}

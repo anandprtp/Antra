@@ -4,6 +4,7 @@ package job
 import (
 	"context"
 	"errors"
+	"log"
 	"net"
 	"os"
 	"regexp"
@@ -116,7 +117,7 @@ func claim(part, key string) {
 func rmPart(part string) { os.Remove(part); os.Remove(part + ".src") }
 
 // DownloadTrack fetches one FLAC track into the library, trying each source in turn.
-func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Track, progress func(done, total int64)) (Result, error) {
+func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Track, progress func(done, total int64)) (res Result, err error) {
 	if path, ok := p.Exists(t); ok {
 		return Result{Path: path, Skipped: true}, nil
 	}
@@ -124,6 +125,13 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 	if err != nil {
 		return Result{}, err
 	}
+	defer func() { // a failed track leaves no empty folders; a kept .part keeps its folder
+		if td, ok := p.(interface{ Tidy(meta.Track) }); ok && err != nil {
+			if _, serr := os.Stat(part); os.IsNotExist(serr) {
+				td.Tidy(t)
+			}
+		}
+	}()
 	var reasons, debug []string
 	var ids freelane.IDs
 	var idsErr error
@@ -190,14 +198,17 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		_, err := download.Fetch(ctx, open, part, flacMagic, progress)
 		if err == nil {
 			final, perr := p.Place(ctx, t, part)
-			if perr != nil {
+			if perr != nil && final == "" {
 				return Result{}, perr
+			}
+			if perr != nil { // published, only the leftover .part could not be removed
+				log.Printf("job: placed %s but could not remove %s: %v", final, part, perr)
 			}
 			os.Remove(part + ".src")
 			return Result{Path: final, Source: s.service, Reasons: reasons, Debug: debug}, nil
 		}
 		if r, fatal := classify(ctx, err); fatal {
-			if ctx.Err() == nil { // cancel keeps the part for resume; a limit does not
+			if ctx.Err() == nil && !errors.Is(r, ErrSignedOut) { // cancel and sign-out keep the part for resume; a limit does not
 				rmPart(part)
 			}
 			return Result{}, r

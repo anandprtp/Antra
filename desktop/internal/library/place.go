@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/go-flac/flacvorbis"
@@ -108,6 +109,9 @@ func (l *Library) Place(ctx context.Context, t meta.Track, partPath string) (str
 	if err := f.Save(tmp); err != nil {
 		return "", err
 	}
+	if err := syncPath(tmp); err != nil { // data must be on disk before the .part is deleted
+		return "", err
+	}
 	if err := publish(tmp, final); err != nil {
 		return "", err
 	}
@@ -115,6 +119,28 @@ func (l *Library) Place(ctx context.Context, t meta.Track, partPath string) (str
 		return final, err
 	}
 	return final, nil
+}
+
+// syncPath fsyncs a file; a var so a test can watch the order.
+var syncPath = func(p string) error {
+	f, err := os.OpenFile(p, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	err = f.Sync()
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// Tidy removes the album and artist folders of t when empty (os.Remove only; never the root).
+func (l *Library) Tidy(t meta.Track) {
+	for d := filepath.Dir(l.final(t)); d != l.root && strings.HasPrefix(d, l.root); d = filepath.Dir(d) {
+		if os.Remove(d) != nil {
+			return
+		}
+	}
 }
 
 var errExists = errors.New("library: file already exists")
