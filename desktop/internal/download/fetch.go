@@ -1,0 +1,160 @@
+// Package download writes a track's bytes to a resumable .part file.
+package download
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"os"
+
+	"github.com/anandprtp/Antra/desktop/internal/freelane"
+)
+
+var (
+	ErrNeedsRemux = errors.New("download: body is not the wanted format (needs conversion)")
+	ErrShort      = errors.New("download: fewer bytes than announced after 3 resumes")
+)
+
+// Opener opens the stream from byte offset from; the stream's Start says where its body really begins.
+type Opener func(ctx context.Context, from int64) (*freelane.Stream, error)
+
+const (
+	chunk   = 256 << 10
+	resumes = 3
+)
+
+// Fetch downloads into partPath, resuming from what is already there. It never renames; the
+// caller does after success. A wrong first-bytes magic deletes the part and returns ErrNeedsRemux;
+// ErrShort leaves it for a later resume. Returns the final size.
+func Fetch(ctx context.Context, open Opener, partPath string, wantMagic []byte, progress func(done, total int64)) (int64, error) {
+	f, err := os.OpenFile(partPath, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return 0, err
+	}
+	closed := false
+	defer func() {
+		if !closed {
+			f.Close()
+		}
+	}()
+	size, err := f.Seek(0, io.SeekEnd)
+	if err != nil {
+		return 0, err
+	}
+	bad := func() (int64, error) { // wrong format: no part file stays
+		f.Close()
+		closed = true
+		os.Remove(partPath)
+		return 0, ErrNeedsRemux
+	}
+	checked := false
+	check := func() (bool, error) { // true = magic wrong
+		if checked || size < int64(len(wantMagic)) {
+			return false, nil
+		}
+		head := make([]byte, len(wantMagic))
+		if _, err := f.ReadAt(head, 0); err != nil {
+			return false, err
+		}
+		checked = true
+		return !bytes.Equal(head, wantMagic), nil
+	}
+	restart := func() error {
+		size, checked = 0, false
+		if err := f.Truncate(0); err != nil {
+			return err
+		}
+		_, err := f.Seek(0, io.SeekStart)
+		return err
+	}
+	if wrong, err := check(); err != nil {
+		return 0, err
+	} else if wrong {
+		return bad()
+	}
+	finish := func() (int64, error) {
+		if wrong, err := check(); err != nil {
+			return 0, err
+		} else if wrong {
+			return bad()
+		}
+		if err := f.Sync(); err != nil {
+			return 0, err
+		}
+		closed = true
+		if err := f.Close(); err != nil {
+			return 0, err
+		}
+		if progress != nil {
+			progress(size, size)
+		}
+		return size, nil
+	}
+	buf := make([]byte, chunk)
+	for attempt := 0; attempt <= resumes; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		st, err := open(ctx, size)
+		var br *freelane.BadRangeError
+		if errors.As(err, &br) { // the part is as long as the file, or longer than it
+			if size > 0 && br.Size == size {
+				return finish()
+			}
+			if err := restart(); err != nil {
+				return 0, err
+			}
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		if st.Start != size { // the source ignored our Range and sent everything
+			if err := restart(); err != nil {
+				st.Body.Close()
+				return 0, err
+			}
+		}
+		total := st.Total // the whole file's size (Content-Range's, for a 206), -1 if unknown
+		for {
+			n, rerr := st.Body.Read(buf)
+			if n > 0 {
+				if _, werr := f.Write(buf[:n]); werr != nil {
+					st.Body.Close()
+					return 0, werr
+				}
+				size += int64(n)
+				if wrong, err := check(); err != nil {
+					st.Body.Close()
+					return 0, err
+				} else if wrong {
+					st.Body.Close()
+					return bad()
+				}
+				if progress != nil {
+					progress(size, total)
+				}
+			}
+			if rerr != nil {
+				st.Body.Close() // freed before the next open, or the slot answers rate_limited
+				if rerr == io.EOF && (total < 0 || size >= total) {
+					return finish()
+				}
+				if err := ctx.Err(); err != nil {
+					return 0, err
+				}
+				if size > total && total >= 0 { // longer than announced: start over
+					if err := restart(); err != nil {
+						return 0, err
+					}
+				}
+				break
+			}
+		}
+	}
+	if err := f.Sync(); err != nil {
+		return 0, err
+	}
+	return size, ErrShort
+}
