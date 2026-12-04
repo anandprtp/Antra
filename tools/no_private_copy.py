@@ -5,8 +5,12 @@ Reports identical files and any run of 8 identical significant lines
 """
 import os, re, sys
 
-EXTS = {".go", ".ts", ".svelte", ".js", ".css", ".py"}
-SKIP_DIRS = {"node_modules", "dist", ".git", "build", "wailsjs", "from-antra"}  # from-antra: Antra-Go archive of this repo's own public code
+EXTS = {".go", ".ts", ".tsx", ".svelte", ".js", ".mjs", ".cjs", ".css", ".scss", ".html", ".py"}
+ALWAYS_SKIP = {"node_modules", ".git"}
+# Antra-Go side only: generated dirs, and from-antra (archive of this repo's own public code).
+GO_SKIP = ALWAYS_SKIP | {"dist", "build", "wailsjs", "from-antra"}
+# Repo side: generated output only at these exact paths, so private code can't hide in a dir that is merely named "build".
+REPO_SKIP_PATHS = ("desktop/frontend/dist", "desktop/build/bin", "desktop/frontend/wailsjs")
 SKIP_NAMES = {"go.sum", "package-lock.json"}
 WINDOW = 8
 # Public pre-rewrite trees the private repo was itself derived from; porting from them is allowed.
@@ -14,12 +18,16 @@ LEGACY = {"antra", "antra-wails", "antra_shared"}
 _TRIVIAL = re.compile(r"^[\s{}()\[\];,]*$")
 
 
-def ignored(path):
+def ignored(path, go_side):
     parts = path.replace("\\", "/").split("/")
     name = parts[-1].lower()
     if name in SKIP_NAMES or name.startswith(("license", "licence", "copying")):
         return True
-    return any(p in SKIP_DIRS for p in parts[:-1])
+    if any(p in ALWAYS_SKIP for p in parts[:-1]):
+        return True
+    if go_side:
+        return any(p in GO_SKIP for p in parts[:-1])
+    return any(path.replace("\\", "/").startswith(d + "/") for d in REPO_SKIP_PATHS)
 
 
 def significant(text):
@@ -35,13 +43,13 @@ def significant(text):
     return out
 
 
-def files(root):
+def files(root, go_side=False):
     for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if d not in SKIP_DIRS]
+        dns[:] = [d for d in dns if d not in (GO_SKIP if go_side else ALWAYS_SKIP)]
         for fn in fns:
             full = os.path.join(dp, fn)
             rel = os.path.relpath(full, root).replace("\\", "/")
-            if os.path.splitext(fn)[1].lower() in EXTS and not ignored(rel):
+            if os.path.splitext(fn)[1].lower() in EXTS and not ignored(rel, go_side):
                 yield rel, full
 
 
@@ -55,7 +63,7 @@ def read(full):
 
 def index(root):
     whole, windows = {}, {}
-    for rel, full in files(root):
+    for rel, full in files(root, True):
         sig = significant(read(full))
         if not sig:
             continue

@@ -53,10 +53,32 @@ def main():
         res.append(case("trivial lines ignored", not [h for h in scan(go, repo) if "t2.go" in h[0]]))
 
         # ignored paths
-        for rel in ["node_modules/m/x.js", "frontend/dist/x.js", "go.sum", "package-lock.json", "LICENSE.txt"]:
+        for rel in ["node_modules/m/x.js", "desktop/frontend/dist/x.js", "go.sum", "package-lock.json", "LICENSE.txt"]:
             write(go, rel, BLOCK); write(repo, rel, BLOCK)
         bad = [h for h in scan(go, repo) if any(s in h[0] for s in ("node_modules", "dist", "go.sum", "package-lock", "LICENSE"))]
         res.append(case("ignored paths", not bad))
+
+        # skip lists: private block must still be caught in look-alike dirs, ignored only at exact generated paths
+        for rel in ["desktop/internal/build/x.go", "desktop/dist/x.go", "desktop/frontend/src/dist/x.go", "desktop/x.html", "tools/y.go"]:
+            write(go, "priv.go", BLOCK)
+            write(repo, rel, "package p\n" + BLOCK)
+            found = [h for h in scan(go, repo) if h[0].startswith("repo/" + rel + ":")]
+            res.append(case("reported: " + rel, len(found) == 1))
+        for rel in ["desktop/frontend/dist/x.js", "desktop/build/bin/x.go", "desktop/frontend/wailsjs/x.js"]:
+            write(repo, rel, BLOCK)
+            found = [h for h in scan(go, repo) if h[0].startswith("repo/" + rel + ":")]
+            res.append(case("ignored: " + rel, not found))
+        # LEGACY top-level skip must not hide desktop/ or tools/
+        write(repo, "antra/legacy.go", "package l\n" + BLOCK)
+        hits = scan(go, repo)
+        res.append(case("legacy skipped", not [h for h in hits if h[0].startswith("repo/antra/")]))
+        res.append(case("LEGACY excludes desktop/tools", not ({"desktop", "tools"} & npc.LEGACY)))
+        # go-side from-antra is not indexed
+        write(go, "from-antra/z.go", "package z\n" + "\n".join(f"zz{i} := uniq(a{i})" for i in range(8)) + "\n")
+        write(repo, "desktop/zcopy.go", "package z\n" + "\n".join(f"zz{i} := uniq(a{i})" for i in range(8)) + "\n")
+        res.append(case("go from-antra not indexed", not [h for h in scan(go, repo) if "zcopy" in h[0]]))
+        write(repo, "desktop/m.mjs", "x\n" + BLOCK)
+        res.append(case("mjs scanned", any("m.mjs" in h[0] for h in scan(go, repo))))
 
         # CLI exit codes
         script = os.path.join(HERE, "no_private_copy.py")
