@@ -12,7 +12,18 @@ import (
 
 const maxPart = 120
 
-var reserved = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true}
+var reserved = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true, "CONIN$": true, "CONOUT$": true}
+
+func isReserved(base string) bool {
+	if reserved[base] {
+		return true
+	}
+	r := []rune(base)
+	if len(r) == 4 && (string(r[:3]) == "COM" || string(r[:3]) == "LPT") {
+		return (r[3] >= '1' && r[3] <= '9') || r[3] == '\u00b9' || r[3] == '\u00b2' || r[3] == '\u00b3'
+	}
+	return false
+}
 
 // Sanitize makes one path component safe on every OS.
 func Sanitize(s string) string {
@@ -36,10 +47,13 @@ func Sanitize(s string) string {
 	if s == "" {
 		return "_"
 	}
-	base := strings.ToUpper(strings.SplitN(s, ".", 2)[0])
-	base = strings.TrimRight(base, " ")
-	if reserved[base] || (len(base) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && base[3] >= '1' && base[3] <= '9') {
-		s += "_"
+	base, rest, _ := strings.Cut(s, ".")
+	if isReserved(strings.ToUpper(strings.TrimRight(base, " "))) {
+		if rest != "" || strings.Contains(s, ".") {
+			s = base + "_." + rest
+		} else {
+			s += "_"
+		}
 	}
 	return s
 }
@@ -63,7 +77,11 @@ func RelPath(t meta.Track) string {
 	}
 	title := t.Title
 	if t.TrackNumber > 0 {
-		title = fmt.Sprintf("%02d - %s", t.TrackNumber, title)
+		if t.DiscNumber > 1 {
+			title = fmt.Sprintf("%d-%02d - %s", t.DiscNumber, t.TrackNumber, title)
+		} else {
+			title = fmt.Sprintf("%02d - %s", t.TrackNumber, title)
+		}
 	}
 	return filepath.Join(Sanitize(artist), Sanitize(album), Sanitize(title)+".flac")
 }

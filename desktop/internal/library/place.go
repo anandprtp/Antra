@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,7 +21,13 @@ func New(root string) *Library { return &Library{root: root} }
 func (l *Library) final(t meta.Track) string { return filepath.Join(l.root, RelPath(t)) }
 
 // PartPath is next to the final file, so the rename stays on one volume.
-func (l *Library) PartPath(t meta.Track) (string, error) { return l.final(t) + ".part", nil }
+func (l *Library) PartPath(t meta.Track) (string, error) {
+	f := l.final(t)
+	if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+		return "", err
+	}
+	return f + ".part", nil
+}
 
 func (l *Library) Exists(t meta.Track) (string, bool) {
 	p := l.final(t)
@@ -61,7 +68,11 @@ func (l *Library) Place(ctx context.Context, t meta.Track, partPath string) (str
 	if t.DiscNumber > 0 {
 		add("DISCNUMBER", strconv.Itoa(t.DiscNumber))
 	}
-	add("DATE", t.ReleaseDate)
+	date := t.ReleaseDate
+	if date == "" && t.Year > 0 {
+		date = strconv.Itoa(t.Year)
+	}
+	add("DATE", date)
 	add("ISRC", t.ISRC)
 	blk := vc.Marshal()
 	kept := f.Meta[:0]
@@ -83,17 +94,57 @@ func (l *Library) Place(ctx context.Context, t meta.Track, partPath string) (str
 	if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil {
 		return "", err
 	}
-	tmp := final + ".tag"
-	if err := f.Save(tmp); err != nil {
-		os.Remove(tmp)
+	tmpf, err := os.CreateTemp(filepath.Dir(final), ".tag-*")
+	if err != nil {
 		return "", err
 	}
-	if err := os.Rename(tmp, final); err != nil {
-		os.Remove(tmp)
+	tmp := tmpf.Name()
+	tmpf.Close()
+	defer os.Remove(tmp)
+	if err := f.Save(tmp); err != nil {
+		return "", err
+	}
+	if err := publish(tmp, final); err != nil {
 		return "", err
 	}
 	if err := os.Remove(partPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return final, err
 	}
 	return final, nil
+}
+
+var errExists = errors.New("library: file already exists")
+
+// publish makes final appear with tmp's content, failing if final exists (never overwrites).
+func publish(tmp, final string) error {
+	err := os.Link(tmp, final)
+	if err == nil {
+		return nil
+	}
+	if _, serr := os.Lstat(final); serr == nil {
+		return fmt.Errorf("%w: %s", errExists, final)
+	}
+	// no hard links here (FAT, other volume): exclusive create, copy, fsync
+	out, err := os.OpenFile(final, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("%w: %s", errExists, final)
+		}
+		return err
+	}
+	in, err := os.Open(tmp)
+	if err == nil {
+		_, err = io.Copy(out, in)
+		in.Close()
+	}
+	if err == nil {
+		err = out.Sync()
+	}
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(final)
+	}
+	return err
 }

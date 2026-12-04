@@ -39,6 +39,12 @@ func TestSanitize(t *testing.T) {
 		"x\x01y":              "x_y",
 		"name. . ":            "name",
 		"CON":                 "CON_",
+		"CON.x":               "CON_.x",
+		"a..b":                "a_b",
+		"COM¹":                "COM¹_",
+		"lpt9":                "lpt9_",
+		"CONIN$":              "CONIN$_",
+		"Conout$.txt":         "Conout$_.txt",
 		"nul":                 "nul_",
 		"COM1":                "COM1_",
 		"":                    "_",
@@ -62,5 +68,14 @@ func TestRelPathStaysInside(t *testing.T) {
 		if strings.Contains(p, "..") || filepath.IsAbs(p) {
 			t.Fatalf("%q -> %q", title, p)
 		}
+	}
+}
+
+func TestDiscPaths(t *testing.T) {
+	a := meta.Track{Title: "T", Artist: "A", Album: "B", TrackNumber: 1, DiscNumber: 1}
+	b := a
+	b.DiscNumber = 2
+	if RelPath(a) == RelPath(b) || !strings.HasSuffix(RelPath(b), "2-01 - T.flac") || !strings.HasSuffix(RelPath(a), "01 - T.flac") {
+		t.Fatal(RelPath(a), RelPath(b))
 	}
 }

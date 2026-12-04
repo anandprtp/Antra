@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/anandprtp/Antra/desktop/internal/devicekey"
+	"github.com/anandprtp/Antra/desktop/internal/freelane"
+	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
 	"github.com/anandprtp/Antra/desktop/internal/job"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/go-flac/flacvorbis"
@@ -93,5 +96,58 @@ func TestPlaceExistingAndBadFile(t *testing.T) {
 	}
 	if _, ok := l2.Exists(tr); ok {
 		t.Fatal("final exists after failure")
+	}
+}
+
+func TestPlaceConcurrent(t *testing.T) {
+	l := New(t.TempDir())
+	var ps [2]string
+	for i := range ps {
+		p, _ := l.PartPath(tr)
+		p += string(rune('a' + i))
+		b, _ := os.ReadFile("testdata/tiny.flac")
+		os.WriteFile(p, b, 0o644)
+		ps[i] = p
+	}
+	errs := make(chan error, 2)
+	for _, p := range ps {
+		go func(p string) { _, err := l.Place(context.Background(), tr, p); errs <- err }(p)
+	}
+	n := 0
+	for range ps {
+		if <-errs == nil {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d succeeded", n)
+	}
+	if _, err := flac.ParseFile(filepath.Join(l.root, RelPath(tr))); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := filepath.Glob(filepath.Join(l.root, "*", "*", ".tag-*"))
+	if len(m) != 0 {
+		t.Fatal("temp left", m)
+	}
+}
+
+func TestDownloadTrackFreshRoot(t *testing.T) {
+	fk := freelanetest.New(t)
+	dir := t.TempDir()
+	k, _, _ := devicekey.LoadOrCreate(dir)
+	c := freelane.New(fk.URL, k, freelane.NewStore(dir))
+	if err := c.Activate(context.Background(), freelanetest.GoodAT, "pc"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile("testdata/tiny.flac")
+	fk.Stream("deezer", "111", b, "audio/flac")
+	l := New(filepath.Join(t.TempDir(), "fresh", "root"))
+	tk := meta.Track{Title: "T", Artist: "A", Album: "B", ISRC: "USUM72401994", DeezerID: "111", TrackNumber: 1}
+	res, err := job.DownloadTrack(context.Background(), c, l, tk, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(res.Path); err != nil {
+		t.Fatal(err)
 	}
 }
