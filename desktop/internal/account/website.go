@@ -19,13 +19,18 @@ import (
 var (
 	baseURL     = "https://antra.hoshi.cfd"
 	trustedHost = "antra.hoshi.cfd"
-	httpClient  = &http.Client{Timeout: 20 * time.Second}
+	trustedPort = "443"
+	httpClient  = &http.Client{Timeout: 20 * time.Second, CheckRedirect: noRedirect}
 )
 
+// A redirect could carry us (and the device code) to another host.
+func noRedirect(*http.Request, []*http.Request) error { return errors.New("unexpected redirect") }
+
 var (
-	ErrPending = errors.New("authorization pending")
-	ErrDenied  = errors.New("sign-in denied")
-	ErrExpired = errors.New("sign-in code expired")
+	ErrPending  = errors.New("authorization pending")
+	ErrDenied   = errors.New("sign-in denied")
+	ErrExpired  = errors.New("sign-in code expired")
+	ErrSlowDown = errors.New("polling too fast")
 )
 
 type Code struct {
@@ -36,7 +41,14 @@ type Code struct {
 // trustedVerifyURL: the URL is handed to the OS browser, so only https on our host.
 func trustedVerifyURL(raw string) bool {
 	u, err := url.Parse(strings.TrimSpace(raw))
-	return err == nil && u.Scheme == "https" && strings.EqualFold(u.Hostname(), trustedHost)
+	if err != nil || u.Scheme != "https" || u.User != nil || !strings.EqualFold(u.Hostname(), trustedHost) {
+		return false
+	}
+	port := u.Port()
+	if port == "" {
+		port = "443"
+	}
+	return port == trustedPort
 }
 
 func post(ctx context.Context, path string, body any) (int, []byte, error) {
@@ -76,7 +88,7 @@ func StartLogin(ctx context.Context) (Code, error) {
 	if !trustedVerifyURL(r.URL) {
 		return Code{}, errors.New("refusing untrusted verification URL")
 	}
-	return Code{r.DeviceCode, r.UserCode, r.URL, r.Interval, r.ExpiresIn}, nil
+	return Code{r.DeviceCode, r.UserCode, strings.TrimSpace(r.URL), r.Interval, r.ExpiresIn}, nil
 }
 
 // Poll checks once. The website answers 200 {"status":"pending"|"approved"},
@@ -97,16 +109,21 @@ func Poll(ctx context.Context, deviceCode string) (string, error) {
 	}
 	json.Unmarshal(data, &r)
 	msg := r.Error + " " + r.Detail
+	// 403/404 only mean denied/expired when the body is the website's own JSON;
+	// a bare 403/404 (CDN or proxy page) is just a failure.
+	known := r.Error != "" || r.Detail != ""
 	switch {
-	case strings.Contains(msg, "access_denied"), status == 403:
+	case strings.Contains(msg, "access_denied"), status == 403 && known:
 		return "", ErrDenied
-	case strings.Contains(msg, "expired_token"), status == 404:
+	case strings.Contains(msg, "expired_token"), status == 404 && known:
 		return "", ErrExpired
-	case strings.Contains(msg, "authorization_pending"), strings.Contains(msg, "slow_down"), status == 429:
+	case strings.Contains(msg, "slow_down"):
+		return "", ErrSlowDown
+	case strings.Contains(msg, "authorization_pending"):
 		return "", ErrPending
 	case status != 200:
 		return "", fmt.Errorf("server returned %d", status)
-	case r.Status == "approved" && r.Token != "":
+	case r.Status == "approved" && strings.HasPrefix(r.Token, "at_"):
 		return r.Token, nil
 	case r.Status == "pending":
 		return "", ErrPending
