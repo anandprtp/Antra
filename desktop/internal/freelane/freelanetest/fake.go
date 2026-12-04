@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -55,15 +56,45 @@ type Server struct {
 	Hits        map[string]int // every request per path
 	TracksToday int
 
+	IDsBody     map[string]any    // answer of /ids (default all null)
+	LastIDs     map[string]string // query of the last /ids call
+	BreakAfter  int               // close the next stream connection after N body bytes (once)
+	IgnoreRange bool              // answer 200 with the whole body to a Range request
+	NotFound    map[string]bool   // service -> 404
+
 	devices map[string]*device
 	tokens  map[string]token
+	streams map[string]streamBody
+	seen    map[string]bool // tracks already counted today
+	open    int
+}
+
+type streamBody struct {
+	body []byte
+	ct   string
+}
+
+// Stream registers the body served for /stream/<service>/<id>.
+func (s *Server) Stream(service, id string, body []byte, contentType string) {
+	s.Lock()
+	defer s.Unlock()
+	s.streams[service+"/"+id] = streamBody{body, contentType}
+}
+
+// OpenStreams is the number of stream responses still being written.
+func (s *Server) OpenStreams() int {
+	s.Lock()
+	defer s.Unlock()
+	return s.open
 }
 
 // New starts the fake and closes it when the test ends.
 func New(t testing.TB) *Server {
 	s := &Server{TokenTTL: 24 * time.Hour, MaxDevices: 3, PerDay: 2000,
 		Force: map[string]*Forced{}, Calls: map[string]int{}, Hits: map[string]int{},
-		devices: map[string]*device{}, tokens: map[string]token{}}
+		devices: map[string]*device{}, tokens: map[string]token{}, streams: map[string]streamBody{},
+		seen: map[string]bool{}, NotFound: map[string]bool{}, LastIDs: map[string]string{},
+		IDsBody: map[string]any{"deezer": nil, "tidal": nil, "asin": nil}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.Close)
 	return s
@@ -151,7 +182,14 @@ func (s *Server) verify(r *http.Request, grace time.Duration) (*device, bool) {
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.Lock()
-	defer s.Unlock()
+	held := true
+	release := func() {
+		if held {
+			held = false
+			s.Unlock()
+		}
+	}
+	defer release()
 	w.Header().Set("Date", s.now().Add(s.DateLie).UTC().Format(http.TimeFormat))
 	path := r.URL.Path
 	s.Hits[path]++
@@ -231,17 +269,80 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		reply(w, 200, map[string]bool{"ok": true})
-	case strings.HasPrefix(path, "/go/v1/free/stream/"):
-		if s.TracksToday >= s.PerDay {
-			errReply(w, 429, "daily_limit", 600)
+	case path == "/go/v1/free/ids":
+		q := r.URL.Query()
+		for _, k := range []string{"isrc", "title", "artist", "duration_ms"} {
+			s.LastIDs[k] = q.Get(k)
+		}
+		// the real server also 400s an empty ISRC; the fake is lenient so ISRC-less tracks can be tested
+		if isrc := q.Get("isrc"); isrc != "" && (len(isrc) != 12 || strings.ToUpper(isrc) != isrc) {
+			errReply(w, 400, "bad_request", 0)
 			return
 		}
-		s.TracksToday++
-		w.Header().Set("Content-Type", "audio/flac")
-		w.Write([]byte("fLaC-fake-audio"))
+		reply(w, 200, s.IDsBody)
+	case strings.HasPrefix(path, "/go/v1/free/stream/"):
+		s.stream(w, r, strings.TrimPrefix(path, "/go/v1/free/stream/"), release)
 	default:
 		reply(w, 200, map[string]string{"ok": path})
 	}
 }
 
 func str(v any) string { s, _ := v.(string); return s }
+
+// stream answers like free_stream: Range support, one open stream per account, a per-day count
+// that only grows on 2xx and once per track. It runs without the lock while writing the body.
+func (s *Server) stream(w http.ResponseWriter, r *http.Request, key string, release func()) {
+	sb, ok := s.streams[key]
+	service, _, _ := strings.Cut(key, "/")
+	if !ok || s.NotFound[service] {
+		errReply(w, 404, "not_found", 0)
+		return
+	}
+	if s.open > 0 {
+		errReply(w, 429, "busy", 5)
+		return
+	}
+	if !s.seen[key] && s.TracksToday >= s.PerDay {
+		errReply(w, 429, "daily_limit", 600)
+		return
+	}
+	body, status := sb.body, 200
+	h := w.Header()
+	h.Set("Content-Type", sb.ct)
+	h.Set("Accept-Ranges", "bytes")
+	if rng := r.Header.Get("Range"); rng != "" && !s.IgnoreRange {
+		var from int
+		if _, err := fmt.Sscanf(rng, "bytes=%d-", &from); err != nil {
+			errReply(w, 400, "bad_request", 0)
+			return
+		}
+		if from >= len(body) {
+			h.Set("Content-Range", fmt.Sprintf("bytes */%d", len(body)))
+			errReply(w, 416, "bad_range", 0)
+			return
+		}
+		h.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, len(body)-1, len(body)))
+		body, status = body[from:], 206
+	}
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	if !s.seen[key] {
+		s.seen[key] = true
+		s.TracksToday++
+	}
+	s.open++
+	cut := s.BreakAfter
+	s.BreakAfter = 0
+	release()
+	defer func() {
+		s.Lock()
+		s.open--
+		s.Unlock()
+	}()
+	w.WriteHeader(status)
+	if cut > 0 && cut < len(body) {
+		w.Write(body[:cut])
+		w.(http.Flusher).Flush()
+		panic(http.ErrAbortHandler) // drops the connection mid-body
+	}
+	w.Write(body)
+}

@@ -1,0 +1,128 @@
+package freelane
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"encoding/json"
+	"io"
+
+	"net/http"
+	"net/url"
+
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/anandprtp/Antra/desktop/internal/meta"
+)
+
+var (
+	ErrNotAvailable = errors.New("free lane: not available from this source")
+	ErrBadRange     = errors.New("free lane: range not satisfiable")
+)
+
+// BadRangeError is the 416 answer; errors.Is(err, ErrBadRange) matches it.
+type BadRangeError struct{ Size int64 }
+
+func (e *BadRangeError) Error() string        { return fmt.Sprintf("%v (size %d)", ErrBadRange, e.Size) }
+func (e *BadRangeError) Is(target error) bool { return target == ErrBadRange }
+
+// IDs are the per-source ids of one track; empty means the source does not have it.
+type IDs struct{ Deezer, Tidal, ASIN string }
+
+// qualities and id shapes the free gateway accepts per service (go_free.FREE_MIRRORS, _ID_RE).
+var (
+	freeQualities = map[string][]string{
+		"deezer": {"", "lossless", "mp3"},
+		"tidal":  {"", "lossless", "hires", "aac"},
+		"amazon": {"", "hires", "lossless", "opus"},
+		"apple":  {"", "lossless", "aac"},
+	}
+	numID  = regexp.MustCompile(`^[0-9]{1,20}$`)
+	asinID = regexp.MustCompile(`^[A-Z0-9]{10}$`)
+)
+
+// IDs asks the gateway which sources have the track (matched by ISRC, then title/artist).
+func (c *Client) IDs(ctx context.Context, t meta.Track) (IDs, error) {
+	q := url.Values{}
+	q.Set("isrc", strings.ToUpper(t.ISRC))
+	q.Set("title", t.Title)
+	q.Set("artist", t.Artist)
+	q.Set("duration_ms", strconv.Itoa(t.DurationMs))
+	resp, err := c.Do(ctx, "GET", "/go/v1/free/ids?"+q.Encode(), nil, nil)
+	if err != nil {
+		return IDs{}, err
+	}
+	if resp.StatusCode != 200 {
+		return IDs{}, statusErr(resp)
+	}
+	defer resp.Body.Close()
+	var v struct{ Deezer, Tidal, ASIN *string }
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&v); err != nil {
+		return IDs{}, err
+	}
+	s := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	return IDs{s(v.Deezer), s(v.Tidal), s(v.ASIN)}, nil
+}
+
+// Stream is an open audio response. The caller closes Body, which frees the account's one stream slot.
+type Stream struct {
+	Body        io.ReadCloser
+	Status      int
+	ContentType string
+	Total       int64 // whole file size, -1 if unknown
+	Start       int64 // offset Body begins at (0 when the server ignored the Range)
+}
+
+// OpenStream starts (or resumes at from) a stream. A 200 reply to a ranged request gives Start 0.
+func (c *Client) OpenStream(ctx context.Context, service, id, quality string, from int64) (*Stream, error) {
+	ok := false
+	for _, q := range freeQualities[service] {
+		ok = ok || q == quality
+	}
+	if re := map[bool]*regexp.Regexp{true: asinID, false: numID}[service == "amazon"]; !ok || !re.MatchString(id) || from < 0 {
+		return nil, ErrBadPath
+	}
+	p := "/go/v1/free/stream/" + service + "/" + id
+	if quality != "" {
+		p += "?" + url.Values{"quality": {quality}}.Encode()
+	}
+	var hdr http.Header
+	if from > 0 {
+		hdr = http.Header{"Range": {"bytes=" + strconv.FormatInt(from, 10) + "-"}}
+	}
+	resp, err := c.Do(ctx, "GET", p, nil, hdr)
+	if err != nil {
+		return nil, err
+	}
+	switch resp.StatusCode {
+	case 200, 206:
+	case 404, 409:
+		resp.Body.Close()
+		return nil, ErrNotAvailable
+	case 416:
+		resp.Body.Close()
+		var size int64
+		fmt.Sscanf(resp.Header.Get("Content-Range"), "bytes */%d", &size)
+		return nil, &BadRangeError{Size: size}
+	default:
+		return nil, statusErr(resp)
+	}
+	st := &Stream{Body: resp.Body, Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), Total: resp.ContentLength}
+	if resp.StatusCode == 206 {
+		var a, b, n int64
+		if _, err := fmt.Sscanf(resp.Header.Get("Content-Range"), "bytes %d-%d/%d", &a, &b, &n); err != nil {
+			resp.Body.Close()
+			return nil, fmt.Errorf("free lane: bad Content-Range %q", resp.Header.Get("Content-Range"))
+		}
+		st.Start, st.Total = a, n
+	}
+	return st, nil
+}

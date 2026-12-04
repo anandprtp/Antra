@@ -1,0 +1,165 @@
+package freelane
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"testing"
+	"time"
+
+	"github.com/anandprtp/Antra/desktop/internal/meta"
+)
+
+func TestIDsQueryAndNulls(t *testing.T) {
+	c, fk, _ := activated(t)
+	fk.IDsBody = map[string]any{"deezer": "123", "tidal": nil, "asin": "B0ABCDEFGH"}
+	got, err := c.IDs(ctx, meta.Track{ISRC: "usum72401994", Title: "Birds & Feather?", Artist: "Billie Eilish", DurationMs: 210000})
+	if err != nil || got != (IDs{Deezer: "123", ASIN: "B0ABCDEFGH"}) {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	q := fk.LastIDs
+	if q["isrc"] != "USUM72401994" || q["title"] != "Birds & Feather?" || q["artist"] != "Billie Eilish" || q["duration_ms"] != "210000" {
+		t.Fatalf("query %v", q)
+	}
+	// no ISRC: empty isrc is sent and the call still works
+	if got, err = c.IDs(ctx, meta.Track{Title: "x", Artist: "y"}); err != nil || fk.LastIDs["isrc"] != "" {
+		t.Fatalf("no-isrc: %+v %v %v", got, err, fk.LastIDs)
+	}
+}
+
+func readAll(t *testing.T, s *Stream) []byte {
+	t.Helper()
+	defer s.Body.Close()
+	b, err := io.ReadAll(s.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestOpenStreamRange(t *testing.T) {
+	c, fk, _ := activated(t)
+	data := bytes.Repeat([]byte("abcdefghij"), 300)
+	fk.Stream("deezer", "42", data, "audio/flac")
+
+	s, err := c.OpenStream(ctx, "deezer", "42", "lossless", 0)
+	if err != nil || s.Start != 0 || s.Total != 3000 || s.ContentType != "audio/flac" || s.Status != 200 {
+		t.Fatalf("full: %+v %v", s, err)
+	}
+	if !bytes.Equal(readAll(t, s), data) {
+		t.Fatal("body")
+	}
+	s, err = c.OpenStream(ctx, "deezer", "42", "", 1000)
+	if err != nil || s.Start != 1000 || s.Total != 3000 || s.Status != 206 {
+		t.Fatalf("ranged: %+v %v", s, err)
+	}
+	if !bytes.Equal(readAll(t, s), data[1000:]) {
+		t.Fatal("ranged body")
+	}
+	// a server that ignores Range: 200, caller restarts from 0
+	fk.IgnoreRange = true
+	s, err = c.OpenStream(ctx, "deezer", "42", "", 1000)
+	if err != nil || s.Start != 0 || s.Status != 200 || s.Total != 3000 {
+		t.Fatalf("ignored: %+v %v", s, err)
+	}
+	s.Body.Close()
+	fk.IgnoreRange = false
+
+	_, err = c.OpenStream(ctx, "deezer", "42", "", 5000)
+	var br *BadRangeError
+	if !errors.Is(err, ErrBadRange) || !errors.As(err, &br) || br.Size != 3000 {
+		t.Fatalf("416: %v", err)
+	}
+	if _, err = c.OpenStream(ctx, "deezer", "999", "", 0); !errors.Is(err, ErrNotAvailable) {
+		t.Fatalf("404: %v", err)
+	}
+	fk.NotFound["deezer"] = true
+	if _, err = c.OpenStream(ctx, "deezer", "42", "", 0); !errors.Is(err, ErrNotAvailable) {
+		t.Fatalf("notfound knob: %v", err)
+	}
+}
+
+func TestOpenStreamBreak(t *testing.T) {
+	c, fk, _ := activated(t)
+	fk.Stream("tidal", "7", bytes.Repeat([]byte("z"), 5000), "audio/mp4")
+	fk.BreakAfter = 1000
+	s, err := c.OpenStream(ctx, "tidal", "7", "hires", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := io.ReadAll(s.Body)
+	s.Body.Close()
+	if err == nil || len(b) != 1000 {
+		t.Fatalf("expected a broken body after 1000 bytes, got %d bytes err=%v", len(b), err)
+	}
+}
+
+func TestLimitsAndBusy(t *testing.T) {
+	c, fk, _ := activated(t)
+	big := make([]byte, 48<<20) // larger than socket buffers, so an unread body stays open
+	fk.Stream("deezer", "1", big, "audio/flac")
+	fk.Stream("deezer", "2", []byte("two"), "audio/flac")
+	fk.Stream("deezer", "3", []byte("three"), "audio/flac")
+
+	first, err := c.OpenStream(ctx, "deezer", "1", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.OpenStream(ctx, "deezer", "2", "", 0)
+	var le *LimitError
+	if !errors.As(err, &le) || le.Kind != "busy" {
+		t.Fatalf("want busy, got %v", err)
+	}
+	first.Body.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for fk.OpenStreams() > 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	s, err := c.OpenStream(ctx, "deezer", "2", "", 0)
+	if err != nil {
+		t.Fatalf("after close: %v", err)
+	}
+	readAll(t, s)
+	for fk.OpenStreams() > 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// daily limit: counted on 2xx only, once per track (track 2 again is free, 404s never count)
+	fk.PerDay = fk.TracksToday
+	s, err = c.OpenStream(ctx, "deezer", "2", "", 0)
+	if err != nil {
+		t.Fatalf("recount: %v", err)
+	}
+	readAll(t, s)
+	for fk.OpenStreams() > 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err = c.OpenStream(ctx, "deezer", "3", "", 0); !errors.As(err, &le) || le.Kind != "daily_limit" {
+		t.Fatalf("want daily_limit, got %v", err)
+	}
+	fk.PerDay = 1 << 20
+	before := fk.TracksToday
+	c.OpenStream(ctx, "deezer", "555", "", 0)
+	if fk.TracksToday != before {
+		t.Fatal("a 404 was counted")
+	}
+}
+
+func TestStreamArgsRefusedBeforeAnyRequest(t *testing.T) {
+	c, fk, _ := activated(t)
+	hits := len(fk.Hits)
+	for _, a := range [][3]string{
+		{"qobuz", "1", ""}, {"deezer", "1", "hires"}, {"deezer", "../x", ""}, {"deezer", "", ""},
+		{"amazon", "123", ""}, {"tidal", "1", "mp3"}, {"deezer", "1a", ""},
+	} {
+		if _, err := c.OpenStream(ctx, a[0], a[1], a[2], 0); !errors.Is(err, ErrBadPath) {
+			t.Fatalf("%v: %v", a, err)
+		}
+	}
+	if _, err := c.OpenStream(ctx, "deezer", "1", "", -1); !errors.Is(err, ErrBadPath) {
+		t.Fatal("negative from")
+	}
+	if len(fk.Hits) != hits {
+		t.Fatal("a request was sent")
+	}
+}
