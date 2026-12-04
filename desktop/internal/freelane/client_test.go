@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -212,16 +213,73 @@ func TestClockSkewCorrected(t *testing.T) {
 	}
 }
 
+// A Date header that lies makes the correction useless: the user ends signed out,
+// and the error also points at the clock.
 func TestClockSkewUnfixable(t *testing.T) {
-	c, fk, dir := activated(t)
+	c, fk, _ := activated(t)
 	fk.DateLie = 10 * time.Minute
 	c.now = func() time.Time { return time.Now().Add(-5 * time.Minute) }
 	_, err := c.Do(ctx, "GET", "/go/v1/free/me", nil, nil)
-	if !errors.Is(err, ErrClock) || !strings.Contains(err.Error(), "clock") {
+	if !errors.Is(err, ErrSignedOut) || !errors.Is(err, ErrClock) || !strings.Contains(err.Error(), "clock") {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "session.json")); err != nil {
-		t.Fatal("a clock problem must not sign out")
+}
+
+// Inside the server's 120 s window a 401 is a token problem, never the clock.
+func TestSmallSkewRevokedSignsOut(t *testing.T) {
+	c, fk, dir := activated(t)
+	c.now = func() time.Time { return time.Now().Add(-60 * time.Second) }
+	fk.RevokeAll()
+	_, err := c.Do(ctx, "GET", "/go/v1/free/me", nil, nil)
+	if !errors.Is(err, ErrSignedOut) || errors.Is(err, ErrClock) {
+		t.Fatalf("got %v", err)
+	}
+	if c.offset != 0 {
+		t.Fatalf("offset changed for a 60 s skew: %v", c.offset)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "session.json")); !os.IsNotExist(err) {
+		t.Fatal("session kept")
+	}
+}
+
+func TestBigSkewRevokedSignsOutKeepsOffset(t *testing.T) {
+	c, fk, dir := activated(t)
+	c.now = func() time.Time { return time.Now().Add(-5 * time.Minute) }
+	fk.RevokeAll()
+	if _, err := c.Do(ctx, "GET", "/go/v1/free/me", nil, nil); !errors.Is(err, ErrSignedOut) {
+		t.Fatalf("got %v", err)
+	}
+	if d := c.offset - 5*time.Minute; d > 2*time.Second || d < -2*time.Second {
+		t.Fatalf("offset not kept: %v", c.offset)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "session.json")); !os.IsNotExist(err) {
+		t.Fatal("session kept")
+	}
+}
+
+// Queries are sent already encoded; the fake checks the signature like the real server
+// (decoded path + raw query), so an encoded non-ASCII value and an apostrophe round-trip.
+func TestEncodedQueryRoundTrips(t *testing.T) {
+	c, fk, _ := activated(t)
+	q := url.Values{"title": {"Beyoncé's song"}, "artist": {"Ünïcode & co"}}.Encode()
+	got := doOK(t, c, "/go/v1/free/lyrics?"+q)
+	if fk.Calls["/go/v1/free/lyrics"] != 1 || !strings.Contains(got, "lyrics") {
+		t.Fatalf("calls %v body %s", fk.Calls, got)
+	}
+}
+
+func TestRawQueryRefused(t *testing.T) {
+	c, fk, _ := activated(t)
+	before := len(fk.Hits)
+	for _, p := range []string{"/go/v1/free/lyrics?title=Beyoncé", "/go/v1/free/lyrics?title=it's",
+		"/go/v1/free/lyrics?title=a b", `/go/v1/free/lyrics?title="x"`, "/go/v1/free/lyrics?t=%zz",
+		"/go/v1/free/stream/a%20b", "/go/v1/free/stream/café"} {
+		if _, err := c.Do(ctx, "GET", p, nil, nil); !errors.Is(err, ErrBadPath) {
+			t.Fatalf("%s: %v", p, err)
+		}
+	}
+	if len(fk.Hits) != before {
+		t.Fatalf("network call made: %v", fk.Hits)
 	}
 }
 

@@ -22,13 +22,13 @@ import (
 const (
 	freePrefix  = "/go/v1/free/"
 	renewWithin = 6 * time.Hour
-	skewSlack   = 30 * time.Second // server window is 120 s; Date has 1 s resolution
+	skewSlack   = 100 * time.Second // server window is 120 s; Date has 1 s resolution
 )
 
 var (
 	ErrSignedOut   = errors.New("free lane: signed out")
 	ErrUnavailable = errors.New("free lane: gateway unavailable")
-	ErrClock       = errors.New("free lane: request refused; check that your computer's clock and time zone are set correctly")
+	ErrClock       = errors.New("free lane: if this keeps happening, check that your computer's clock and time zone are set correctly")
 	ErrBadPath     = errors.New("free lane: refused a path outside /go/v1/free/")
 )
 
@@ -71,6 +71,7 @@ type Client struct {
 
 	mu      sync.Mutex
 	offset  time.Duration // server clock minus ours, learnt from the Date header
+	fixes   int           // clock corrections so far
 	renewMu sync.Mutex
 }
 
@@ -99,24 +100,39 @@ func (c *Client) clock() time.Time {
 	return c.now().Add(c.offset)
 }
 
-// okPath: only /go/v1/free/..., with no path tricks that a server might normalise into another route.
+// okPath: only /go/v1/free/... with a plain ASCII path (no %-escapes, so the server's decoded path
+// equals what we sign) and an already-encoded query (url.Values.Encode output), which every hop
+// passes through unchanged. Path tricks a server might normalise into another route are refused.
 func okPath(pathQS string) bool {
 	if !strings.HasPrefix(pathQS, freePrefix) {
 		return false
 	}
-	p, _, _ := strings.Cut(pathQS, "?")
-	lp := strings.ToLower(p)
-	for _, bad := range []string{"..", "//", "\\", "#", "%2e", "%2f", "%5c"} {
-		if strings.Contains(lp, bad) {
+	p, q, _ := strings.Cut(pathQS, "?")
+	for _, bad := range []string{"..", "//"} {
+		if strings.Contains(p, bad) {
 			return false
 		}
 	}
-	for _, r := range pathQS {
-		if r <= ' ' || r == 0x7f {
+	for _, r := range p {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("/-._~", r)) {
+			return false
+		}
+	}
+	for i := 0; i < len(q); i++ {
+		ch := q[i]
+		switch {
+		case ch >= 'a' && ch <= 'z', ch >= 'A' && ch <= 'Z', ch >= '0' && ch <= '9', strings.IndexByte("-._~&=+", ch) >= 0:
+		case ch == '%' && i+2 < len(q) && isHex(q[i+1]) && isHex(q[i+2]):
+			i += 2
+		default:
 			return false
 		}
 	}
 	return true
+}
+
+func isHex(b byte) bool {
+	return b >= '0' && b <= '9' || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F'
 }
 
 func (c *Client) send(ctx context.Context, method, pathQS string, body []byte, hdr http.Header, token string) (*http.Response, error) {
@@ -150,47 +166,48 @@ func (c *Client) send(ctx context.Context, method, pathQS string, body []byte, h
 	return resp, nil
 }
 
-// fixSkew learns the offset from the Date header; true when it changed enough to be worth a retry.
-func (c *Client) fixSkew(resp *http.Response) (prev time.Duration, changed bool) {
+// fixSkew learns the offset from the Date header; true when our clock was off by enough to breach
+// the server's 120 s window. A smaller difference cannot explain a 401, so it is ignored.
+func (c *Client) fixSkew(resp *http.Response) bool {
 	d, err := http.ParseTime(resp.Header.Get("Date"))
 	if err != nil {
-		return 0, false
+		return false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	diff := d.Sub(c.now().Add(c.offset))
 	if diff < skewSlack && diff > -skewSlack {
-		return 0, false
+		return false
 	}
-	prev = c.offset
 	c.offset += diff
-	return prev, true
+	c.fixes++
+	return true
 }
 
-// signed sends a signed request; on a 401 caused by our clock it corrects the offset and retries once.
-// A second 401 after a correction is ErrClock (the offset is put back).
+// signed sends a signed request; on a 401 caused by our clock it corrects the offset (kept) and
+// retries once. A 401 that remains is returned for the caller's renew / sign-out logic.
 func (c *Client) signed(ctx context.Context, method, pathQS string, body []byte, hdr http.Header, token string) (*http.Response, error) {
 	resp, err := c.send(ctx, method, pathQS, body, hdr, token)
-	if err != nil || resp.StatusCode != http.StatusUnauthorized {
+	if err != nil || resp.StatusCode != http.StatusUnauthorized || !c.fixSkew(resp) {
 		return resp, err
 	}
-	prev, changed := c.fixSkew(resp)
-	if !changed {
-		return resp, nil
-	}
 	resp.Body.Close()
-	resp, err = c.send(ctx, method, pathQS, body, hdr, token)
-	if err != nil {
-		return nil, err
+	return c.send(ctx, method, pathQS, body, hdr, token)
+}
+
+func (c *Client) fixCount() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.fixes
+}
+
+// clockHint adds ErrClock to a sign-out that followed a clock correction: the account may be
+// revoked, or the clock (or the server's Date) is wrong. errors.Is matches both.
+func (c *Client) clockHint(err error, fixesBefore int) error {
+	if errors.Is(err, ErrSignedOut) && c.fixCount() != fixesBefore {
+		return fmt.Errorf("%w; %w", err, ErrClock)
 	}
-	if resp.StatusCode == http.StatusUnauthorized {
-		resp.Body.Close()
-		c.mu.Lock()
-		c.offset = prev
-		c.mu.Unlock()
-		return nil, ErrClock
-	}
-	return resp, nil
+	return err
 }
 
 func errKind(resp *http.Response) string {
@@ -260,7 +277,8 @@ func (c *Client) Renew(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.renew(ctx, sess.Token)
+	n := c.fixCount()
+	return c.clockHint(c.renew(ctx, sess.Token), n)
 }
 
 // renew is single-flight: if the stored token is no longer `stale`, another caller already renewed.
@@ -290,6 +308,12 @@ func (c *Client) renew(ctx context.Context, stale string) error {
 // Do signs and sends a free-lane request. It renews first when the token expires within 6 h,
 // and maps 401/429/503 to ErrSignedOut/LimitError/ErrUnavailable. The caller closes the body.
 func (c *Client) Do(ctx context.Context, method, pathQS string, body io.Reader, hdr http.Header) (*http.Response, error) {
+	n := c.fixCount()
+	resp, err := c.do(ctx, method, pathQS, body, hdr)
+	return resp, c.clockHint(err, n)
+}
+
+func (c *Client) do(ctx context.Context, method, pathQS string, body io.Reader, hdr http.Header) (*http.Response, error) {
 	if !okPath(pathQS) {
 		return nil, ErrBadPath
 	}
@@ -307,7 +331,7 @@ func (c *Client) Do(ctx context.Context, method, pathQS string, body io.Reader, 
 	if time.Unix(sess.ExpiresAt, 0).Sub(c.clock()) < renewWithin {
 		if err := c.renew(ctx, sess.Token); err != nil {
 			// A failed renew of a still-valid token is not fatal unless we were signed out.
-			if errors.Is(err, ErrSignedOut) || errors.Is(err, ErrClock) || !time.Unix(sess.ExpiresAt, 0).After(c.clock()) {
+			if errors.Is(err, ErrSignedOut) || !time.Unix(sess.ExpiresAt, 0).After(c.clock()) {
 				return nil, err
 			}
 		}

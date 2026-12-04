@@ -141,7 +141,11 @@ func (s *Server) verify(r *http.Request, grace time.Duration) (*device, bool) {
 	if dev == nil || err != nil {
 		return nil, false
 	}
-	msg := r.Method + "\n" + r.RequestURI + "\n" + tsStr
+	pq := r.URL.Path // like the real server: decoded path + raw query
+	if r.URL.RawQuery != "" {
+		pq += "?" + r.URL.RawQuery
+	}
+	msg := r.Method + "\n" + pq + "\n" + tsStr
 	return dev, ed25519.Verify(dev.Pub, []byte(msg), sig)
 }
 
