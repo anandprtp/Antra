@@ -1,0 +1,125 @@
+// Package format holds the output formats and the source ladder each one tries in order.
+package format
+
+// Format is an output container and codec the user can ask for.
+type Format string
+
+const (
+	FLAC   Format = "flac"
+	FLAC24 Format = "flac24"
+	FLAC16 Format = "flac16"
+	ALAC   Format = "alac"
+	AAC    Format = "aac"
+	Opus   Format = "opus"
+	MP3    Format = "mp3"
+)
+
+// Kind says whether a step asks the gateway or a direct source.
+type Kind int
+
+const (
+	Gateway Kind = iota
+	Direct
+)
+
+// Step is one source to try. Service is a gateway service name, or a direct source
+// name (youtube, jiosaavn, netease). Quality is empty for direct steps.
+type Step struct {
+	Kind       Kind
+	Service    string
+	Quality    string
+	NeedsApple bool
+}
+
+// Options tunes the ladder.
+type Options struct {
+	Allow16 bool
+}
+
+// Parse maps a string to a Format. Unknown or empty values give FLAC.
+func Parse(s string) Format {
+	switch Format(s) {
+	case FLAC24, FLAC16, ALAC, AAC, Opus, MP3:
+		return Format(s)
+	}
+	return FLAC
+}
+
+// Ext is the file extension for the format.
+func (f Format) Ext() string {
+	switch f {
+	case ALAC, AAC:
+		return ".m4a"
+	case Opus:
+		return ".opus"
+	case MP3:
+		return ".mp3"
+	}
+	return ".flac"
+}
+
+// Lossless reports whether the format keeps every bit of the source.
+func (f Format) Lossless() bool {
+	switch f {
+	case FLAC, FLAC24, FLAC16, ALAC:
+		return true
+	}
+	return false
+}
+
+func gw(service, quality string) Step {
+	return Step{Kind: Gateway, Service: service, Quality: quality}
+}
+
+func direct(name string) Step {
+	return Step{Kind: Direct, Service: name}
+}
+
+// flac16Steps is the 16-bit ladder shared by several formats.
+var flac16Steps = []Step{
+	gw("deezer", "lossless"),
+	gw("tidal", "lossless"),
+	gw("amazon", "lossless"),
+	direct("netease"),
+}
+
+// Ladder returns the steps to try for f, in order.
+func Ladder(f Format, o Options) []Step {
+	switch f {
+	case FLAC16:
+		return append([]Step(nil), flac16Steps...)
+	case FLAC24:
+		steps := []Step{gw("tidal", "hires"), gw("amazon", "hires")}
+		if o.Allow16 {
+			steps = append(steps, flac16Steps...)
+		}
+		return steps
+	case ALAC:
+		return append([]Step{{Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}}, flac16Steps...)
+	case AAC:
+		steps := []Step{{Kind: Gateway, Service: "apple", Quality: "aac", NeedsApple: true}, gw("tidal", "aac")}
+		return append(steps, flac16Steps...)
+	case Opus:
+		steps := append([]Step{gw("amazon", "opus")}, flac16Steps...)
+		return append(steps, direct("youtube"))
+	case MP3:
+		return []Step{
+			gw("deezer", "mp3"),
+			direct("netease"),
+			gw("deezer", "lossless"),
+			gw("tidal", "lossless"),
+			gw("amazon", "lossless"),
+			direct("youtube"),
+			direct("jiosaavn"),
+		}
+	}
+	// FLAC
+	return []Step{
+		gw("tidal", "hires"),
+		gw("amazon", "hires"),
+		gw("deezer", "lossless"),
+		gw("tidal", "lossless"),
+		gw("amazon", "lossless"),
+		direct("netease"),
+	}
+}
