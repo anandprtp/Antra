@@ -186,6 +186,7 @@ var syncPath = func(p string) error {
 
 // Tidy removes the album and artist folders of t when empty (os.Remove only; never the root).
 func (l *Library) Tidy(t meta.Track) {
+	// .flac only names the folder, which is the same for every extension
 	for d := filepath.Dir(l.final(t, ".flac")); d != l.root && strings.HasPrefix(d, l.root); d = filepath.Dir(d) {
 		if os.Remove(d) != nil {
 			return

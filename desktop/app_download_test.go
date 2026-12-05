@@ -93,7 +93,7 @@ func TestDownloadGoodLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := r.wait(t, "download:done").(map[string]any)
-	if p, _ := d["path"].(string); !strings.HasPrefix(p, lib) || d["source"] != "deezer" {
+	if p, _ := d["path"].(string); !strings.HasPrefix(p, lib) || d["source"] != "deezer" || d["daily_limit"] != false {
 		t.Fatalf("%v", d)
 	}
 	if _, err := os.Stat(d["path"].(string)); err != nil {
@@ -128,7 +128,7 @@ func TestDownloadDailyLimit(t *testing.T) {
 	r.fk.PerDay, r.fk.TracksToday = 1, 1
 	r.a.DownloadLink("https://www.deezer.com/track/111")
 	d := r.wait(t, "download:error").(map[string]string)
-	if d["kind"] != "daily_limit" || !strings.Contains(d["message"], "resets at") {
+	if d["kind"] != "daily_limit" || !strings.Contains(d["message"], "resets at") || !strings.Contains(d["reasons"], "daily limit reached") {
 		t.Fatal(d)
 	}
 }

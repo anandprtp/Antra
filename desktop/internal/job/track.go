@@ -64,6 +64,7 @@ type Result struct {
 	Path, Source string
 	Format       string // e.g. "FLAC 24-bit/96kHz", "MP3 128kbps"
 	Skipped      bool
+	DailyLimit   bool     // the gateway answered daily_limit; the file came from a direct source
 	Reasons      []string // short, user-facing, one per step: "<service>[:<quality>]: <why>"
 	Debug        []string // raw errors
 }
@@ -136,7 +137,23 @@ func claim(part, key string) {
 	os.WriteFile(part+".src", []byte(key), 0o600)
 }
 
-func rmPart(part string) { os.Remove(part); os.Remove(part + ".src") }
+// rmPart removes a part and everything that hangs off it (marker, conversion output).
+func rmPart(part string) {
+	for _, p := range []string{part, part + ".src", part + ".out", part + ".out.tmp"} {
+		os.Remove(p)
+	}
+}
+
+const needsFF = "needs FFmpeg (not found)"
+
+// needsFFmpeg says a step cannot work without FFmpeg: every step of a non-FLAC target, and the
+// steps that always serve MP4 (tidal hires, amazon, apple) for a FLAC target.
+func needsFFmpeg(f format.Format, s format.Step) bool {
+	if f.Ext() != ".flac" {
+		return true
+	}
+	return s.Service == "amazon" || s.Service == "apple" || (s.Service == "tidal" && s.Quality == "hires")
+}
 
 // gatewayID picks the id a gateway service streams by from the ids answer.
 func gatewayID(service string, ids freelane.IDs) string {
@@ -147,6 +164,9 @@ func gatewayID(service string, ids freelane.IDs) string {
 func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Track, cfg Config, progress func(done, total int64)) (res Result, err error) {
 	ext := cfg.Format.Ext()
 	if path, ok := p.Exists(t, ext); ok {
+		if part, err := p.PartPath(t, ext); err == nil {
+			rmPart(part) // leftovers of an earlier run would otherwise stay forever
+		}
 		return Result{Path: path, Skipped: true}, nil
 	}
 	part, err := p.PartPath(t, ext)
@@ -183,15 +203,27 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		return idsErr
 	}
 	accept := acceptFor(cfg.Format)
+	noFF := cfg.FFmpeg == ""
+	if noFF { // a FLAC body is all that can be used; an MP4 is refused at the 12-byte sniff
+		accept = func(k media.Kind) bool { return k == media.FLAC }
+	}
 	for _, s := range steps {
 		label := s.Service
 		if s.Quality != "" {
 			label += ":" + s.Quality
 		}
+		claimed := false
+		// fail records a failed step; only the step that claimed the part may remove it.
 		fail := func(err error, why string) {
 			reasons = append(reasons, label+": "+why)
 			debug = append(debug, label+": "+err.Error())
-			rmPart(part)
+			if claimed {
+				rmPart(part)
+			}
+		}
+		if noFF && needsFFmpeg(cfg.Format, s) {
+			fail(errors.New("ffmpeg not found"), needsFF)
+			continue
 		}
 		// stop records a failed step, or returns the error that ends the whole track (cancel and
 		// sign-out keep the part for resume). A daily limit only ends the gateway steps (R4).
@@ -277,11 +309,28 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			}
 			r := rs[i]
 			key = s.Service + "::" + r.ID
+			if idf, ok := src.(direct.Identifier); ok { // the exact file, so a different one never resumes onto the part
+				ident, err := idf.Identity(ctx, r)
+				if ctx.Err() != nil {
+					return Result{Reasons: reasons, Debug: debug}, ctx.Err()
+				}
+				if err != nil {
+					fail(err, short(err))
+					continue
+				}
+				key += "::" + ident
+			}
 			open = func(ctx context.Context, from int64) (*freelane.Stream, error) { return src.Open(ctx, r, from) }
 		}
 		claim(part, key)
+		claimed = true
 		if _, err := download.Fetch(ctx, open, part, accept, progress); err != nil {
-			if r := stop(err, short(err)); r != nil {
+			why := short(err)
+			var wb *download.WrongBodyError
+			if noFF && errors.As(err, &wb) && wb.Kind == media.MP4 {
+				why = needsFF
+			}
+			if r := stop(err, why); r != nil {
 				return Result{Reasons: reasons, Debug: debug}, r
 			}
 			continue
@@ -304,6 +353,9 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			if out != part {
 				os.Remove(out)
 			}
+			if _, ok := p.Exists(t, ext); ok { // another run placed it meanwhile: the part is no use now
+				rmPart(part)
+			}
 			return Result{Reasons: reasons, Debug: debug}, perr
 		}
 		if perr != nil { // published, only the leftover file could not be removed
@@ -313,7 +365,7 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			os.Remove(part)
 		}
 		os.Remove(part + ".src")
-		return Result{Path: final, Source: s.Service, Format: flabel, Reasons: reasons, Debug: debug}, nil
+		return Result{Path: final, Source: s.Service, Format: flabel, DailyLimit: daily != nil, Reasons: reasons, Debug: debug}, nil
 	}
 	if daily != nil {
 		return Result{Reasons: reasons, Debug: debug}, daily

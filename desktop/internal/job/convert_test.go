@@ -355,7 +355,7 @@ func TestReasonsListEveryStep(t *testing.T) {
 	fk.IDsBody = map[string]any{"tidal": "222"}
 	_, err := DownloadTrack(ctx, c, p, track, cfg16, nil)
 	var ns *NoSourceError
-	want := []string{"deezer:lossless: not available", "tidal:lossless: not available", "amazon:lossless: not available", "netease: not configured"}
+	want := []string{"deezer:lossless: not available", "tidal:lossless: not available", "amazon:lossless: needs FFmpeg (not found)", "netease: not configured"}
 	if !errors.As(err, &ns) || strings.Join(ns.Reasons, "|") != strings.Join(want, "|") {
 		t.Fatalf("%v", err)
 	}

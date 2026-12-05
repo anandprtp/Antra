@@ -8,6 +8,7 @@
   let prefs = $state<Prefs>({ Library: '', Format: 'flac', PreferExplicit: true, StrictMatching: false, Allow16: true })
   let ff = $state(true)
   let reasons = $state<string[]>([])
+  let dailyNote = $state(false)
   let link = $state('')
   let busy = $state(false)
   let pct = $state(0)
@@ -26,6 +27,7 @@
         busy = false
         result = (d.skipped ? 'Already in your library: ' : `Saved from ${d.source}${d.format ? ' (' + d.format + ')' : ''}: `) + d.path
         reasons = d.reasons ?? []
+        dailyNote = !!d.daily_limit
         onfinished()
       }),
       onDownload('error', (d) => { busy = false; kind = d.kind ?? ''; error = kind === 'no_ffmpeg' ? 'This format needs FFmpeg. Install FFmpeg and try again.' : d.message; reasons = d.reasons ? d.reasons.split("\n") : []; onfinished() }),
@@ -36,7 +38,7 @@
   async function save() { await saveSettings(prefs) }
   async function choose() { const p = await pickLibrary(); if (p) { library = p; prefs.Library = p } }
   async function go() {
-    error = ''; kind = ''; result = ''; reasons = []; pct = 0
+    error = ''; kind = ''; result = ''; reasons = []; dailyNote = false; pct = 0
     busy = true // events (done/error) clear it; set first so a fast event is never overwritten
     try { await downloadLink(link) } catch (e) {
       error = String(e)
@@ -72,6 +74,7 @@
   </section>
   {#if busy}<progress max="100" value={pct}></progress>{/if}
   {#if result}<p role="status">{result}</p>{/if}
+  {#if dailyNote}<p class="dim">Today's free limit is used up, so this track came from another source.</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if reasons.length}<details><summary>Why?</summary><ul>{#each reasons as r}<li>{r}</li>{/each}</ul></details>{/if}
 </main>

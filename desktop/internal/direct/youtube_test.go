@@ -342,3 +342,13 @@ func TestRangeAnsweredWithWholeFileIsAnError(t *testing.T) {
 		t.Fatalf("%d bytes, err %v: the whole-file answer must not be appended", len(got), err)
 	}
 }
+
+func TestIdentityNamesItagAndLength(t *testing.T) {
+	f := newYT(t)
+	y := f.yt(t)
+	op, err := y.Identity(context.Background(), Result{ID: "vid", Extra: map[string]string{"fmt": "opus"}})
+	mp, err2 := y.Identity(context.Background(), Result{ID: "vid", Extra: map[string]string{"fmt": "mp3"}})
+	if err != nil || err2 != nil || !strings.HasPrefix(op, "itag251:") || !strings.HasPrefix(mp, "itag140:") {
+		t.Fatalf("%q %v %q %v", op, err, mp, err2)
+	}
+}

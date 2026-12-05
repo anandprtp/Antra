@@ -204,10 +204,11 @@ func (a *App) DownloadLink(raw string) error {
 		case err == nil:
 			a.send("download:progress", map[string]int64{"done": ld, "total": lt})
 			release()
-			a.send("download:done", map[string]any{"path": res.Path, "source": res.Source, "skipped": res.Skipped, "format": res.Format, "reasons": res.Reasons})
+			a.send("download:done", map[string]any{"path": res.Path, "source": res.Source, "skipped": res.Skipped, "format": res.Format, "reasons": res.Reasons, "daily_limit": res.DailyLimit})
 		case errors.As(err, &dl):
 			release()
-			a.fail("daily_limit", "You reached today's free limit. It resets at "+dl.Reset.Local().Format("15:04")+" (your local time).")
+			a.send("download:error", map[string]string{"kind": "daily_limit", "reasons": strings.Join(res.Reasons, "\n"),
+				"message": "You reached today's free limit. It resets at " + dl.Reset.Local().Format("15:04") + " (your local time)."})
 		case errors.Is(err, job.ErrSignedOut):
 			release()
 			a.fail("signed_out", "You are signed out. Sign in again.")

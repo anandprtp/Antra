@@ -292,6 +292,15 @@ func (y *YouTube) player(ctx context.Context, id, fm string) (ytInfo, error) {
 	return ytInfo{}, errors.New("youtube: no audio stream")
 }
 
+// Identity is the itag and length Open will serve (the player answer is cached, so Open reuses it).
+func (y *YouTube) Identity(ctx context.Context, r Result) (string, error) {
+	in, err := y.player(ctx, r.ID, r.Extra["fmt"])
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("itag%d:%d", in.itag, in.length), nil
+}
+
 // Open reads from byte from to the end as consecutive 4 MiB ranged GETs. A range that
 // answers short ends the stream early, so Fetch's own length check sees the gap.
 func (y *YouTube) Open(ctx context.Context, r Result, from int64) (*freelane.Stream, error) {
@@ -331,6 +340,9 @@ type ytReader struct {
 }
 
 func (r *ytReader) next() error {
+	if err := checkMediaURL(r.url); err != nil {
+		return err
+	}
 	end := min(r.pos+ytChunk, r.total) - 1
 	req, err := http.NewRequestWithContext(r.ctx, http.MethodGet, r.url, nil)
 	if err != nil {

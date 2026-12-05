@@ -2,9 +2,12 @@
 package direct
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"context"
@@ -41,9 +44,40 @@ func newHTTP() *http.Client {
 	}}
 }
 
+// allowAnyMedia lets tests point media URLs at http://127.0.0.1; production stays strict.
+var allowAnyMedia = false
+
+// checkMediaURL refuses a media URL from a third-party answer unless it is https to a public host.
+func checkMediaURL(raw string) error {
+	if allowAnyMedia {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return errors.New("media: refused, not an https URL")
+	}
+	h := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return errors.New("media: refused, local host")
+	}
+	if ip := net.ParseIP(h); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()) {
+		return errors.New("media: refused, private address")
+	}
+	return nil
+}
+
+// Identifier is an optional Source extra: the identity of the exact file Open will serve, so a
+// .part is never resumed onto a different file of the same track.
+type Identifier interface {
+	Identity(ctx context.Context, r Result) (string, error)
+}
+
 // getRange GETs url from byte from. A 200 to a ranged request is the whole file (Start 0, like the
 // gateway client); a 206 must start where asked; a 416 is a BadRangeError.
 func getRange(ctx context.Context, c *http.Client, url string, from int64) (*freelane.Stream, error) {
+	if err := checkMediaURL(url); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err

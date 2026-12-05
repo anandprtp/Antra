@@ -29,8 +29,11 @@ func (r *refusal) Error() string {
 
 func refuse(why string, err error) error { return &refusal{why, err} }
 
-// runFF is ffmpeg.Run; a var so tests can force a failure or a cancel mid-conversion.
-var runFF = ffmpeg.Run
+// runFF is ffmpeg.Run and probeFF ffmpeg.Probe; vars so tests can force failures and odd probes.
+var (
+	runFF   = ffmpeg.Run
+	probeFF = ffmpeg.Probe
+)
 
 // encoders per output format: FFmpeg encoder, muxer, configured bitrate, and the codec name Probe reports.
 var encoders = map[format.Format]struct {
@@ -84,9 +87,23 @@ func lossyLabel(f format.Format, kbps int) string {
 	return lossyNames[f] + " " + strconv.Itoa(kbps) + "kbps"
 }
 
-// needsDown is the flac16 rule: more than 16 bits or more than 48 kHz must be converted.
+// needsDown is the flac16 rule: more than 16 bits (or unknown) or more than 48 kHz must be converted.
 func needsDown(f format.Format, bits, rate int) bool {
-	return f == format.FLAC16 && (bits > 16 || rate > 48000)
+	return f == format.FLAC16 && (bits > 16 || bits == 0 || rate > 48000)
+}
+
+// only16 is flac24 without the 16-bit fallback: a body under 24 bits (or unknown) is refused.
+func only16(cfg Config, bits int) error {
+	if cfg.Format != format.FLAC24 || cfg.Allow16 {
+		return nil
+	}
+	if bits == 0 {
+		return refuse("bit depth unknown, refused", nil)
+	}
+	if bits < 24 {
+		return refuse("only 16-bit, refused", nil)
+	}
+	return nil
 }
 
 func streamInfo(p string) (bits, rate int, err error) {
@@ -131,6 +148,9 @@ func prepare(ctx context.Context, cfg Config, t meta.Track, source, part string)
 		if err != nil {
 			return "", "", refuse("unreadable body", err)
 		}
+		if err := only16(cfg, bits); err != nil {
+			return "", "", err
+		}
 		if !needsDown(f, bits, rate) {
 			return part, losslessLabel("FLAC", bits, rate), nil
 		}
@@ -138,7 +158,7 @@ func prepare(ctx context.Context, cfg Config, t meta.Track, source, part string)
 	if cfg.FFmpeg == "" {
 		return "", "", refuse("needs FFmpeg (not found)", nil)
 	}
-	in, err := ffmpeg.Probe(ctx, cfg.FFmpeg, part)
+	in, err := probeFF(ctx, cfg.FFmpeg, part)
 	if ctx.Err() != nil {
 		return "", "", ctx.Err()
 	}
@@ -153,9 +173,12 @@ func prepare(ctx context.Context, cfg Config, t meta.Track, source, part string)
 			return "", "", refuse("lossy, refused", nil)
 		}
 		bits, rate := in.Bits, in.SampleRate
+		if err := only16(cfg, bits); err != nil {
+			return "", "", err
+		}
 		if needsDown(f, bits, rate) {
 			j.Codec = "flac"
-			if bits > 16 {
+			if bits > 16 || bits == 0 {
 				j.SampleFmt, bits = "s16", 16
 			}
 			if rate > 48000 {
