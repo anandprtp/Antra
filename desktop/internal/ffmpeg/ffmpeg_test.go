@@ -2,6 +2,7 @@ package ffmpeg
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,11 +62,21 @@ func TestFlacDownconvert(t *testing.T) {
 		t.Fatalf("fixture %+v", i)
 	}
 	out := filepath.Join(t.TempDir(), "o.flac")
-	if err := Run(context.Background(), ff, Job{In: in, Out: out, Codec: "flac", SampleFmt: "s16", Rate: 48000, Muxer: "flac"}); err != nil {
+	if err := Run(context.Background(), ff, Job{In: in, Out: out, Codec: "flac", SampleFmt: "s16", Rate: 48000, Muxer: "flac",
+		Tags: TagsFor(meta.Track{Title: "Song", Version: "Live", Artist: "Art", Album: "Alb"})}); err != nil {
 		t.Fatal(err)
 	}
 	if i := probe(t, ff, out); i.Bits != 16 || i.SampleRate != 48000 || i.Codec != "flac" {
 		t.Fatalf("%+v", i)
+	}
+	b, err := exec.Command(ff, "-hide_banner", "-i", out, "-f", "ffmetadata", "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"title=Song", "version=Live", "artist=Art", "album=Alb"} {
+		if !strings.Contains(strings.ToLower(string(b)), strings.ToLower(w)) {
+			t.Fatalf("missing %q in: %s", w, b)
+		}
 	}
 }
 
@@ -153,15 +164,14 @@ func TestBadInput(t *testing.T) {
 
 func TestCancel(t *testing.T) {
 	ff := need(t)
-	in := gen(t, ff, "long.flac", 60, "-c:a", "flac")
+	in := gen(t, ff, "long.flac", 600, "-c:a", "flac")
 	out := filepath.Join(t.TempDir(), "o.mp3")
 	ctx, cancel := context.WithCancel(context.Background())
-	go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+	go func() { time.Sleep(200 * time.Millisecond); cancel() }()
 	start := time.Now()
-	// Slow on purpose: a filter chain that cannot finish in 50 ms.
-	err := Run(ctx, ff, Job{In: in, Out: out, Codec: "libmp3lame", Kbps: 320, Muxer: "mp3", Rate: 8000})
-	if err == nil && time.Since(start) < 50*time.Millisecond {
-		t.Skip("encode finished before cancel")
+	err := Run(ctx, ff, Job{In: in, Out: out, Codec: "libmp3lame", Kbps: 320, Muxer: "mp3"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("want context.Canceled, got %v (after %v)", err, time.Since(start))
 	}
 	if time.Since(start) > 5*time.Second {
 		t.Fatal("cancel too slow")

@@ -154,11 +154,7 @@ func TagsFor(t meta.Track) map[string]string {
 	if len(t.Artists) > 0 {
 		artist = strings.Join(t.Artists, "; ")
 	}
-	title := t.Title
-	if t.Version != "" {
-		title += " (" + t.Version + ")"
-	}
-	m := map[string]string{"title": title, "artist": artist, "album": t.Album, "album_artist": t.AlbumArtist, "ISRC": t.ISRC, "date": t.ReleaseDate}
+	m := map[string]string{"title": t.Title, "version": t.Version, "artist": artist, "album": t.Album, "album_artist": t.AlbumArtist, "ISRC": t.ISRC, "date": t.ReleaseDate}
 	if m["date"] == "" && t.Year > 0 {
 		m["date"] = strconv.Itoa(t.Year)
 	}
