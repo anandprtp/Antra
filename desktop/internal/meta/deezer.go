@@ -337,3 +337,34 @@ func FetchDeezerTrack(ctx context.Context, id string) (Track, error) {
 	}
 	return r.Tracks[0], nil
 }
+
+// SearchTracks runs Deezer's public track search. Hits carry no ISRC.
+func (d Deezer) SearchTracks(ctx context.Context, q string) ([]Track, error) {
+	var p deezerPage
+	if err := d.get(ctx, "/search?limit=10&q="+url.QueryEscape(q), &p); err != nil {
+		return nil, err
+	}
+	if err := deezerFail(p.Error); err != nil {
+		return nil, err
+	}
+	out := make([]Track, 0, len(p.Data))
+	for _, it := range p.Data {
+		out = append(out, deezerToTrack(it, deezerAlbumCtx{}))
+	}
+	return out, nil
+}
+
+// TrackByRef reads one Deezer track by its id, or by "isrc:<ISRC>".
+func (d Deezer) TrackByRef(ctx context.Context, ref string) (Track, error) {
+	var t deezerTrack
+	if err := d.get(ctx, "/track/"+url.PathEscape(ref), &t); err != nil {
+		return Track{}, err
+	}
+	if err := deezerFail(t.Error); err != nil {
+		return Track{}, err
+	}
+	if t.Title == "" {
+		return Track{}, fmt.Errorf("deezer: no track in answer")
+	}
+	return deezerToTrack(t, deezerAlbumCtx{}), nil
+}
