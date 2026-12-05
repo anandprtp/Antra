@@ -1,0 +1,4 @@
+{"resultCount":3,"results":[
+{"wrapperType":"collection","collectionName":"Big Box","artistName":"Some Artist","releaseDate":"2020-05-01T07:00:00Z","trackCount":2,"artworkUrl100":"https://is1-ssl.mzstatic.com/image/thumb/y/100x100bb.jpg"},
+{"wrapperType":"track","kind":"song","trackName":"One","artistName":"Some Artist","collectionName":"Big Box","trackTimeMillis":1000,"trackNumber":1,"discNumber":1,"trackExplicitness":"notExplicit","releaseDate":"2020-05-01T07:00:00Z"},
+{"wrapperType":"track","kind":"song","trackName":"Two","artistName":"Some Artist","collectionName":"Big Box","trackTimeMillis":2000,"trackNumber":2,"discNumber":1,"trackExplicitness":"explicit","releaseDate":"2020-05-01T07:00:00Z"}]}
