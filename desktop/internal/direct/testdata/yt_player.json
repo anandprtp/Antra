@@ -1,0 +1,1 @@
+{"playabilityStatus":{"status":"OK"},"streamingData":{"adaptiveFormats":[{"itag":140,"url":"@MEDIA@/a140","mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","bitrate":131793,"contentLength":"3611246"},{"itag":251,"url":"@MEDIA@/a251","mimeType":"audio/webm; codecs=\"opus\"","bitrate":147274,"contentLength":"3531179"}]}}
