@@ -1,0 +1,620 @@
+[
+ {
+  "query_title": "My Feeling (Daddy'S Prime Time Edit)",
+  "query_artists": [
+   "Junior Jack"
+  ],
+  "result_title": "My Feeling",
+  "result_artist": "Junior Jack",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Can't Get Enough! - Vocal Club Mix",
+  "query_artists": [
+   "Soulsearcher"
+  ],
+  "result_title": "Can't Get Enough!",
+  "result_artist": "Soulsearcher",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Passion - Naked Edit",
+  "query_artists": [
+   "Gat Decor"
+  ],
+  "result_title": "Passion",
+  "result_artist": "Gat Decor",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Need To Feel Loved - 12'' Club Mix",
+  "query_artists": [
+   "Reflekt"
+  ],
+  "result_title": "Need To Feel Loved (Adam K & Soha Vocal Mix)",
+  "result_artist": "Reflekt",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Take Me Away (Into The Night) - Vocal Radio Mix",
+  "query_artists": [
+   "4 Strings"
+  ],
+  "result_title": "Take Me Away (Into The Night) [Extended Mix]",
+  "result_artist": "4 Strings",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Missing - Todd Terry Remix",
+  "query_artists": [
+   "Everything But The Girl"
+  ],
+  "result_title": "Missing (Chicane Remix)",
+  "result_artist": "Everything But The Girl",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "U Sure Do (Strike 7\" Mix)",
+  "query_artists": [
+   "Strike"
+  ],
+  "result_title": "U Sure Do",
+  "result_artist": "Strike",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "On The Beach - Mauro Picotto's Extended CRW Remix",
+  "query_artists": [
+   "York"
+  ],
+  "result_title": "On The Beach (Original Mix)",
+  "result_artist": "York",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Can't Get Enough! - Vocal Club Mix",
+  "query_artists": [
+   "Soulsearcher"
+  ],
+  "result_title": "Can't Get Enough! (Vocal Club Mix)",
+  "result_artist": "Soulsearcher",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Not over Yet - Perfecto Edit",
+  "query_artists": [
+   "Grace"
+  ],
+  "result_title": "Not Over Yet (Perfecto Edit)",
+  "result_artist": "Grace",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Turn It Around - Another Mix",
+  "query_artists": [
+   "Alena"
+  ],
+  "result_title": "Turn It Around (Another Mix)",
+  "result_artist": "Alena",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Missing - Todd Terry Remix",
+  "query_artists": [
+   "Everything But The Girl"
+  ],
+  "result_title": "Missing (Todd Terry Remix)",
+  "result_artist": "Everything But The Girl",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "So in Love With You (Full Intention 12\"Remix)",
+  "query_artists": [
+   "Duke"
+  ],
+  "result_title": "So in Love With You (Full Intention 12\"Remix [Remastered 2021])",
+  "result_artist": "Duke",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Don't Go - Original Mix",
+  "query_artists": [
+   "Awesome 3"
+  ],
+  "result_title": "Don't Go",
+  "result_artist": "Awesome 3",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Mystery Land - Radio Edit",
+  "query_artists": [
+   "Y-Traxx"
+  ],
+  "result_title": "Mystery Land",
+  "result_artist": "Y-Traxx",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Le voie le soleil - Original Full",
+  "query_artists": [
+   "Subliminal Cuts"
+  ],
+  "result_title": "Le voie le soleil",
+  "result_artist": "Subliminal Cuts",
+  "expected": 0.825,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Good Life (Remastered)",
+  "query_artists": [
+   "Inner City"
+  ],
+  "result_title": "Good Life",
+  "result_artist": "Inner City",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Blue Monday",
+  "query_artists": [
+   "New Order"
+  ],
+  "result_title": "Blue Monday (Deluxe Version)",
+  "result_artist": "New Order",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Love On My Mind (feat. Amanda Wilson)",
+  "query_artists": [
+   "Freemasons"
+  ],
+  "result_title": "Love On My Mind",
+  "result_artist": "Freemasons",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Saltwater",
+  "query_artists": [
+   "Chicane"
+  ],
+  "result_title": "Saltwater",
+  "result_artist": "Chicane",
+  "expected": 1.0,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Stand Get Up",
+  "query_artists": [
+   "Artist"
+  ],
+  "result_title": "Stand Get Up (Instrumental)",
+  "result_artist": "Artist",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "The Boxer",
+  "query_artists": [
+   "Simon & Garfunkel"
+  ],
+  "result_title": "The Boxer (Live at Central Park)",
+  "result_artist": "Simon & Garfunkel",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "God's Plan",
+  "query_artists": [
+   "Drake"
+  ],
+  "result_title": "God's Plan",
+  "result_artist": "Piano Tribute Players",
+  "expected": 0.4,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "White Christmas",
+  "query_artists": [
+   "Bing Crosby"
+  ],
+  "result_title": "White Christmas",
+  "result_artist": "Some Other Singer",
+  "expected": 0.5,
+  "source": "antra/utils/test_mix_designator.py"
+ },
+ {
+  "query_title": "Boomerang",
+  "query_artists": [
+   "Fastball"
+  ],
+  "result_title": "Boomerang",
+  "result_artist": "The Summer Set",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Boomerang",
+  "query_artists": [
+   "Fastball"
+  ],
+  "result_title": "Boomerang",
+  "result_artist": "Imagine Dragons",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Knock It Down",
+  "query_artists": [
+   "Fastball"
+  ],
+  "result_title": "Knock It Down",
+  "result_artist": "Keri Hilson",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Seattle",
+  "query_artists": [
+   "Fastball"
+  ],
+  "result_title": "Seattle",
+  "result_artist": "Perry Como",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Seattle",
+  "query_artists": [
+   "Fastball"
+  ],
+  "result_title": "Seattle",
+  "result_artist": "Public Image Ltd",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "White Christmas",
+  "query_artists": [
+   "Bing Crosby"
+  ],
+  "result_title": "White Christmas",
+  "result_artist": "Michael Buble",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Greatest Hits",
+  "query_artists": [
+   "Various Artists"
+  ],
+  "result_title": "Greatest Hits",
+  "result_artist": "Queen & David Bowie",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Boomerang",
+  "query_artists": [
+   "Fastball"
+  ],
+  "result_title": "Boomerang",
+  "result_artist": "Fastball",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Seattle",
+  "query_artists": [
+   "Fastball"
+  ],
+  "result_title": "Seattle",
+  "result_artist": "",
+  "expected": 0.6,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Boomerang",
+  "query_artists": [
+   "Fastball"
+  ],
+  "result_title": "Boomerang (Karaoke Version)",
+  "result_artist": "Fastball",
+  "expected": 0.4,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Arijit Singh"
+  ],
+  "result_title": "Kesariya",
+  "result_artist": "Pritam, Shashwat Singh, Antara Mitra, Arijit Singh & Amitabh Bhattacharya",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Arijit Singh"
+  ],
+  "result_title": "Kesariya",
+  "result_artist": "Vishal & Shekhar, Arijit Singh",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Arijit Singh"
+  ],
+  "result_title": "Kesariya",
+  "result_artist": "Pritam, Arijit Singh & Amitabh Bhattacharya",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Dua Lipa"
+  ],
+  "result_title": "Kesariya",
+  "result_artist": "Calvin Harris & Dua Lipa",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Drake"
+  ],
+  "result_title": "Kesariya",
+  "result_artist": "Drake, 21 Savage",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Wizkid"
+  ],
+  "result_title": "Kesariya",
+  "result_artist": "Drake feat. Wizkid & Kyla",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Queen"
+  ],
+  "result_title": "Kesariya",
+  "result_artist": "Queens of the Stone Age",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Air"
+  ],
+  "result_title": "Kesariya",
+  "result_artist": "Airbourne",
+  "expected": 0.8,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Chicago",
+  "query_artists": [
+   "Chicago"
+  ],
+  "result_title": "Chicago",
+  "result_artist": "Some Other Band",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Garbage",
+  "query_artists": [
+   "Garbage"
+  ],
+  "result_title": "Garbage",
+  "result_artist": "Unrelated Act",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Heartbreaker",
+  "query_artists": [
+   "Heart"
+  ],
+  "result_title": "Heartbreaker",
+  "result_artist": "Mariah Carey",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Africa",
+  "query_artists": [
+   "America"
+  ],
+  "result_title": "Africa",
+  "result_artist": "Toto",
+  "expected": 0.5,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Chicago",
+  "query_artists": [
+   "Chicago"
+  ],
+  "result_title": "Chicago",
+  "result_artist": "Chicago",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Garbage",
+  "query_artists": [
+   "Garbage"
+  ],
+  "result_title": "Garbage",
+  "result_artist": "Garbage",
+  "expected": 1.0,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Stan",
+  "query_artists": [
+   "Eminem"
+  ],
+  "result_title": "Stan - Eminem (Official Video)",
+  "result_artist": "SomeChannel",
+  "expected": 0.64,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Kesariya",
+  "query_artists": [
+   "Arijit Singh"
+  ],
+  "result_title": "Kesariya Full Song | Arijit Singh",
+  "result_artist": "T-Series",
+  "expected": 0.566154,
+  "source": "antra/utils/test_asin_provenance.py"
+ },
+ {
+  "query_title": "Café del Mar",
+  "query_artists": [
+   "Energy 52"
+  ],
+  "result_title": "Cafe del Mar",
+  "result_artist": "Energy 52",
+  "expected": 0.95,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Привет",
+  "query_artists": [
+   "Кино"
+  ],
+  "result_title": "привет",
+  "result_artist": "кино",
+  "expected": 1.0,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Straight Up",
+  "query_artists": [
+   "Paula Abdul"
+  ],
+  "result_title": "Straight Up (Live)",
+  "result_artist": "Paula Abdul",
+  "expected": 0.4,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Hello",
+  "query_artists": [
+   "Adele"
+  ],
+  "result_title": "Hello (feat. Someone)",
+  "result_artist": "Adele",
+  "expected": 1.0,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Song",
+  "query_artists": [
+   "A"
+  ],
+  "result_title": "Song",
+  "result_artist": "A feat. B",
+  "expected": 1.0,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Blinding Lights",
+  "query_artists": [
+   "The Weeknd"
+  ],
+  "result_title": "Blinding Lights (Sped Up)",
+  "result_artist": "The Weeknd",
+  "expected": 0.4,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Yesterday",
+  "query_artists": [
+   "The Beatles"
+  ],
+  "result_title": "Yesterday (Acoustic)",
+  "result_artist": "The Beatles",
+  "expected": 0.4,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Imagine",
+  "query_artists": [
+   "John Lennon"
+  ],
+  "result_title": "Imagine - Karaoke Version",
+  "result_artist": "Karaoke Hits",
+  "expected": 0.4,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Jalapeño live",
+  "query_artists": [
+   "X"
+  ],
+  "result_title": "Jalapeño live",
+  "result_artist": "X",
+  "expected": 1.0,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "日本語の歌",
+  "query_artists": [
+   "宇多田ヒカル"
+  ],
+  "result_title": "日本語の歌",
+  "result_artist": "宇多田ヒカル",
+  "expected": 1.0,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Song",
+  "query_artists": [],
+  "result_title": "Song",
+  "result_artist": "Someone",
+  "expected": 0.5,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ },
+ {
+  "query_title": "Cool Song [Remastered]",
+  "query_artists": [
+   "Band & Friend"
+  ],
+  "result_title": "Cool Song",
+  "result_artist": "Band x Friend",
+  "expected": 1.0,
+  "source": "antra/utils/matching.py (ad-hoc unicode/class cases)"
+ }
+]
