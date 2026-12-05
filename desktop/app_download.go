@@ -4,13 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
-	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -18,8 +15,6 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
 	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/job"
-	"github.com/anandprtp/Antra/desktop/internal/library"
-	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
 // Settings is what the user chose; the zero value of a key missing from settings.json means its default.
@@ -125,93 +120,6 @@ func (a *App) send(name string, data any) {
 	} else if a.ctx != nil {
 		runtime.EventsEmit(a.ctx, name, data)
 	}
-}
-
-func (a *App) fail(kind, msg string) {
-	a.send("download:error", map[string]string{"kind": kind, "message": msg})
-}
-
-// DownloadLink starts one download job for a Deezer track link; the outcome arrives as events.
-func (a *App) DownloadLink(raw string) error {
-	id, ok := meta.ParseDeezerTrackLink(raw)
-	if !ok {
-		a.fail("link", "That is not a Deezer track link. Paste a link like https://www.deezer.com/track/123.")
-		return nil
-	}
-	lib := a.Library()
-	if fi, err := os.Stat(lib); lib == "" || err != nil || !fi.IsDir() {
-		a.fail("library", "Choose an existing music folder first.")
-		return nil
-	}
-	s, err := a.acct()
-	if err != nil {
-		a.fail("other", err.Error())
-		return nil
-	}
-	ctx, release, err := a.claim()
-	if err != nil {
-		return err
-	}
-
-	go func() {
-		defer release()
-		fetch := a.fetchTrack
-		if fetch == nil {
-			fetch = meta.FetchDeezerTrack
-		}
-		t, err := fetch(ctx, id)
-		if ctx.Err() != nil {
-			release()
-			a.fail("other", "Download cancelled.")
-			return
-		}
-		if err != nil {
-			release()
-			a.fail("other", "Could not read the track from Deezer: "+err.Error())
-			return
-		}
-		var last time.Time
-		var ld, lt int64
-		cfg, ff := a.jobConfig()
-		res, err := job.DownloadTrack(ctx, s.lane, library.New(lib), t, cfg, func(done, total int64) {
-			ld, lt = done, total
-			if time.Since(last) < 100*time.Millisecond && !(total > 0 && done == total) {
-				return
-			}
-			last = time.Now()
-			a.send("download:progress", map[string]int64{"done": done, "total": total})
-		})
-		var dl *job.ErrDailyLimit
-		var ns *job.NoSourceError
-		switch {
-		case err == nil:
-			a.send("download:progress", map[string]int64{"done": ld, "total": lt})
-			release()
-			a.send("download:done", map[string]any{"path": res.Path, "source": res.Source, "skipped": res.Skipped, "format": res.Format, "reasons": res.Reasons, "daily_limit": res.DailyLimit})
-		case errors.As(err, &dl):
-			release()
-			a.send("download:error", map[string]string{"kind": "daily_limit", "reasons": strings.Join(res.Reasons, "\n"),
-				"message": "You reached today's free limit. It resets at " + dl.Reset.Local().Format("15:04") + " (your local time)."})
-		case errors.Is(err, job.ErrSignedOut):
-			release()
-			a.fail("signed_out", "You are signed out. Sign in again.")
-		case errors.As(err, &ns):
-			release()
-			kind := "no_source"
-			if ff == "" && strings.Contains(strings.Join(ns.Reasons, ";"), "needs FFmpeg") {
-				kind = "no_ffmpeg"
-			}
-			a.send("download:error", map[string]string{"kind": kind, "reasons": strings.Join(ns.Reasons, "\n"),
-				"message": "No source could provide this track: " + strings.Join(ns.Reasons, "; ")})
-		case errors.Is(err, context.Canceled):
-			release()
-			a.fail("other", "Download cancelled.")
-		default:
-			release()
-			a.fail("other", fmt.Sprint(err))
-		}
-	}()
-	return nil
 }
 
 // claim takes the one job slot; release frees it (once) and is called before the final event

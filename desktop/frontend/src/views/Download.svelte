@@ -27,13 +27,17 @@
     ff = await ffmpegFound()
     offs = [
       onRow((e) => {
-        const info = e.State === 'failed' ? e.Err : e.Result ? (e.Result.Skipped ? 'already in library' : [e.Result.Source, e.Result.Format].filter(Boolean).join(', ')) : ''
+        const info = e.Kind === 'no_ffmpeg' ? 'This format needs FFmpeg. Install FFmpeg and try again.'
+          : e.Kind === 'signed_out' ? 'signed out' : e.Kind === 'daily_limit' ? "today's free limit reached"
+          : e.State === 'failed' ? e.Err : e.Result ? (e.Result.Skipped ? 'already in library' : [e.Result.Source, e.Result.Format].filter(Boolean).join(', ')) : ''
         rows[e.RowID] = { state: e.State, pct: e.Total > 0 ? Math.round((100 * e.Done) / e.Total) : 0, info }
       }),
       onSummary((s) => {
         if (s.Cancelled) for (const [id, r] of Object.entries(rows)) if (r.state === 'waiting' || r.state === 'downloading') rows[id] = { state: 'cancelled', pct: 0, info: '' }
         summary = `${s.Cancelled ? 'Cancelled. ' : ''}Saved ${s.Done}, already in library ${s.Skipped}, failed ${s.Failed}.` +
-          (s.DailyLimit ? ` ${s.DailyLimit} ${s.DailyLimit === 1 ? 'track' : 'tracks'} hit today's free limit.` : '')
+          (s.DailyLimit ? ` ${s.DailyLimit} ${s.DailyLimit === 1 ? 'track' : 'tracks'} hit today's free limit.` : '') +
+          (s.Reset ? ` The limit resets at ${new Date(s.Reset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })} (your local time).` : '') +
+          (s.SignedOut ? ' You are signed out. Sign in again.' : '')
         running = ''
         onfinished()
       }),

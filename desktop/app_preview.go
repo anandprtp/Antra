@@ -54,9 +54,8 @@ func (a *App) loaderFor(s links.Service) meta.Loader {
 	a.prevMu.Lock()
 	defer a.prevMu.Unlock()
 	if a.loaders == nil {
-		// Tidal has no public token here, so its loader says so (TIDAL links are not in the free app).
 		a.loaders = map[links.Service]meta.Loader{
-			links.Deezer: meta.Deezer{}, links.Spotify: &meta.Spotify{}, links.Apple: &meta.Apple{}, links.Tidal: meta.Tidal{},
+			links.Deezer: meta.Deezer{}, links.Spotify: &meta.Spotify{}, links.Apple: &meta.Apple{},
 			links.Qobuz: meta.Qobuz{}, links.Amazon: meta.Amazon{}, links.SoundCloud: meta.SoundCloud{}, links.YouTubeMusic: meta.YTMusic{},
 		}
 	}
@@ -73,7 +72,11 @@ func (a *App) deezer() *meta.Deezer {
 // loadLink resolves, loads and enriches one link (PF2: RowIDs exist only after Enrich).
 func (a *App) loadLink(ctx context.Context, l links.Link) (meta.Release, error) {
 	if l.Kind == "" {
-		r, err := links.Resolve(ctx, meta.Client(), l)
+		c := a.httpc
+		if c == nil {
+			c = meta.Client()
+		}
+		r, err := links.Resolve(ctx, c, l)
 		if err != nil {
 			return meta.Release{}, err
 		}
@@ -84,6 +87,9 @@ func (a *App) loadLink(ctx context.Context, l links.Link) (meta.Release, error) 
 			return meta.Release{}, errors.New(l.Note)
 		}
 		return meta.Release{}, errors.New("this link is not supported")
+	}
+	if l.Service == links.Tidal { // no public token in the free app (C4 ruling)
+		return meta.Release{}, errors.New("TIDAL links are not available in the free app yet. Paste the same release from another service.")
 	}
 	ld := a.loaderFor(l.Service)
 	if ld == nil {
@@ -152,15 +158,17 @@ func (a *App) previewFile(p string) (PreviewResult, error) {
 	}
 	name := filepath.Base(p)
 	rows, skipped, err := playlistfile.Parse(name, data)
-	if err != nil {
-		return PreviewResult{}, err
-	}
 	var res PreviewResult
 	for _, s := range skipped {
 		res.Junk = append(res.Junk, fmt.Sprintf("line %d: %s", s.Line, s.Reason))
 	}
-	if len(rows) == 0 {
-		return res, errors.New("no tracks found in that file")
+	if err != nil || len(rows) == 0 {
+		msg := "no tracks found in that file"
+		if err != nil {
+			msg = err.Error()
+		}
+		res.Errors = append(res.Errors, LinkError{Link: name, Message: msg})
+		return res, nil
 	}
 	res.Releases = a.store([]meta.Release{playlistfile.ToRelease(a.context(), a.deezer(), name, rows)})
 	return res, nil
@@ -230,10 +238,12 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 		cfg, _ := a.jobConfig()
 		var last time.Time
 		sum := job.DownloadRelease(ctx, s.lane, library.New(lib), tracks, cfg, func(e job.RowEvent) {
-			if e.Total > 0 && e.Done < e.Total && time.Since(last) < 100*time.Millisecond {
-				return // progress ticks only; state changes always go out
+			if e.Total > 0 && e.Done < e.Total { // progress tick: at most one per 100 ms; state changes always go out
+				if time.Since(last) < 100*time.Millisecond {
+					return
+				}
+				last = time.Now()
 			}
-			last = time.Now()
 			a.send("download:row", e)
 		})
 		release()

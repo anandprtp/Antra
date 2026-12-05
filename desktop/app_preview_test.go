@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -22,30 +23,8 @@ func tr(title, dz string) meta.Track {
 		DeezerID: dz, ISRC: "USUM7240" + dz + "0", PreviewURL: "https://cdn.example/p.mp3", Year: 2020}
 }
 
-// previewRig adds fake loaders and an enrich Deezer that answers 404 to everything.
-func previewRig(t *testing.T) *rig {
-	r := newRig(t)
-	dz := httptest.NewServer(http.NotFoundHandler())
-	t.Cleanup(dz.Close)
-	r.a.dz = &meta.Deezer{HTTP: dz.Client(), Base: dz.URL}
-	r.a.loaders = map[links.Service]meta.Loader{
-		links.Deezer: fakeLoader(func(l links.Link) (meta.Release, error) {
-			return meta.Release{Service: links.Deezer, Kind: l.Kind, Title: "Album " + l.ID, Artist: "A",
-				Tracks: []meta.Track{tr("One", "111"), tr("Two", "112"), tr("Three", "113")}}, nil
-		}),
-		links.Spotify: fakeLoader(func(l links.Link) (meta.Release, error) {
-			return meta.Release{Service: links.Spotify, Kind: l.Kind, Title: "Sp " + l.ID, Tracks: []meta.Track{tr("S", "111")}}, nil
-		}),
-		links.Qobuz: fakeLoader(func(links.Link) (meta.Release, error) { return meta.Release{}, errors.New("qobuz: down") }),
-	}
-	for _, id := range []string{"111", "112", "113"} {
-		r.fk.Stream("deezer", id, flacBody(), "audio/flac")
-	}
-	return r
-}
-
 func TestPreviewTwoLinks(t *testing.T) {
-	r := previewRig(t)
+	r := newRig(t)
 	res, err := r.a.PreviewLinks("https://www.deezer.com/album/5 junk https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy")
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +39,7 @@ func TestPreviewTwoLinks(t *testing.T) {
 }
 
 func TestPreviewUnsupported(t *testing.T) {
-	r := previewRig(t)
+	r := newRig(t)
 	res, err := r.a.PreviewLinks("https://open.spotify.com/collection/tracks\nhttps://www.qobuz.com/us-en/album/x/abc123\nhttps://tidal.com/browse/album/1")
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +52,9 @@ func TestPreviewUnsupported(t *testing.T) {
 			t.Fatalf("%+v", e)
 		}
 	}
+	if m := res.Errors[2].Message; m != "TIDAL links are not available in the free app yet. Paste the same release from another service." {
+		t.Fatal(m)
+	}
 }
 
 func firstRelease(t *testing.T, r *rig) ReleaseView {
@@ -84,7 +66,7 @@ func firstRelease(t *testing.T, r *rig) ReleaseView {
 }
 
 func TestSelectionUnknownRowsIgnored(t *testing.T) {
-	r := previewRig(t)
+	r := newRig(t)
 	r.setLib(t)
 	rv := firstRelease(t, r)
 	if err := r.a.DownloadSelection(rv.ID, []string{"nope"}); err == nil {
@@ -105,7 +87,7 @@ func TestSelectionUnknownRowsIgnored(t *testing.T) {
 }
 
 func TestSelectionUnknownRelease(t *testing.T) {
-	r := previewRig(t)
+	r := newRig(t)
 	r.setLib(t)
 	rv := firstRelease(t, r)
 	if err := r.a.DownloadSelection("bogus", []string{rv.Tracks[0].RowID}); err == nil {
@@ -131,7 +113,7 @@ func (r *rig) rows() []job.RowEvent {
 }
 
 func TestDownloadSelectionRunsSelectedOnly(t *testing.T) {
-	r := previewRig(t)
+	r := newRig(t)
 	r.setLib(t)
 	rv := firstRelease(t, r)
 	pick := []string{rv.Tracks[0].RowID, rv.Tracks[2].RowID}
@@ -156,21 +138,51 @@ func TestDownloadSelectionRunsSelectedOnly(t *testing.T) {
 	}
 }
 
-func TestOneJobAtATime(t *testing.T) {
-	r := previewRig(t)
-	r.setLib(t)
-	rv := firstRelease(t, r)
-	started := make(chan struct{})
-	r.a.fetchTrack = func(ctx context.Context, _ string) (meta.Track, error) {
-		close(started)
-		<-ctx.Done()
-		return meta.Track{}, ctx.Err()
+// rt answers requests by host.
+type rt map[string]func(*http.Request) *http.Response
+
+func (m rt) RoundTrip(q *http.Request) (*http.Response, error) {
+	if f := m[q.URL.Host]; f != nil {
+		return f(q), nil
 	}
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	<-started
-	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[0].RowID}); err == nil || !strings.Contains(err.Error(), "already running") {
-		t.Fatalf("got %v", err)
+	return nil, errors.New("unexpected host " + q.URL.Host)
+}
+
+func TestPreviewShortLink(t *testing.T) {
+	r := newRig(t)
+	r.a.httpc = &http.Client{Transport: rt{"link.deezer.com": func(q *http.Request) *http.Response {
+		return &http.Response{StatusCode: 302, Header: http.Header{"Location": {"https://www.deezer.com/album/77"}}, Body: http.NoBody, Request: q}
+	}}}
+	res, err := r.a.PreviewLinks("https://link.deezer.com/s/abc")
+	if err != nil || len(res.Releases) != 1 || res.Releases[0].Title != "Album 77" {
+		t.Fatalf("%+v %v", res, err)
 	}
-	r.a.CancelDownload()
-	r.wait(t, "download:error")
+	r.a.httpc = &http.Client{Transport: rt{"link.deezer.com": func(q *http.Request) *http.Response {
+		return &http.Response{StatusCode: 302, Header: http.Header{"Location": {"https://evil.example/album/77"}}, Body: http.NoBody, Request: q}
+	}}}
+	if res, _ := r.a.PreviewLinks("https://link.deezer.com/s/abc"); len(res.Releases) != 0 || len(res.Errors) != 1 {
+		t.Fatalf("%+v", res)
+	}
+}
+
+func TestPreviewPlaylistFile(t *testing.T) {
+	r := newRig(t)
+	dir := t.TempDir()
+	good := filepath.Join(dir, "mix.csv")
+	os.WriteFile(good, []byte("Track Name,Artist Name(s),ISRC\nOne,A,USUM72401110\nTwo,B,USUM72401120\n"), 0o644)
+	res, err := r.a.previewFile(good)
+	if err != nil || len(res.Releases) != 1 || res.Releases[0].Title != "mix" || len(res.Releases[0].Tracks) != 2 || res.Releases[0].Tracks[0].RowID == "" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	empty := filepath.Join(dir, "empty.csv")
+	os.WriteFile(empty, []byte("Track Name,Artist Name(s)\n,A\n"), 0o644)
+	res, err = r.a.previewFile(empty)
+	if err != nil || len(res.Releases) != 0 || len(res.Errors) != 1 || len(res.Junk) == 0 || !strings.HasPrefix(res.Junk[0], "line ") {
+		t.Fatalf("%+v %v", res, err)
+	}
+	big := filepath.Join(dir, "big.csv")
+	os.WriteFile(big, make([]byte, maxPlaylistB+1), 0o644)
+	if _, err := r.a.previewFile(big); err == nil || !strings.Contains(err.Error(), "16 MiB") {
+		t.Fatal(err)
+	}
 }

@@ -3,25 +3,29 @@ package job
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
 // RowEvent reports one row of a release. State: waiting, downloading, done, skipped, failed.
+// Kind says why a row failed: daily_limit, signed_out, no_ffmpeg, no_source, cancelled or other.
 // Rows are addressed by RowID, never by position or title (BUG-ROW-1).
 type RowEvent struct {
-	RowID, State string
-	Result       *Result
-	Err          string
-	Done, Total  int64
+	RowID, State, Kind string
+	Result             *Result
+	Err                string
+	Done, Total        int64
 }
 
 // Summary counts rows. DailyLimit counts every track the gateway refused for the daily cap,
 // whether a direct source then served it (counted in Done) or not (counted in Failed).
 type Summary struct {
 	Done, Skipped, Failed, DailyLimit int
-	Cancelled                         bool
+	Cancelled, SignedOut              bool
+	Reset                             *time.Time // when the daily limit resets, if a row failed on it
 }
 
 // downloadTrack is DownloadTrack; a var so tests can stub it.
@@ -58,20 +62,29 @@ func DownloadRelease(ctx context.Context, c *freelane.Client, p Placer, tracks [
 			}
 		case ctx.Err() != nil:
 			s.Cancelled = true
-			ev(RowEvent{RowID: t.RowID, State: "failed", Err: "cancelled"})
+			ev(RowEvent{RowID: t.RowID, State: "failed", Kind: "cancelled", Err: "cancelled"})
 			return s
 		case errors.Is(err, ErrSignedOut):
+			s.SignedOut = true
 			for _, r := range tracks[i:] {
 				s.Failed++
-				ev(RowEvent{RowID: r.RowID, State: "failed", Err: "signed out"})
+				ev(RowEvent{RowID: r.RowID, State: "failed", Kind: "signed_out", Err: "signed out"})
 			}
 			return s
 		default:
+			kind := "other"
+			var ns *NoSourceError
 			if errors.As(err, &dl) {
 				s.DailyLimit++
+				kind, s.Reset = "daily_limit", &dl.Reset
+			} else if errors.As(err, &ns) {
+				kind = "no_source"
+				if cfg.FFmpeg == "" && strings.Contains(strings.Join(ns.Reasons, ";"), "needs FFmpeg") {
+					kind = "no_ffmpeg"
+				}
 			}
 			s.Failed++
-			ev(RowEvent{RowID: t.RowID, State: "failed", Err: err.Error()})
+			ev(RowEvent{RowID: t.RowID, State: "failed", Kind: kind, Err: err.Error()})
 		}
 	}
 	return s

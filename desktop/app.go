@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"sync"
 	"time"
 
@@ -28,7 +29,7 @@ type App struct {
 	startLogin func(context.Context) (account.Code, error)
 	pollLogin  func(context.Context, string) (string, error)
 	now        func() time.Time
-	fetchTrack func(context.Context, string) (meta.Track, error)
+	httpc      *http.Client // short-link resolve; nil = meta.Client()
 	emit       func(name string, data any)
 	dz         *meta.Deezer // Deezer used by enrich
 }

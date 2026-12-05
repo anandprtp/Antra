@@ -106,9 +106,10 @@ func TestFailureContinues(t *testing.T) {
 }
 
 func TestDailyLimitContinues(t *testing.T) {
+	reset := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
 	stub(t, func(_ context.Context, tr meta.Track, _ func(d, tot int64)) (Result, error) {
 		if tr.RowID == "a" {
-			return Result{}, &ErrDailyLimit{Reset: time.Now()}
+			return Result{}, &ErrDailyLimit{Reset: reset}
 		}
 		if tr.RowID == "c" {
 			return Result{DailyLimit: true, Skipped: false}, nil // direct source served it
@@ -120,6 +121,25 @@ func TestDailyLimitContinues(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 	if e, _ := final(evs, "b"); e.State != "skipped" {
+		t.Fatalf("%+v", e)
+	}
+	if e, _ := final(evs, "a"); e.Kind != "daily_limit" || s.Reset == nil || !s.Reset.Equal(reset) {
+		t.Fatalf("%+v %v", e, s.Reset)
+	}
+}
+
+func TestNoFFmpegKind(t *testing.T) {
+	stub(t, func(_ context.Context, tr meta.Track, _ func(d, tot int64)) (Result, error) {
+		if tr.RowID == "a" {
+			return Result{}, &NoSourceError{Reasons: []string{"deezer: needs FFmpeg"}}
+		}
+		return Result{}, &NoSourceError{Reasons: []string{"deezer: not found"}}
+	})
+	_, evs := collect(context.Background(), rows("a", "b"))
+	if e, _ := final(evs, "a"); e.Kind != "no_ffmpeg" {
+		t.Fatalf("%+v", e)
+	}
+	if e, _ := final(evs, "b"); e.Kind != "no_source" {
 		t.Fatalf("%+v", e)
 	}
 }
@@ -134,11 +154,11 @@ func TestSignedOutStops(t *testing.T) {
 		return Result{}, nil
 	})
 	s, evs := collect(context.Background(), rows("a", "b", "c", "d"))
-	if calls != 2 || s.Done != 1 || s.Failed != 3 {
+	if calls != 2 || s.Done != 1 || s.Failed != 3 || !s.SignedOut {
 		t.Fatalf("calls %d %+v", calls, s)
 	}
 	for _, id := range []string{"b", "c", "d"} {
-		if e, _ := final(evs, id); e.State != "failed" || e.Err != "signed out" {
+		if e, _ := final(evs, id); e.State != "failed" || e.Err != "signed out" || e.Kind != "signed_out" {
 			t.Fatalf("%s %+v", id, e)
 		}
 	}

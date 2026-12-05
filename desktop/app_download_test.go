@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +16,8 @@ import (
 
 	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
 	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
+	"github.com/anandprtp/Antra/desktop/internal/job"
+	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -54,6 +58,8 @@ func flacBody() []byte {
 	return b
 }
 
+// newRig has fake loaders (a Deezer album of 3 tracks, a Spotify album, a failing Qobuz) and an
+// enrich Deezer that answers 404, so nothing touches the network.
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	fk := freelanetest.New(t)
@@ -68,12 +74,53 @@ func newRig(t *testing.T) *rig {
 	r := &rig{fk: fk}
 	r.a = &App{acc: st}
 	r.a.emit = func(n string, d any) { r.mu.Lock(); r.ev = append(r.ev, ev{n, d}); r.mu.Unlock() }
-	r.a.fetchTrack = func(context.Context, string) (meta.Track, error) {
-		return meta.Track{Title: "T", Artist: "A", Album: "Al", AlbumArtist: "A", TrackNumber: 1, DiscNumber: 1, DeezerID: "111", ISRC: "USUM72401994"}, nil
+	dz := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(dz.Close)
+	r.a.dz = &meta.Deezer{HTTP: dz.Client(), Base: dz.URL}
+	r.a.loaders = map[links.Service]meta.Loader{
+		links.Deezer: fakeLoader(func(l links.Link) (meta.Release, error) {
+			return meta.Release{Service: links.Deezer, Kind: l.Kind, Title: "Album " + l.ID, Artist: "A",
+				Tracks: []meta.Track{tr("One", "111"), tr("Two", "112"), tr("Three", "113")}}, nil
+		}),
+		links.Spotify: fakeLoader(func(l links.Link) (meta.Release, error) {
+			return meta.Release{Service: links.Spotify, Kind: l.Kind, Title: "Sp " + l.ID, Tracks: []meta.Track{tr("S", "111")}}, nil
+		}),
+		links.Qobuz: fakeLoader(func(links.Link) (meta.Release, error) { return meta.Release{}, errors.New("qobuz: down") }),
 	}
-	fk.Stream("deezer", "111", flacBody(), "audio/flac")
+	for _, id := range []string{"111", "112", "113"} {
+		fk.Stream("deezer", id, flacBody(), "audio/flac")
+	}
 	return r
 }
+
+// run previews the fake album and downloads the given track indexes.
+func (r *rig) run(t *testing.T, idx ...int) ReleaseView {
+	t.Helper()
+	rv := firstRelease(t, r)
+	var ids []string
+	for _, i := range idx {
+		ids = append(ids, rv.Tracks[i].RowID)
+	}
+	if err := r.a.DownloadSelection(rv.ID, ids); err != nil {
+		t.Fatal(err)
+	}
+	return rv
+}
+
+// final is the last row event for id.
+func (r *rig) final(id string) job.RowEvent {
+	var last job.RowEvent
+	for _, e := range r.rows() {
+		if e.RowID == id {
+			last = e
+		}
+	}
+	return last
+}
+
+func (r *rig) summary(t *testing.T) job.Summary { return r.wait(t, "download:summary").(job.Summary) }
+
+func (r *rig) slotFree() bool { r.a.dlMu.Lock(); defer r.a.dlMu.Unlock(); return r.a.dlCancel == nil }
 
 func (r *rig) setLib(t *testing.T) string {
 	lib := t.TempDir()
@@ -86,17 +133,15 @@ func (r *rig) setLib(t *testing.T) string {
 func TestDownloadGoodLink(t *testing.T) {
 	r := newRig(t)
 	lib := r.setLib(t)
-	if r.a.Library() != lib {
-		t.Fatal("library not stored")
+	rv := r.run(t, 0)
+	if s := r.summary(t); s.Done != 1 || s.DailyLimit != 0 || s.Reset != nil {
+		t.Fatalf("%+v", s)
 	}
-	if err := r.a.DownloadLink("https://www.deezer.com/track/111"); err != nil {
-		t.Fatal(err)
+	e := r.final(rv.Tracks[0].RowID)
+	if e.State != "done" || e.Result == nil || !strings.HasPrefix(e.Result.Path, lib) || e.Result.Source != "deezer" {
+		t.Fatalf("%+v", e)
 	}
-	d := r.wait(t, "download:done").(map[string]any)
-	if p, _ := d["path"].(string); !strings.HasPrefix(p, lib) || d["source"] != "deezer" || d["daily_limit"] != false {
-		t.Fatalf("%v", d)
-	}
-	if _, err := os.Stat(d["path"].(string)); err != nil {
+	if _, err := os.Stat(e.Result.Path); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -105,9 +150,9 @@ func TestDownloadBadLinkNoGatewayCall(t *testing.T) {
 	r := newRig(t)
 	r.setLib(t)
 	before := len(r.fk.Hits)
-	r.a.DownloadLink("https://example.com/track/111")
-	if d := r.wait(t, "download:error").(map[string]string); d["kind"] != "link" {
-		t.Fatal(d)
+	res, _ := r.a.PreviewLinks("https://example.com/track/111")
+	if len(res.Releases) != 0 || len(res.Junk) != 1 {
+		t.Fatalf("%+v", res)
 	}
 	if len(r.fk.Hits) != before {
 		t.Fatal("gateway was called")
@@ -116,9 +161,9 @@ func TestDownloadBadLinkNoGatewayCall(t *testing.T) {
 
 func TestDownloadNoLibrary(t *testing.T) {
 	r := newRig(t)
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	if d := r.wait(t, "download:error").(map[string]string); d["kind"] != "library" {
-		t.Fatal(d)
+	rv := firstRelease(t, r)
+	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[0].RowID}); err == nil || !strings.Contains(err.Error(), "music folder") {
+		t.Fatal(err)
 	}
 }
 
@@ -126,32 +171,40 @@ func TestDownloadDailyLimit(t *testing.T) {
 	r := newRig(t)
 	r.setLib(t)
 	r.fk.PerDay, r.fk.TracksToday = 1, 1
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	d := r.wait(t, "download:error").(map[string]string)
-	if d["kind"] != "daily_limit" || !strings.Contains(d["message"], "resets at") || !strings.Contains(d["reasons"], "daily limit reached") {
-		t.Fatal(d)
+	rv := r.run(t, 0)
+	s := r.summary(t)
+	if s.Reset == nil || s.DailyLimit != 1 || s.Failed != 1 {
+		t.Fatalf("%+v", s)
+	}
+	if e := r.final(rv.Tracks[0].RowID); e.Kind != "daily_limit" || !strings.Contains(e.Err, "daily limit") {
+		t.Fatalf("%+v", e)
 	}
 }
 
-func TestSecondDownloadRefusedAndCancel(t *testing.T) {
+// TestOneJobAtATime: a running DownloadSelection holds the slot; a second is refused; cancel frees it.
+func TestOneJobAtATime(t *testing.T) {
 	r := newRig(t)
 	lib := r.setLib(t)
-	started := make(chan struct{})
-	r.a.fetchTrack = func(ctx context.Context, _ string) (meta.Track, error) {
-		close(started)
-		<-ctx.Done()
-		return meta.Track{}, ctx.Err()
+	started, unblock := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	inner := r.a.emit
+	r.a.emit = func(n string, d any) {
+		inner(n, d)
+		if e, ok := d.(job.RowEvent); ok && e.State == "downloading" {
+			once.Do(func() { close(started); <-unblock })
+		}
 	}
-	if err := r.a.DownloadLink("https://www.deezer.com/track/111"); err != nil {
-		t.Fatal(err)
-	}
+	rv := r.run(t, 0)
 	<-started
-	if err := r.a.DownloadLink("https://www.deezer.com/track/111"); err == nil || !strings.Contains(err.Error(), "already running") {
+	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[1].RowID}); err == nil || !strings.Contains(err.Error(), "already running") {
 		t.Fatalf("got %v", err)
 	}
 	r.a.CancelDownload()
-	r.wait(t, "download:error")
-	for i := 0; i < 100 && func() bool { r.a.dlMu.Lock(); defer r.a.dlMu.Unlock(); return r.a.dlCancel != nil }(); i++ {
+	close(unblock)
+	if s := r.summary(t); !s.Cancelled {
+		t.Fatalf("%+v", s)
+	}
+	for i := 0; i < 100 && !r.slotFree(); i++ {
 		time.Sleep(10 * time.Millisecond)
 	}
 	var files []string
@@ -159,9 +212,10 @@ func TestSecondDownloadRefusedAndCancel(t *testing.T) {
 	if len(files) != 0 {
 		t.Fatal(files)
 	}
-	if err := r.a.DownloadLink("not a link"); err != nil { // slot free again
+	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[1].RowID}); err != nil { // slot free again
 		t.Fatal(err)
 	}
+	r.wait(t, "download:summary")
 }
 
 func filepathWalk(dir string, out *[]string) {
@@ -192,9 +246,9 @@ func TestSetLibraryRules(t *testing.T) {
 func TestLibraryDeletedAfterSet(t *testing.T) {
 	r := newRig(t)
 	os.RemoveAll(r.setLib(t))
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	if d := r.wait(t, "download:error").(map[string]string); d["kind"] != "library" {
-		t.Fatal(d)
+	rv := firstRelease(t, r)
+	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[0].RowID}); err == nil || !strings.Contains(err.Error(), "music folder") {
+		t.Fatal(err)
 	}
 }
 
@@ -202,16 +256,20 @@ func TestDownloadSignedOutAndNoSource(t *testing.T) {
 	r := newRig(t)
 	r.setLib(t)
 	r.fk.NotFound = map[string]bool{"deezer": true, "tidal": true}
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	if d := r.wait(t, "download:error").(map[string]string); d["kind"] != "no_source" {
-		t.Fatal(d)
+	rv := r.run(t, 0)
+	r.summary(t)
+	if e := r.final(rv.Tracks[0].RowID); e.Kind != "no_source" {
+		t.Fatalf("%+v", e)
 	}
 	r2 := newRig(t)
 	r2.setLib(t)
 	r2.fk.RevokeAll()
-	r2.a.DownloadLink("https://www.deezer.com/track/111")
-	if d := r2.wait(t, "download:error").(map[string]string); d["kind"] != "signed_out" {
-		t.Fatal(d)
+	rv = r2.run(t, 0, 1)
+	if s := r2.summary(t); !s.SignedOut || s.Failed != 2 {
+		t.Fatalf("%+v", s)
+	}
+	if e := r2.final(rv.Tracks[1].RowID); e.Kind != "signed_out" {
+		t.Fatalf("%+v", e)
 	}
 }
 
@@ -224,13 +282,16 @@ func TestMidStreamCancel(t *testing.T) {
 	inner := r.a.emit
 	r.a.emit = func(n string, d any) {
 		inner(n, d)
-		if n == "download:progress" {
+		if e, ok := d.(job.RowEvent); ok && e.Total > 0 {
 			once.Do(r.a.CancelDownload)
 		}
 	}
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	if d := r.wait(t, "download:error").(map[string]string); d["message"] != "Download cancelled." {
-		t.Fatal(d)
+	rv := r.run(t, 0)
+	if s := r.summary(t); !s.Cancelled {
+		t.Fatalf("%+v", s)
+	}
+	if e := r.final(rv.Tracks[0].RowID); e.Kind != "cancelled" {
+		t.Fatalf("%+v", e)
 	}
 	var files []string
 	filepathWalk(lib, &files)
@@ -247,15 +308,13 @@ func TestSlotFreeBeforeFinalEvent(t *testing.T) {
 	free := make(chan bool, 1)
 	inner := r.a.emit
 	r.a.emit = func(n string, d any) {
-		if n == "download:done" || n == "download:error" {
-			r.a.dlMu.Lock()
-			free <- r.a.dlCancel == nil
-			r.a.dlMu.Unlock()
+		if n == "download:summary" {
+			free <- r.slotFree()
 		}
 		inner(n, d)
 	}
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	r.wait(t, "download:done")
+	r.run(t, 0)
+	r.wait(t, "download:summary")
 	if !<-free {
 		t.Fatal("slot still held when the final event was sent")
 	}
@@ -310,10 +369,10 @@ func TestMP3JobEndToEnd(t *testing.T) {
 	}
 	body, _ := os.ReadFile(out)
 	r.fk.Stream("deezer", "111", body, "audio/mpeg")
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	d := r.wait(t, "download:done").(map[string]any)
-	if p, _ := d["path"].(string); !strings.HasSuffix(p, ".mp3") || !strings.HasPrefix(fmt.Sprint(d["format"]), "MP3") {
-		t.Fatalf("%v", d)
+	rv := r.run(t, 0)
+	r.summary(t)
+	if e := r.final(rv.Tracks[0].RowID); e.Result == nil || !strings.HasSuffix(e.Result.Path, ".mp3") || !strings.HasPrefix(e.Result.Format, "MP3") {
+		t.Fatalf("%+v", e)
 	}
 }
 
@@ -324,10 +383,10 @@ func TestNoFFmpegKind(t *testing.T) {
 	r.setLib(t)
 	mp4 := append([]byte{0, 0, 0, 0x18}, []byte("ftypisom\x00\x00\x02\x00isomiso2")...)
 	r.fk.Stream("deezer", "111", append(mp4, make([]byte, 4096)...), "audio/mp4")
-	r.a.DownloadLink("https://www.deezer.com/track/111")
-	d := r.wait(t, "download:error").(map[string]string)
-	if d["kind"] != "no_ffmpeg" || !strings.Contains(d["reasons"], "needs FFmpeg") {
-		t.Fatalf("%v", d)
+	rv := r.run(t, 0)
+	r.summary(t)
+	if e := r.final(rv.Tracks[0].RowID); e.Kind != "no_ffmpeg" || !strings.Contains(e.Err, "needs FFmpeg") {
+		t.Fatalf("%+v", e)
 	}
 }
 
