@@ -59,6 +59,7 @@ func NewYouTube() *YouTube {
 		VisitorURL: "https://www.youtube.com/sw.js_data",
 		// no Client.Timeout: it would cut a slow 4 MiB body read; the context bounds the body
 		HTTP: &http.Client{Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
 			DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
 			TLSHandshakeTimeout:   10 * time.Second,
 			ResponseHeaderTimeout: 30 * time.Second,
@@ -77,6 +78,8 @@ func wanted(f format.Format) (string, bool) {
 }
 
 func (y *YouTube) postJSON(ctx context.Context, url string, body any, hdr map[string]string, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	b, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(b))
 	if err != nil {
@@ -209,6 +212,8 @@ func (y *YouTube) visitorID(ctx context.Context, refresh bool) (string, error) {
 	if !refresh && y.visitor != "" && time.Since(y.visAt) < time.Hour {
 		return y.visitor, nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, y.VisitorURL, nil)
 	if err != nil {
 		return "", err
@@ -376,6 +381,8 @@ func (r *ytReader) Read(p []byte) (int, error) {
 		r.got += int64(n)
 		r.pos += int64(n)
 		if r.got > r.want {
+			r.cur.Close()
+			r.cur = nil
 			return 0, errors.New("youtube: range answered with more bytes than asked")
 		}
 		if err == io.EOF {
