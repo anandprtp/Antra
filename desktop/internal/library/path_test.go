@@ -11,24 +11,24 @@ import (
 
 func TestRelPath(t *testing.T) {
 	tr := meta.Track{Title: "Song", Artist: "A", Album: "Alb", Year: 2004, TrackNumber: 3}
-	if g, w := RelPath(tr), filepath.Join("A", "2004 - Alb", "03 - Song.flac"); g != w {
+	if g, w := RelPath(tr, ".flac"), filepath.Join("A", "2004 - Alb", "03 - Song.flac"); g != w {
 		t.Fatalf("%q != %q", g, w)
 	}
 	tr.Year = 0
 	tr.ReleaseDate = "1999-05-01"
-	if g := RelPath(tr); !strings.Contains(g, "1999 - Alb") {
+	if g := RelPath(tr, ".flac"); !strings.Contains(g, "1999 - Alb") {
 		t.Fatal(g)
 	}
 	tr.ReleaseDate = ""
-	if g, w := RelPath(tr), filepath.Join("A", "Alb", "03 - Song.flac"); g != w {
+	if g, w := RelPath(tr, ".flac"), filepath.Join("A", "Alb", "03 - Song.flac"); g != w {
 		t.Fatalf("%q != %q", g, w)
 	}
 	tr.Album = ""
-	if g, w := RelPath(tr), filepath.Join("A", "Singles", "03 - Song.flac"); g != w {
+	if g, w := RelPath(tr, ".flac"), filepath.Join("A", "Singles", "03 - Song.flac"); g != w {
 		t.Fatalf("%q != %q", g, w)
 	}
 	tr.AlbumArtist = "VA"
-	if g := RelPath(tr); !strings.HasPrefix(g, "VA") {
+	if g := RelPath(tr, ".flac"); !strings.HasPrefix(g, "VA") {
 		t.Fatal(g)
 	}
 }
@@ -64,7 +64,7 @@ func TestSanitize(t *testing.T) {
 
 func TestRelPathStaysInside(t *testing.T) {
 	for _, title := range []string{"..", "../../x", `..\..\x`} {
-		p := RelPath(meta.Track{Title: title, Artist: "..", Album: ".."})
+		p := RelPath(meta.Track{Title: title, Artist: "..", Album: ".."}, ".flac")
 		if strings.Contains(p, "..") || filepath.IsAbs(p) {
 			t.Fatalf("%q -> %q", title, p)
 		}
@@ -75,7 +75,7 @@ func TestDiscPaths(t *testing.T) {
 	a := meta.Track{Title: "T", Artist: "A", Album: "B", TrackNumber: 1, DiscNumber: 1}
 	b := a
 	b.DiscNumber = 2
-	if RelPath(a) == RelPath(b) || !strings.HasSuffix(RelPath(b), "2-01 - T.flac") || !strings.HasSuffix(RelPath(a), "01 - T.flac") {
-		t.Fatal(RelPath(a), RelPath(b))
+	if RelPath(a, ".flac") == RelPath(b, ".flac") || !strings.HasSuffix(RelPath(b, ".flac"), "2-01 - T.flac") || !strings.HasSuffix(RelPath(a, ".flac"), "01 - T.flac") {
+		t.Fatal(RelPath(a, ".flac"), RelPath(b, ".flac"))
 	}
 }

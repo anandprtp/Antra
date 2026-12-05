@@ -58,8 +58,8 @@ func Sanitize(s string) string {
 	return s
 }
 
-// RelPath is Artist/<year - >Album/NN - Title.flac relative to the library root.
-func RelPath(t meta.Track) string {
+// RelPath is Artist/<year - >Album/NN - Title<ext> relative to the library root (ext has its dot).
+func RelPath(t meta.Track, ext string) string {
 	artist := t.AlbumArtist
 	if artist == "" {
 		artist = t.Artist
@@ -83,5 +83,5 @@ func RelPath(t meta.Track) string {
 			title = fmt.Sprintf("%02d - %s", t.TrackNumber, title)
 		}
 	}
-	return filepath.Join(Sanitize(artist), Sanitize(album), Sanitize(title)+".flac")
+	return filepath.Join(Sanitize(artist), Sanitize(album), Sanitize(title)+ext)
 }

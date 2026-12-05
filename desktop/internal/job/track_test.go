@@ -25,11 +25,12 @@ type placer struct {
 	partErr error
 }
 
-func (p *placer) PartPath(meta.Track) (string, error) {
+func (p *placer) PartPath(_ meta.Track, _ string) (string, error) {
 	return filepath.Join(p.dir, "t.part"), p.partErr
 }
-func (p *placer) Exists(meta.Track) (string, bool) { return filepath.Join(p.dir, "t.flac"), p.exists }
-func (p *placer) Place(_ context.Context, _ meta.Track, part string) (string, error) {
+func (p *placer) Exists(_ meta.Track, _ string) (string, bool) { return filepath.Join(p.dir, "t.flac"), p.exists }
+func (*placer) Tidy(meta.Track) {}
+func (p *placer) Place(_ context.Context, _ meta.Track, part, _ string) (string, error) {
 	p.placed++
 	final := filepath.Join(p.dir, "t.flac")
 	return final, os.Rename(part, final)
@@ -322,11 +323,11 @@ type tidyPlacer struct {
 }
 
 func (p *tidyPlacer) Tidy(meta.Track) { p.tidied++ }
-func (p *tidyPlacer) Place(_ context.Context, _ meta.Track, part string) (string, error) {
+func (p *tidyPlacer) Place(_ context.Context, _ meta.Track, part, _ string) (string, error) {
 	if p.perr != nil {
 		return p.final, p.perr
 	}
-	return p.placer.Place(ctx, track, part)
+	return p.placer.Place(ctx, track, part, ".flac")
 }
 
 func TestFailedTrackTidiesFolders(t *testing.T) {

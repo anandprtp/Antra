@@ -43,9 +43,10 @@ func (e *NoSourceError) Is(t error) bool { return t == ErrNoSource }
 
 // Placer puts a finished .part into the library (implemented by the library package).
 type Placer interface {
-	Place(ctx context.Context, t meta.Track, partPath string) (finalPath string, err error)
-	PartPath(t meta.Track) (string, error)
-	Exists(t meta.Track) (string, bool)
+	Place(ctx context.Context, t meta.Track, partPath, ext string) (finalPath string, err error)
+	PartPath(t meta.Track, ext string) (string, error)
+	Exists(t meta.Track, ext string) (string, bool)
+	Tidy(t meta.Track)
 }
 
 type Result struct {
@@ -119,17 +120,17 @@ func rmPart(part string) { os.Remove(part); os.Remove(part + ".src") }
 
 // DownloadTrack fetches one FLAC track into the library, trying each source in turn.
 func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Track, progress func(done, total int64)) (res Result, err error) {
-	if path, ok := p.Exists(t); ok {
+	if path, ok := p.Exists(t, ".flac"); ok {
 		return Result{Path: path, Skipped: true}, nil
 	}
-	part, err := p.PartPath(t)
+	part, err := p.PartPath(t, ".flac")
 	if err != nil {
 		return Result{}, err
 	}
 	defer func() { // a failed track leaves no empty folders; a kept .part keeps its folder
-		if td, ok := p.(interface{ Tidy(meta.Track) }); ok && err != nil {
+		if err != nil {
 			if _, serr := os.Stat(part); os.IsNotExist(serr) {
-				td.Tidy(t)
+				p.Tidy(t)
 			}
 		}
 	}()
@@ -198,7 +199,7 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		}
 		_, err := download.Fetch(ctx, open, part, onlyFLAC, progress)
 		if err == nil {
-			final, perr := p.Place(ctx, t, part)
+			final, perr := p.Place(ctx, t, part, ".flac")
 			if perr != nil && final == "" {
 				return Result{}, perr
 			}

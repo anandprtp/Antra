@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/anandprtp/Antra/desktop/internal/media"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/go-flac/flacvorbis"
 	flac "github.com/go-flac/go-flac"
@@ -19,28 +20,51 @@ type Library struct{ root string }
 
 func New(root string) *Library { return &Library{root: root} }
 
-func (l *Library) final(t meta.Track) string { return filepath.Join(l.root, RelPath(t)) }
+func (l *Library) final(t meta.Track, ext string) string { return filepath.Join(l.root, RelPath(t, ext)) }
+
+// wantKind maps each output extension to the body kind it must hold.
+var wantKind = map[string]media.Kind{".flac": media.FLAC, ".m4a": media.MP4, ".opus": media.Ogg, ".mp3": media.MP3}
+
+func checkExt(ext string) error {
+	if _, ok := wantKind[ext]; !ok {
+		return fmt.Errorf("library: unsupported extension %q", ext)
+	}
+	return nil
+}
 
 // PartPath is next to the final file, so the rename stays on one volume.
-func (l *Library) PartPath(t meta.Track) (string, error) {
-	f := l.final(t)
+func (l *Library) PartPath(t meta.Track, ext string) (string, error) {
+	if err := checkExt(ext); err != nil {
+		return "", err
+	}
+	f := l.final(t, ext)
 	if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
 		return "", err
 	}
 	return f + ".part", nil
 }
 
-func (l *Library) Exists(t meta.Track) (string, bool) {
-	p := l.final(t)
+func (l *Library) Exists(t meta.Track, ext string) (string, bool) {
+	if checkExt(ext) != nil {
+		return "", false
+	}
+	p := l.final(t, ext)
 	st, err := os.Stat(p)
 	return p, err == nil && st.Mode().IsRegular()
 }
 
-// Place tags the finished .part and moves it to its final name; it never overwrites.
-func (l *Library) Place(ctx context.Context, t meta.Track, partPath string) (string, error) {
-	final := l.final(t)
+// Place tags a finished FLAC .part (other formats arrive tagged by FFmpeg and are only
+// checked against their extension) and moves it to its final name; it never overwrites.
+func (l *Library) Place(ctx context.Context, t meta.Track, partPath, ext string) (string, error) {
+	if err := checkExt(ext); err != nil {
+		return "", err
+	}
+	final := l.final(t, ext)
 	if _, err := os.Lstat(final); err == nil {
 		return "", fmt.Errorf("library: %s already exists", final)
+	}
+	if ext != ".flac" {
+		return l.placeTagged(t, partPath, final, ext)
 	}
 	f, err := flac.ParseFile(partPath)
 	if err != nil {
@@ -121,6 +145,32 @@ func (l *Library) Place(ctx context.Context, t meta.Track, partPath string) (str
 	return final, nil
 }
 
+func (l *Library) placeTagged(t meta.Track, partPath, final, ext string) (string, error) {
+	in, err := os.Open(partPath)
+	if err != nil {
+		return "", err
+	}
+	head := make([]byte, 12)
+	n, _ := io.ReadFull(in, head)
+	in.Close()
+	if k := media.Sniff(head[:n]); k != wantKind[ext] {
+		return "", fmt.Errorf("library: body is %s, not %s", k, ext)
+	}
+	if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil {
+		return "", err
+	}
+	if err := syncPath(partPath); err != nil {
+		return "", err
+	}
+	if err := publish(partPath, final); err != nil {
+		return "", err
+	}
+	if err := os.Remove(partPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return final, err
+	}
+	return final, nil
+}
+
 // syncPath fsyncs a file; a var so a test can watch the order.
 var syncPath = func(p string) error {
 	f, err := os.OpenFile(p, os.O_RDWR, 0)
@@ -136,7 +186,7 @@ var syncPath = func(p string) error {
 
 // Tidy removes the album and artist folders of t when empty (os.Remove only; never the root).
 func (l *Library) Tidy(t meta.Track) {
-	for d := filepath.Dir(l.final(t)); d != l.root && strings.HasPrefix(d, l.root); d = filepath.Dir(d) {
+	for d := filepath.Dir(l.final(t, ".flac")); d != l.root && strings.HasPrefix(d, l.root); d = filepath.Dir(d) {
 		if os.Remove(d) != nil {
 			return
 		}
