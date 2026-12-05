@@ -1,10 +1,13 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { getLibrary, pickLibrary, downloadLink, cancelDownload, onDownload } from '../lib/account'
+  import { getSettings, saveSettings, ffmpegFound, FORMATS, pickLibrary, downloadLink, cancelDownload, onDownload, type Prefs } from '../lib/account'
 
   let { onfinished }: { onfinished: () => void } = $props()
 
   let library = $state('')
+  let prefs = $state<Prefs>({ Library: '', Format: 'flac', PreferExplicit: true, StrictMatching: false, Allow16: true })
+  let ff = $state(true)
+  let reasons = $state<string[]>([])
   let link = $state('')
   let busy = $state(false)
   let pct = $state(0)
@@ -13,22 +16,26 @@
   let offs: (() => void)[] = []
 
   onMount(async () => {
-    library = await getLibrary()
+    prefs = await getSettings()
+    library = prefs.Library
+    ff = await ffmpegFound()
     offs = [
       onDownload('progress', (d) => { pct = d.total > 0 ? Math.round((100 * d.done) / d.total) : 0 }),
       onDownload('done', (d) => {
         busy = false
-        result = (d.skipped ? 'Already in your library: ' : `Saved from ${d.source}: `) + d.path
+        result = (d.skipped ? 'Already in your library: ' : `Saved from ${d.source}${d.format ? ' (' + d.format + ')' : ''}: `) + d.path
+        reasons = d.reasons ?? []
         onfinished()
       }),
-      onDownload('error', (d) => { busy = false; error = d.message; onfinished() }),
+      onDownload('error', (d) => { busy = false; error = d.message; reasons = d.reasons ? d.reasons.split("\n") : []; onfinished() }),
     ]
   })
   onDestroy(() => offs.forEach((f) => f()))
 
+  async function save() { await saveSettings(prefs) }
   async function choose() { library = (await pickLibrary()) || library }
   async function go() {
-    error = ''; result = ''; pct = 0
+    error = ''; result = ''; reasons = []; pct = 0
     busy = true // events (done/error) clear it; set first so a fast event is never overwritten
     try { await downloadLink(link) } catch (e) {
       error = String(e)
@@ -51,9 +58,21 @@
       <button class="primary" onclick={go} disabled={!link.trim()}>Download</button>
     {/if}
   </section>
+  <section>
+    <select bind:value={prefs.Format} onchange={save} disabled={busy} aria-label="Format">
+      {#each FORMATS as [v, label]}<option value={v}>{label}</option>{/each}
+    </select>
+    <span class="dim">{ff ? 'FFmpeg found' : 'FFmpeg not found: other formats may not work'}</span>
+  </section>
+  <section class="opts">
+    <label><input type="checkbox" bind:checked={prefs.PreferExplicit} onchange={save} /> Prefer explicit</label>
+    <label><input type="checkbox" bind:checked={prefs.StrictMatching} onchange={save} /> Strict matching</label>
+    {#if prefs.Format === 'flac24'}<label><input type="checkbox" bind:checked={prefs.Allow16} onchange={save} /> Allow 16-bit fallback</label>{/if}
+  </section>
   {#if busy}<progress max="100" value={pct}></progress>{/if}
   {#if result}<p role="status">{result}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if reasons.length}<details><summary>Why?</summary><ul>{#each reasons as r}<li>{r}</li>{/each}</ul></details>{/if}
 </main>
 
 <style>
@@ -62,6 +81,8 @@
   code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   input { flex: 1; }
   progress { width: 100%; }
+  .opts { gap: var(--s4); flex-wrap: wrap; }
+  .opts input { flex: none; }
   .dim { color: var(--text-dim); }
   .error { color: var(--danger); }
 </style>

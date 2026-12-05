@@ -2,7 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -253,5 +258,75 @@ func TestSlotFreeBeforeFinalEvent(t *testing.T) {
 	r.wait(t, "download:done")
 	if !<-free {
 		t.Fatal("slot still held when the final event was sent")
+	}
+}
+
+func TestSettingsDefaultsAndRoundTrip(t *testing.T) {
+	r := newRig(t)
+	lib := r.setLib(t) // SetLibrary on a fresh account keeps the defaults
+	s := r.a.Settings()
+	if s.Library != lib || s.Format != "flac" || !s.PreferExplicit || s.StrictMatching || !s.Allow16 {
+		t.Fatalf("%+v", s)
+	}
+	if err := r.a.SetSettings(Settings{Library: lib, Format: "bogus", StrictMatching: true}); err != nil {
+		t.Fatal(err)
+	}
+	s = r.a.Settings()
+	if s.Format != "flac" || !s.StrictMatching || s.PreferExplicit || s.Allow16 {
+		t.Fatalf("%+v", s)
+	}
+	r.a.SetSettings(Settings{Library: lib, Format: "mp3"})
+	if r.a.Settings().Format != "mp3" {
+		t.Fatal("mp3 not kept")
+	}
+	if err := r.a.SetSettings(Settings{Library: "rel/dir"}); err == nil {
+		t.Fatal("relative library accepted")
+	}
+}
+
+func TestOldSettingsFileGetsDefaults(t *testing.T) {
+	r := newRig(t)
+	lib := r.setLib(t)
+	p, _ := r.a.settingsPath()
+	os.WriteFile(p, []byte(`{"library":`+strconvQuote(lib)+`}`), 0o644)
+	if s := r.a.Settings(); s.Library != lib || !s.PreferExplicit || !s.Allow16 || s.Format != "flac" {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+func TestMP3JobEndToEnd(t *testing.T) {
+	ff, err := ffmpeg.Find()
+	if err != nil {
+		t.Skip("ffmpeg not found")
+	}
+	r := newRig(t)
+	lib := r.setLib(t)
+	r.a.SetSettings(Settings{Library: lib, Format: "mp3", PreferExplicit: true, Allow16: true})
+	out := filepath.Join(t.TempDir(), "m.mp3")
+	if b, err := exec.Command(ff, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", "-c:a", "libmp3lame", "-b:a", "320k", out).CombinedOutput(); err != nil {
+		t.Fatal(string(b))
+	}
+	body, _ := os.ReadFile(out)
+	r.fk.Stream("deezer", "111", body, "audio/mpeg")
+	r.a.DownloadLink("https://www.deezer.com/track/111")
+	d := r.wait(t, "download:done").(map[string]any)
+	if p, _ := d["path"].(string); !strings.HasSuffix(p, ".mp3") || !strings.HasPrefix(fmt.Sprint(d["format"]), "MP3") {
+		t.Fatalf("%v", d)
+	}
+}
+
+func TestNoFFmpegKind(t *testing.T) {
+	t.Setenv("ANTRA_FFMPEG", "")
+	t.Setenv("PATH", "")
+	r := newRig(t)
+	r.setLib(t)
+	mp4 := append([]byte{0, 0, 0, 0x18}, []byte("ftypisom\x00\x00\x02\x00isomiso2")...)
+	r.fk.Stream("deezer", "111", append(mp4, make([]byte, 4096)...), "audio/mp4")
+	r.a.DownloadLink("https://www.deezer.com/track/111")
+	d := r.wait(t, "download:error").(map[string]string)
+	if d["kind"] != "no_ffmpeg" || !strings.Contains(d["reasons"], "needs FFmpeg") {
+		t.Fatalf("%v", d)
 	}
 }

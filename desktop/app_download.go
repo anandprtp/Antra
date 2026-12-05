@@ -13,6 +13,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/anandprtp/Antra/desktop/internal/direct"
 	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
 	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/job"
@@ -20,8 +21,17 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
-type settings struct {
-	Library string `json:"library"`
+// Settings is what the user chose; the zero value of a key missing from settings.json means its default.
+type Settings struct {
+	Library        string `json:"library"`
+	Format         string `json:"format"`
+	PreferExplicit bool   `json:"prefer_explicit"`
+	StrictMatching bool   `json:"strict_matching"`
+	Allow16        bool   `json:"allow_16bit_fallback"`
+}
+
+func defaultSettings() Settings {
+	return Settings{Format: string(format.FLAC), PreferExplicit: true, Allow16: true}
 }
 
 func (a *App) settingsPath() (string, error) {
@@ -32,35 +42,54 @@ func (a *App) settingsPath() (string, error) {
 	return filepath.Join(s.dir, "settings.json"), nil
 }
 
-// Library is the chosen music folder, or "" when none is set.
-func (a *App) Library() string {
-	p, err := a.settingsPath()
-	if err != nil {
-		return ""
+// Settings reads settings.json over the defaults, so an old file with only "library" still works.
+func (a *App) Settings() Settings {
+	s := defaultSettings()
+	if p, err := a.settingsPath(); err == nil {
+		if b, err := os.ReadFile(p); err == nil {
+			json.Unmarshal(b, &s)
+		}
 	}
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return ""
-	}
-	var s settings
-	json.Unmarshal(b, &s)
-	return s.Library
+	s.Format = string(format.Parse(s.Format))
+	return s
 }
 
-func (a *App) SetLibrary(path string) error {
-	if !filepath.IsAbs(path) {
-		return errors.New("choose a full folder path")
+// SetSettings stores everything; the library must be empty or an existing folder.
+func (a *App) SetSettings(s Settings) error {
+	if s.Library != "" {
+		if !filepath.IsAbs(s.Library) {
+			return errors.New("choose a full folder path")
+		}
+		s.Library = filepath.Clean(s.Library)
+		if fi, err := os.Stat(s.Library); err != nil || !fi.IsDir() {
+			return errors.New("that folder does not exist")
+		}
 	}
-	path = filepath.Clean(path)
-	if fi, err := os.Stat(path); err != nil || !fi.IsDir() {
-		return errors.New("that folder does not exist")
-	}
+	s.Format = string(format.Parse(s.Format))
 	p, err := a.settingsPath()
 	if err != nil {
 		return err
 	}
-	b, _ := json.Marshal(settings{Library: path})
+	b, _ := json.Marshal(s)
 	return os.WriteFile(p, b, 0o644)
+}
+
+// FFmpegFound says whether conversions to other formats can run.
+func (a *App) FFmpegFound() bool {
+	_, err := ffmpeg.Find()
+	return err == nil
+}
+
+// Library is the chosen music folder, or "" when none is set.
+func (a *App) Library() string { return a.Settings().Library }
+
+func (a *App) SetLibrary(path string) error {
+	s := a.Settings()
+	s.Library = path
+	if path == "" {
+		return errors.New("choose a full folder path")
+	}
+	return a.SetSettings(s)
 }
 
 // PickLibrary opens the folder dialog; "" means cancelled.
@@ -140,7 +169,9 @@ func (a *App) DownloadLink(raw string) error {
 		var last time.Time
 		var ld, lt int64
 		ff, _ := ffmpeg.Find() // "" when missing: steps that need it say so
-		cfg := job.Config{Format: format.FLAC16, Allow16: true, PreferExplicit: true, FFmpeg: ff}
+		st := a.Settings()
+		cfg := job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff,
+			Direct: map[string]direct.Source{"youtube": direct.NewYouTube(), "jiosaavn": direct.NewJioSaavn(), "netease": direct.NewNetEase()}}
 		res, err := job.DownloadTrack(ctx, s.lane, library.New(lib), t, cfg, func(done, total int64) {
 			ld, lt = done, total
 			if time.Since(last) < 100*time.Millisecond && !(total > 0 && done == total) {
@@ -155,7 +186,7 @@ func (a *App) DownloadLink(raw string) error {
 		case err == nil:
 			a.send("download:progress", map[string]int64{"done": ld, "total": lt})
 			release()
-			a.send("download:done", map[string]any{"path": res.Path, "source": res.Source, "skipped": res.Skipped})
+			a.send("download:done", map[string]any{"path": res.Path, "source": res.Source, "skipped": res.Skipped, "format": res.Format, "reasons": res.Reasons})
 		case errors.As(err, &dl):
 			release()
 			a.fail("daily_limit", "You reached today's free limit. It resets at "+dl.Reset.Local().Format("15:04")+" (your local time).")
@@ -164,7 +195,12 @@ func (a *App) DownloadLink(raw string) error {
 			a.fail("signed_out", "You are signed out. Sign in again.")
 		case errors.As(err, &ns):
 			release()
-			a.fail("no_source", "No source could provide this track: "+strings.Join(ns.Reasons, "; "))
+			kind := "no_source"
+			if ff == "" && strings.Contains(strings.Join(ns.Reasons, ";"), "needs FFmpeg") {
+				kind = "no_ffmpeg"
+			}
+			a.send("download:error", map[string]string{"kind": kind, "reasons": strings.Join(ns.Reasons, "\n"),
+				"message": "No source could provide this track: " + strings.Join(ns.Reasons, "; ")})
 		case errors.Is(err, context.Canceled):
 			release()
 			a.fail("other", "Download cancelled.")
