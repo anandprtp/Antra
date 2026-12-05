@@ -1,6 +1,7 @@
 package meta
 
 import (
+	"errors"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -56,7 +57,14 @@ func (c deezerCovers) best() string {
 
 type deezerErr struct {
 	Message string `json:"message"`
+	Code    int    `json:"code"`
 }
+
+// Deezer answers its errors with HTTP 200 and an error body; these two codes matter to callers.
+var (
+	ErrDeezerQuota    = errors.New("deezer: quota limit exceeded") // code 4: per-IP quota, try again in a few seconds
+	ErrDeezerNotFound = errors.New("deezer: no data")              // code 800: nothing under that id or ISRC
+)
 
 type deezerTrack struct {
 	ID            json.Number    `json:"id"`
@@ -141,6 +149,12 @@ func (d Deezer) get(ctx context.Context, path string, v any) error {
 func deezerFail(e *deezerErr) error {
 	if e == nil {
 		return nil
+	}
+	switch e.Code {
+	case 4:
+		return ErrDeezerQuota
+	case 800:
+		return ErrDeezerNotFound
 	}
 	return fmt.Errorf("deezer: %s", e.Message)
 }

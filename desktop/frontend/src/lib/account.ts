@@ -36,16 +36,18 @@ export const FORMATS: [string, string][] = [
   ['alac', 'ALAC'], ['aac', 'AAC'], ['opus', 'Opus'], ['mp3', 'MP3'],
 ]
 
-import { PreviewLinks, PickPlaylistFile, DownloadSelection } from '../../wailsjs/go/main/App'
+import { PreviewLinks, PickPlaylistFile, DownloadSelection, CancelPreview } from '../../wailsjs/go/main/App'
 
 export type TrackView = { RowID: string; Title: string; Artist: string; Album: string; DurationMs: number; Explicit: boolean | null; PreviewURL: string; HasISRC: boolean; Guessed: boolean }
 export type ReleaseView = { ID: string; Service: string; Kind: string; Title: string; Artist: string; ArtURL: string; Date: string; Truncated: boolean; Note: string; Tracks: TrackView[] }
-export type PreviewResult = { Releases: ReleaseView[] | null; Junk: string[] | null; Errors: { Link: string; Message: string }[] | null }
+export type PreviewResult = { Releases: ReleaseView[] | null; Junk: string[] | null; Errors: { Link: string; Message: string }[] | null; Cancelled: boolean }
 export type RowEvent = { RowID: string; State: string; Kind: string; Result: { Path: string; Source: string; Format: string; Skipped: boolean; DailyLimit: boolean; Reasons: string[] | null } | null; Err: string; Done: number; Total: number }
 export type Summary = { Done: number; Skipped: number; Failed: number; DailyLimit: number; Cancelled: boolean; SignedOut: boolean; Reset: string | null }
 
 export const previewLinks = (text: string): Promise<PreviewResult> => PreviewLinks(text) as any
 export const pickPlaylistFile = (): Promise<PreviewResult> => PickPlaylistFile() as any
+export const cancelPreview = () => CancelPreview()
+export const onPreviewProgress = (fn: (p: { Done: number; Total: number }) => void) => EventsOn('preview:progress', fn)
 export const downloadSelection = (releaseId: string, rowIds: string[]) => DownloadSelection(releaseId, rowIds)
 export const onRow = (fn: (e: RowEvent) => void) => EventsOn('download:row', fn)
 export const onSummary = (fn: (s: Summary) => void) => EventsOn('download:summary', fn)

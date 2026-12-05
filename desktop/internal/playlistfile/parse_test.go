@@ -5,12 +5,19 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/anandprtp/Antra/desktop/internal/enrich"
 	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
+
+func TestMain(m *testing.M) {
+	enrich.Limit = enrich.NewLimiter(0) // the shared Deezer rate limit would only slow these offline tests
+	os.Exit(m.Run())
+}
 
 func parseOK(t *testing.T, name, data string) ([]Row, []Skipped) {
 	t.Helper()
@@ -133,7 +140,7 @@ func deezerFake(t *testing.T) *meta.Deezer {
 		case r.URL.Path == "/track/8":
 			fmt.Fprint(w, `{"id":8,"title":"Guessable","duration":180,"isrc":"GBAYE0601498","artist":{"name":"Band"}}`)
 		default:
-			fmt.Fprint(w, `{"error":{"message":"no data"}}`)
+			fmt.Fprint(w, `{"error":{"message":"no data","code":800}}`)
 		}
 	}))
 	t.Cleanup(s.Close)
@@ -147,7 +154,7 @@ func TestToRelease(t *testing.T) {
 		{Title: "Guessable", Artist: "Band"}, // same hit as above but no duration: guess refused
 		{Title: "X", Artist: "Tyler, The Creator; Earth, Wind & Fire / B"},
 	}
-	r := ToRelease(context.Background(), deezerFake(t), "My List.csv", rows)
+	r := ToRelease(context.Background(), deezerFake(t), "My List.csv", rows, nil)
 	if r.Title != "My List" || r.Kind != links.Playlist || len(r.Tracks) != 4 {
 		t.Fatalf("release %+v", r)
 	}
@@ -176,7 +183,7 @@ func TestToRelease(t *testing.T) {
 func TestToReleaseCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	r := ToRelease(ctx, deezerFake(t), "x.csv", []Row{{Title: "Known", Artist: "Band", DurationMs: 1000}})
+	r := ToRelease(ctx, deezerFake(t), "x.csv", []Row{{Title: "Known", Artist: "Band", DurationMs: 1000}}, nil)
 	if len(r.Tracks) != 1 || r.Tracks[0].ISRC != "" || r.Tracks[0].RowID == "" {
 		t.Fatalf("%+v", r.Tracks)
 	}

@@ -186,7 +186,6 @@ func TestResolveEveryShortHost(t *testing.T) {
 		{"https://spotify.link/a", "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"},
 		{"https://on.soundcloud.com/a", "https://soundcloud.com/u/t"},
 		{"https://tidal.link/a", "https://tidal.com/track/1"},
-		{"https://amzn.to/a", "https://music.amazon.com/tracks/B002CO12RW"},
 	}
 	for _, c := range cases {
 		f := &fakeNet{redirects: map[string]string{c.short: c.final}, hits: map[string]int{}}
@@ -210,6 +209,29 @@ func TestResolveEveryShortHost(t *testing.T) {
 	l, _ = Parse("https://link.deezer.com/s/a")
 	if _, err := Resolve(context.Background(), &http.Client{Transport: f}, l); err == nil {
 		t.Fatal("downgrade should be refused")
+	}
+}
+
+func TestResolveHTTPSOnly(t *testing.T) {
+	// a pasted http:// short link is requested over https
+	f := &fakeNet{redirects: map[string]string{"https://link.deezer.com/s/a": "https://www.deezer.com/track/1"}, hits: map[string]int{}}
+	l, _ := Parse("http://link.deezer.com/s/a")
+	if got, err := Resolve(context.Background(), &http.Client{Transport: f}, l); err != nil || got.ID != "1" || got.Raw != "http://link.deezer.com/s/a" {
+		t.Fatalf("upgrade: %+v %v", got, err)
+	}
+	// an http Location is refused, even when the pasted link was http
+	f = &fakeNet{redirects: map[string]string{
+		"http://link.deezer.com/s/a":  "http://www.deezer.com/track/1",
+		"https://link.deezer.com/s/a": "http://www.deezer.com/track/1",
+	}, hits: map[string]int{}}
+	if _, err := Resolve(context.Background(), &http.Client{Transport: f}, l); err == nil {
+		t.Fatal("http hop accepted")
+	}
+}
+
+func TestAmznToUnsupported(t *testing.T) { // lands on amazon.* product pages, not music
+	if _, err := Parse("https://amzn.to/a"); err == nil || !strings.Contains(err.Error(), "unsupported site") {
+		t.Fatal(err)
 	}
 }
 

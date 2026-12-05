@@ -40,10 +40,14 @@ type ReleaseView struct {
 type LinkError struct{ Link, Message string }
 
 type PreviewResult struct {
-	Releases []ReleaseView
-	Junk     []string
-	Errors   []LinkError
+	Releases  []ReleaseView
+	Junk      []string
+	Errors    []LinkError
+	Cancelled bool // CancelPreview stopped it; Releases holds what loaded first
 }
+
+// PreviewProgress is the "preview:progress" event: tracks checked so far across the preview.
+type PreviewProgress struct{ Done, Total int }
 
 const (
 	loadPool     = 4
@@ -69,8 +73,66 @@ func (a *App) deezer() *meta.Deezer {
 	return &meta.Deezer{}
 }
 
+// beginPreview cancels a running preview and returns the context of the new one; end
+// must be called when it finishes.
+func (a *App) beginPreview() (ctx context.Context, end func()) {
+	ctx, cancel := context.WithCancel(a.context())
+	run := &previewRun{cancel: cancel}
+	a.prevMu.Lock()
+	if a.prevRun != nil {
+		a.prevRun.cancel()
+	}
+	a.prevRun = run
+	a.prevMu.Unlock()
+	return ctx, func() {
+		cancel()
+		a.prevMu.Lock()
+		if a.prevRun == run {
+			a.prevRun = nil
+		}
+		a.prevMu.Unlock()
+	}
+}
+
+type previewRun struct{ cancel context.CancelFunc }
+
+// CancelPreview stops the running preview, if any.
+func (a *App) CancelPreview() {
+	a.prevMu.Lock()
+	defer a.prevMu.Unlock()
+	if a.prevRun != nil {
+		a.prevRun.cancel()
+	}
+}
+
+// progressSum adds up the enrich progress of n releases into "preview:progress" events,
+// at most one per 100 ms except when a release finishes.
+func (a *App) progressSum(n int) func(i int) func(done, total int) {
+	var mu sync.Mutex
+	done, total := make([]int, n), make([]int, n)
+	var last time.Time
+	return func(i int) func(int, int) {
+		return func(d, t int) {
+			mu.Lock()
+			done[i], total[i] = d, t
+			var p PreviewProgress
+			for k := range done {
+				p.Done, p.Total = p.Done+done[k], p.Total+total[k]
+			}
+			send := d == t || time.Since(last) >= 100*time.Millisecond
+			if send {
+				last = time.Now()
+			}
+			mu.Unlock()
+			if send {
+				a.send("preview:progress", p)
+			}
+		}
+	}
+}
+
 // loadLink resolves, loads and enriches one link (PF2: RowIDs exist only after Enrich).
-func (a *App) loadLink(ctx context.Context, l links.Link) (meta.Release, error) {
+func (a *App) loadLink(ctx context.Context, l links.Link, b *enrich.Budget, progress func(done, total int)) (meta.Release, error) {
 	if l.Kind == "" {
 		c := a.httpc
 		if c == nil {
@@ -99,7 +161,7 @@ func (a *App) loadLink(ctx context.Context, l links.Link) (meta.Release, error) 
 	if err != nil {
 		return meta.Release{}, err
 	}
-	enrich.Enrich(ctx, a.deezer(), &r, nil)
+	enrich.Enrich(ctx, a.deezer(), &r, b, progress)
 	return r, nil
 }
 
@@ -111,20 +173,33 @@ func (a *App) PreviewLinks(text string) (PreviewResult, error) {
 	errs := make([]error, len(ls))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, loadPool)
-	ctx := a.context()
+	ctx, end := a.beginPreview()
+	defer end()
+	budget := enrich.NewBudget() // one lookup budget for the whole preview
+	prog := a.progressSum(len(ls))
 	for i, l := range ls {
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			errs[i] = ctx.Err()
+			continue
+		}
 		wg.Add(1)
-		sem <- struct{}{}
 		go func(i int, l links.Link) {
 			defer func() { <-sem; wg.Done() }()
-			rels[i], errs[i] = a.loadLink(ctx, l)
+			rels[i], errs[i] = a.loadLink(ctx, l, budget, prog(i))
 		}(i, l)
 	}
 	wg.Wait()
+	res.Cancelled = ctx.Err() != nil
 	var keep []meta.Release
 	for i, l := range ls {
 		if errs[i] != nil {
-			res.Errors = append(res.Errors, LinkError{Link: l.Raw, Message: errs[i].Error()})
+			msg := errs[i].Error()
+			if res.Cancelled && errors.Is(errs[i], context.Canceled) {
+				msg = "cancelled"
+			}
+			res.Errors = append(res.Errors, LinkError{Link: l.Raw, Message: msg})
 			continue
 		}
 		keep = append(keep, rels[i])
@@ -170,7 +245,11 @@ func (a *App) previewFile(p string) (PreviewResult, error) {
 		res.Errors = append(res.Errors, LinkError{Link: name, Message: msg})
 		return res, nil
 	}
-	res.Releases = a.store([]meta.Release{playlistfile.ToRelease(a.context(), a.deezer(), name, rows)})
+	ctx, end := a.beginPreview()
+	defer end()
+	rel := playlistfile.ToRelease(ctx, a.deezer(), name, rows, a.progressSum(1)(0))
+	res.Cancelled = ctx.Err() != nil
+	res.Releases = a.store([]meta.Release{rel})
 	return res, nil
 }
 

@@ -11,10 +11,14 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/anandprtp/Antra/desktop/internal/direct"
 	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
+	"github.com/anandprtp/Antra/desktop/internal/format"
+	"github.com/anandprtp/Antra/desktop/internal/freelane"
 	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
 	"github.com/anandprtp/Antra/desktop/internal/job"
 	"github.com/anandprtp/Antra/desktop/internal/links"
@@ -27,10 +31,33 @@ type ev struct {
 }
 
 type rig struct {
-	a  *App
-	fk *freelanetest.Server
-	mu sync.Mutex
-	ev []ev
+	a      *App
+	fk     *freelanetest.Server
+	mu     sync.Mutex
+	ev     []ev
+	direct []*fakeDirect
+}
+
+func (r *rig) directCalls() (n int64) {
+	for _, f := range r.direct {
+		n += f.searches.Load()
+	}
+	return n
+}
+
+// fakeDirect stands in for YouTube/JioSaavn/NetEase so no test reaches the internet.
+type fakeDirect struct {
+	name     string
+	searches atomic.Int64
+}
+
+func (f *fakeDirect) Name() string { return f.name }
+func (f *fakeDirect) Search(context.Context, meta.Track, format.Format) ([]direct.Result, error) {
+	f.searches.Add(1)
+	return nil, nil
+}
+func (f *fakeDirect) Open(context.Context, direct.Result, int64) (*freelane.Stream, error) {
+	return nil, errors.New("fake")
 }
 
 func (r *rig) wait(t *testing.T, name string) any {
@@ -77,6 +104,12 @@ func newRig(t *testing.T) *rig {
 	dz := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(dz.Close)
 	r.a.dz = &meta.Deezer{HTTP: dz.Client(), Base: dz.URL}
+	r.a.directSrc = map[string]direct.Source{}
+	for _, n := range []string{"youtube", "jiosaavn", "netease"} {
+		f := &fakeDirect{name: n}
+		r.direct = append(r.direct, f)
+		r.a.directSrc[n] = f
+	}
 	r.a.loaders = map[links.Service]meta.Loader{
 		links.Deezer: fakeLoader(func(l links.Link) (meta.Release, error) {
 			return meta.Release{Service: links.Deezer, Kind: l.Kind, Title: "Album " + l.ID, Artist: "A",
@@ -260,6 +293,12 @@ func TestDownloadSignedOutAndNoSource(t *testing.T) {
 	r.summary(t)
 	if e := r.final(rv.Tracks[0].RowID); e.Kind != "no_source" {
 		t.Fatalf("%+v", e)
+	}
+	if r.directCalls() == 0 { // the job fell through to the direct sources: the fakes, not the real ones
+		t.Fatal("fake direct sources not used")
+	}
+	if cfg, _ := r.a.jobConfig(); cfg.Direct["youtube"] != r.direct[0] {
+		t.Fatal("jobConfig ignores the direct-source seam")
 	}
 	r2 := newRig(t)
 	r2.setLib(t)

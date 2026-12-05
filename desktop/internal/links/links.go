@@ -78,7 +78,7 @@ var hosts = map[Service][]string{
 // shortHosts maps a short-link host to its service; its extra hosts are what a hop may land on.
 var shortHosts = map[string]Service{
 	"link.deezer.com": Deezer, "deezer.page.link": Deezer, "spotify.link": Spotify,
-	"on.soundcloud.com": SoundCloud, "tidal.link": Tidal, "amzn.to": Amazon,
+	"on.soundcloud.com": SoundCloud, "tidal.link": Tidal, // not amzn.to: it lands on amazon.* product pages
 }
 var shortExtra = map[Service][]string{Spotify: {"spotify.app.link"}}
 
@@ -457,9 +457,10 @@ func Resolve(ctx context.Context, c *http.Client, l Link) (Link, error) {
 	cc := *c
 	cc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	errShort := errors.New("unsupported short link")
-	cur := u
+	cur := *u
+	cur.Scheme = "https" // a pasted http:// short link is upgraded; every hop must be https
 	for hop := 0; ; hop++ {
-		if (cur.Scheme != "https" && cur.Scheme != "http") || cur.User != nil || !hopAllowed(svc, strings.ToLower(cur.Hostname())) {
+		if cur.Scheme != "https" || cur.User != nil || !hopAllowed(svc, strings.ToLower(cur.Hostname())) {
 			return l, errShort
 		}
 		rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -488,11 +489,11 @@ func Resolve(ctx context.Context, c *http.Client, l Link) (Link, error) {
 			return l, errShort
 		}
 		nh := strings.ToLower(next.Hostname())
-		if !hopAllowed(svc, nh) || next.User != nil || (cur.Scheme == "https" && next.Scheme != "https") {
+		if !hopAllowed(svc, nh) || next.User != nil || next.Scheme != "https" {
 			return l, errShort
 		}
 		if intermediate(svc, nh) {
-			cur = next
+			cur = *next
 			continue
 		}
 		r, err := Parse(next.String())
@@ -503,6 +504,6 @@ func Resolve(ctx context.Context, c *http.Client, l Link) (Link, error) {
 			r.Raw = l.Raw
 			return r, nil
 		}
-		cur = next
+		cur = *next
 	}
 }

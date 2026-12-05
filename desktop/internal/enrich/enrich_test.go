@@ -5,12 +5,20 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
+
+func TestMain(m *testing.M) {
+	Limit, quotaWait = NewLimiter(0), 10*time.Millisecond
+	os.Exit(m.Run())
+}
 
 // fakeDeezer answers /search with hits and /track/<ref> from tracks.
 type fakeDeezer struct {
@@ -30,7 +38,7 @@ func (f *fakeDeezer) start(t *testing.T) *meta.Deezer {
 			fmt.Fprint(w, j)
 			return
 		}
-		fmt.Fprint(w, `{"error":{"message":"no data"}}`)
+		fmt.Fprint(w, `{"error":{"message":"no data","code":800}}`)
 	}))
 	t.Cleanup(s.Close)
 	return &meta.Deezer{Base: s.URL}
@@ -52,7 +60,7 @@ func TestGuessAccepted(t *testing.T) {
 	f := &fakeDeezer{hits: hit("7", "Song", "", 200), tracks: map[string]string{"7": full("7", "Song", 200, "USABC1234567")}}
 	d := f.start(t)
 	r := meta.Release{Tracks: []meta.Track{want("Song", "", 201500)}}
-	Enrich(context.Background(), d, &r, nil)
+	Enrich(context.Background(), d, &r, nil, nil)
 	g := r.Tracks[0]
 	if g.ISRC != "USABC1234567" || !g.ISRCGuessed {
 		t.Fatalf("got %q guessed=%v", g.ISRC, g.ISRCGuessed)
@@ -107,7 +115,7 @@ func TestRealISRCUntouched(t *testing.T) {
 	tr := want("Song", "", 200000)
 	tr.ISRC, tr.PreviewURL, tr.Year = "USREAL000001", "https://x/p", 2001
 	r := meta.Release{Tracks: []meta.Track{tr}}
-	Enrich(context.Background(), d, &r, nil)
+	Enrich(context.Background(), d, &r, nil, nil)
 	if f.calls.Load() != 0 || r.Tracks[0].ISRC != "USREAL000001" || r.Tracks[0].ISRCGuessed {
 		t.Fatalf("calls=%d %+v", f.calls.Load(), r.Tracks[0])
 	}
@@ -119,7 +127,7 @@ func TestYearBackfill(t *testing.T) {
 	tr := want("Song", "", 200000)
 	tr.ISRC = "USREAL000001"
 	r := meta.Release{Tracks: []meta.Track{tr}}
-	Enrich(context.Background(), d, &r, nil)
+	Enrich(context.Background(), d, &r, nil, nil)
 	if g := r.Tracks[0]; g.Year != 2019 || g.ReleaseDate != "2019-05-03" || g.ISRCGuessed {
 		t.Fatalf("%+v", g)
 	}
@@ -136,7 +144,7 @@ func TestPreviewByISRC(t *testing.T) {
 	b := want("Other", "", 0)
 	b.DeezerID, b.Year = "55", 2000
 	r := meta.Release{Tracks: []meta.Track{a, b}}
-	Enrich(context.Background(), d, &r, nil)
+	Enrich(context.Background(), d, &r, nil, nil)
 	if r.Tracks[0].PreviewURL != "https://cdn.example/p.mp3" {
 		t.Fatalf("by ISRC: %q", r.Tracks[0].PreviewURL)
 	}
@@ -154,7 +162,7 @@ func TestRowIDsUnique(t *testing.T) {
 		tr.ISRC, tr.PreviewURL, tr.Year = "USREAL000001", "https://x/p", 2000
 		r.Tracks = append(r.Tracks, tr)
 	}
-	Enrich(context.Background(), d, &r, nil)
+	Enrich(context.Background(), d, &r, nil, nil)
 	ids := map[string]bool{}
 	first := make([]string, len(r.Tracks))
 	for i, tr := range r.Tracks {
@@ -163,7 +171,7 @@ func TestRowIDsUnique(t *testing.T) {
 		}
 		ids[tr.RowID], first[i] = true, tr.RowID
 	}
-	Enrich(context.Background(), d, &r, nil)
+	Enrich(context.Background(), d, &r, nil, nil)
 	for i, tr := range r.Tracks {
 		if tr.RowID != first[i] {
 			t.Fatalf("row %d id changed", i)
@@ -178,8 +186,168 @@ func TestProgress(t *testing.T) {
 	tr.ISRC, tr.PreviewURL, tr.Year = "USREAL000001", "https://x/p", 2000
 	r := meta.Release{Tracks: []meta.Track{tr, tr, tr}}
 	last := 0
-	Enrich(context.Background(), d, &r, func(done, total int) { last = done; _ = total })
+	Enrich(context.Background(), d, &r, nil, func(done, total int) { last = done; _ = total })
 	if last != 3 {
 		t.Fatalf("progress ended at %d", last)
+	}
+}
+
+// anyDeezer answers every /track/<id> with a full track, after quota errors per path
+// as told, and records call times and the most calls in flight at once.
+type anyDeezer struct {
+	mu       sync.Mutex
+	quota    int // quota errors to answer per path before the real answer; -1 = always
+	seen     map[string]int
+	times    []time.Time
+	inFlight int
+	maxIn    int
+	delay    time.Duration
+}
+
+func (f *anyDeezer) start(t *testing.T) *meta.Deezer {
+	f.seen = map[string]int{}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.times = append(f.times, time.Now())
+		f.inFlight++
+		if f.inFlight > f.maxIn {
+			f.maxIn = f.inFlight
+		}
+		f.seen[r.URL.Path]++
+		n := f.seen[r.URL.Path]
+		f.mu.Unlock()
+		defer func() { f.mu.Lock(); f.inFlight--; f.mu.Unlock() }()
+		time.Sleep(f.delay)
+		if f.quota < 0 || n <= f.quota {
+			fmt.Fprint(w, `{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}`)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/search") {
+			fmt.Fprint(w, `{"data":[]}`)
+			return
+		}
+		id := strings.TrimPrefix(r.URL.Path, "/track/")
+		fmt.Fprint(w, full("1", "Song", 200, "USABC"+fmt.Sprintf("%07s", strings.TrimPrefix(id, "isrc:"))[:7]))
+	}))
+	t.Cleanup(s.Close)
+	return &meta.Deezer{Base: s.URL}
+}
+
+func (f *anyDeezer) calls() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.times) }
+
+// byID is n tracks known only by a Deezer id: each costs one read.
+func byID(n int) meta.Release {
+	r := meta.Release{}
+	for i := 0; i < n; i++ {
+		tr := want("Song", "", 200000)
+		tr.DeezerID = fmt.Sprint(1000 + i)
+		r.Tracks = append(r.Tracks, tr)
+	}
+	return r
+}
+
+func TestLimiterSpacing(t *testing.T) {
+	old := Limit
+	Limit = NewLimiter(20 * time.Millisecond)
+	t.Cleanup(func() { Limit = old })
+	f := &anyDeezer{}
+	d := f.start(t)
+	r := byID(6)
+	Enrich(context.Background(), d, &r, nil, nil)
+	if len(f.times) != 6 {
+		t.Fatalf("calls=%d", len(f.times))
+	}
+	first, last := f.times[0], f.times[0]
+	for _, ts := range f.times {
+		if ts.Before(first) {
+			first = ts
+		}
+		if ts.After(last) {
+			last = ts
+		}
+	}
+	if span := last.Sub(first); span < 90*time.Millisecond { // 6 calls 20 ms apart: at least 100 ms
+		t.Fatalf("6 calls in %v: not spaced", span)
+	}
+}
+
+func TestLimiterSharedAcrossEnrich(t *testing.T) {
+	old := Limit
+	Limit = NewLimiter(20 * time.Millisecond)
+	t.Cleanup(func() { Limit = old })
+	f := &anyDeezer{}
+	d := f.start(t)
+	start := time.Now()
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); r := byID(4); Enrich(context.Background(), d, &r, nil, nil) }()
+	}
+	wg.Wait()
+	if el := time.Since(start); el < 130*time.Millisecond { // 8 calls through one limiter: at least 140 ms
+		t.Fatalf("8 calls from two Enrich in %v: limiter not shared", el)
+	}
+}
+
+func TestBudgetSharedAcrossReleases(t *testing.T) {
+	f := &anyDeezer{}
+	d := f.start(t)
+	b := newBudget(3)
+	r1, r2 := byID(2), byID(2)
+	Enrich(context.Background(), d, &r1, b, nil)
+	Enrich(context.Background(), d, &r2, b, nil)
+	if f.calls() != 3 {
+		t.Fatalf("calls=%d, want 3", f.calls())
+	}
+	if r1.Note != "" || r2.Note != "1 track could not be matched" {
+		t.Fatalf("notes %q / %q", r1.Note, r2.Note)
+	}
+}
+
+func TestCap5000(t *testing.T) {
+	f := &anyDeezer{}
+	d := f.start(t)
+	r := byID(5100)
+	Enrich(context.Background(), d, &r, nil, nil)
+	if f.calls() != 5000 {
+		t.Fatalf("calls=%d, want 5000", f.calls())
+	}
+	if r.Note != "100 tracks could not be matched" {
+		t.Fatalf("note %q", r.Note)
+	}
+}
+
+func TestPoolBound(t *testing.T) {
+	f := &anyDeezer{delay: 10 * time.Millisecond}
+	d := f.start(t)
+	r := byID(40)
+	Enrich(context.Background(), d, &r, nil, nil)
+	if f.maxIn > poolSize || f.maxIn < 2 {
+		t.Fatalf("max in flight %d", f.maxIn)
+	}
+}
+
+func TestQuotaRetriedOnce(t *testing.T) {
+	f := &anyDeezer{quota: 1}
+	d := f.start(t)
+	r := byID(1)
+	Enrich(context.Background(), d, &r, nil, nil)
+	if f.calls() != 2 || r.Tracks[0].ISRC == "" || r.Note != "" {
+		t.Fatalf("calls=%d %+v note=%q", f.calls(), r.Tracks[0], r.Note)
+	}
+}
+
+func TestQuotaTwiceCounted(t *testing.T) {
+	f := &anyDeezer{quota: -1}
+	d := f.start(t)
+	r := byID(1)
+	r.Note = "only the first 5000 rows were used"
+	Enrich(context.Background(), d, &r, nil, nil)
+	// read by id: 2 tries; guess search: 2 tries
+	if f.calls() != 4 || r.Tracks[0].ISRC != "" {
+		t.Fatalf("calls=%d %+v", f.calls(), r.Tracks[0])
+	}
+	if r.Note != "only the first 5000 rows were used; 1 track could not be matched" {
+		t.Fatalf("note %q", r.Note)
 	}
 }

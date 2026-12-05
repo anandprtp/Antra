@@ -147,8 +147,12 @@ func (a *App) claim() (context.Context, func(), error) {
 func (a *App) jobConfig() (job.Config, string) {
 	ff, _ := ffmpeg.Find()
 	st := a.Settings()
+	src := a.directSrc
+	if src == nil {
+		src = map[string]direct.Source{"youtube": direct.NewYouTube(), "jiosaavn": direct.NewJioSaavn(), "netease": direct.NewNetEase()}
+	}
 	return job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff,
-		Direct: map[string]direct.Source{"youtube": direct.NewYouTube(), "jiosaavn": direct.NewJioSaavn(), "netease": direct.NewNetEase()}}, ff
+		Direct: src}, ff
 }
 
 func (a *App) CancelDownload() {

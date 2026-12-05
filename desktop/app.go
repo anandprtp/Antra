@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/account"
+	"github.com/anandprtp/Antra/desktop/internal/direct"
 	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
@@ -24,6 +25,7 @@ type App struct {
 	prevMu   sync.Mutex
 	previews map[string]*meta.Release // the last preview only, keyed by opaque id
 	loaders  map[links.Service]meta.Loader
+	prevRun  *previewRun // the running preview, for CancelPreview
 
 	// Test seams; nil means the real thing.
 	startLogin func(context.Context) (account.Code, error)
@@ -31,7 +33,8 @@ type App struct {
 	now        func() time.Time
 	httpc      *http.Client // short-link resolve; nil = meta.Client()
 	emit       func(name string, data any)
-	dz         *meta.Deezer // Deezer used by enrich
+	dz         *meta.Deezer             // Deezer used by enrich
+	directSrc  map[string]direct.Source // direct audio sources; nil = YouTube Music, JioSaavn, NetEase
 }
 
 func NewApp() *App { return &App{} }

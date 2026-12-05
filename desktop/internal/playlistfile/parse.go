@@ -409,8 +409,9 @@ func parseXSPF(data []byte, c *collector) error {
 // ToRelease builds a playlist release (Title = file name without extension).
 // Rows with an ISRC are read from Deezer by it, rows without go through
 // enrich's strict guess, and the rest stay text-only for the direct sources.
-// d must not be nil. Lookups are bounded by enrich (pool of 8, 5,000 calls) and ctx.
-func ToRelease(ctx context.Context, d *meta.Deezer, name string, rows []Row) meta.Release {
+// d must not be nil. Lookups are bounded by enrich (pool of 8, shared rate limit, 5,000 calls) and ctx.
+// progress (may be nil) gets enrich's (done, total).
+func ToRelease(ctx context.Context, d *meta.Deezer, name string, rows []Row, progress func(done, total int)) meta.Release {
 	r := meta.Release{Kind: links.Playlist, Title: strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))}
 	if len(rows) > MaxRows {
 		rows, r.Truncated, r.Note = rows[:MaxRows], true, fmt.Sprintf("only the first %d rows were used", MaxRows)
@@ -425,6 +426,6 @@ func ToRelease(ctx context.Context, d *meta.Deezer, name string, rows []Row) met
 		r.Tracks = append(r.Tracks, meta.Track{Title: row.Title, Artist: strings.Join(artists, ", "), Artists: artists,
 			Album: row.Album, ISRC: row.ISRC, DurationMs: row.DurationMs, Source: "file"})
 	}
-	enrich.Enrich(ctx, d, &r, nil)
+	enrich.Enrich(ctx, d, &r, nil, progress)
 	return r
 }

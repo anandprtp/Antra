@@ -1,6 +1,7 @@
 package meta
 
 import (
+	"errors"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -180,6 +181,23 @@ func TestDeezerErrorBody(t *testing.T) {
 	})
 	if _, err := deezerFor(t, mux).Load(context.Background(), links.Link{Service: links.Deezer, Kind: links.Album, ID: "1"}); err == nil {
 		t.Error("error body accepted")
+	}
+}
+
+func TestDeezerQuotaAndNotFound(t *testing.T) { // both come back as HTTP 200 with an error body
+	mux := http.NewServeMux()
+	mux.HandleFunc("/track/1", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}`))
+	})
+	mux.HandleFunc("/track/2", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"error":{"type":"DataException","message":"no data","code":800}}`))
+	})
+	d := deezerFor(t, mux)
+	if _, err := d.TrackByRef(context.Background(), "1"); !errors.Is(err, ErrDeezerQuota) {
+		t.Errorf("quota: %v", err)
+	}
+	if _, err := d.TrackByRef(context.Background(), "2"); !errors.Is(err, ErrDeezerNotFound) {
+		t.Errorf("not found: %v", err)
 	}
 }
 

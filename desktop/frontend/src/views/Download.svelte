@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
   import { getSettings, saveSettings, ffmpegFound, FORMATS, pickLibrary, cancelDownload, previewLinks, pickPlaylistFile, downloadSelection,
-    onRow, onSummary, type Prefs, type PreviewResult, type ReleaseView } from '../lib/account'
+    cancelPreview, onPreviewProgress, onRow, onSummary, type Prefs, type PreviewResult, type ReleaseView } from '../lib/account'
   import { stopPreview } from '../lib/player.svelte'
   import ReleasePreview, { type RowState } from '../components/ReleasePreview.svelte'
 
@@ -12,6 +12,7 @@
   let ff = $state(true)
   let text = $state('')
   let loading = $state(false)
+  let progress = $state({ Done: 0, Total: 0 }) // tracks checked while a preview loads
   let releases = $state<ReleaseView[]>([])
   let junk = $state<string[]>([])
   let linkErrors = $state<{ Link: string; Message: string }[]>([])
@@ -26,6 +27,7 @@
     library = prefs.library
     ff = await ffmpegFound()
     offs = [
+      onPreviewProgress((p) => { if (loading) progress = p }),
       onRow((e) => {
         const info = e.Kind === 'no_ffmpeg' ? 'This format needs FFmpeg. Install FFmpeg and try again.'
           : e.Kind === 'signed_out' ? 'signed out' : e.Kind === 'daily_limit' ? "today's free limit reached"
@@ -49,10 +51,11 @@
   async function choose() { const p = await pickLibrary(); if (p) { library = p; prefs.library = p } }
   function show(r: PreviewResult) {
     stopPreview()
-    releases = r.Releases ?? []; junk = r.Junk ?? []; linkErrors = r.Errors ?? []; rows = {}; summary = ''
+    releases = r.Releases ?? []; junk = r.Junk ?? []; linkErrors = r.Errors ?? []; rows = {}
+    summary = r.Cancelled ? 'Preview cancelled. Showing what loaded before the cancel.' : ''
   }
   async function load(f: () => Promise<PreviewResult>) {
-    error = ''; loading = true
+    error = ''; progress = { Done: 0, Total: 0 }; loading = true
     try { const r = await f(); if (r.Releases || r.Junk || r.Errors) show(r) } catch (e) { error = String(e) } finally { loading = false }
   }
   const preview = () => text.trim() && load(() => previewLinks(text))
@@ -76,6 +79,7 @@
     <div class="col">
       <button class="primary" onclick={preview} disabled={loading || !!running || !text.trim()}>{loading ? 'Loading...' : 'Preview'}</button>
       <button onclick={pickFile} disabled={loading || !!running}>Playlist file</button>
+      {#if loading}<button onclick={cancelPreview}>Cancel</button>{/if}
     </div>
   </section>
   <section>
@@ -89,6 +93,7 @@
     <label><input type="checkbox" bind:checked={prefs.strict_matching} onchange={save} disabled={!!running} /> Strict matching</label>
     {#if prefs.format === 'flac24'}<label><input type="checkbox" bind:checked={prefs.allow_16bit_fallback} onchange={save} disabled={!!running} /> Allow 16-bit fallback</label>{/if}
   </section>
+  {#if loading && progress.Total > 0}<p role="status" class="dim">Checking tracks: {progress.Done} of {progress.Total}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if summary}<p role="status">{summary}</p>{/if}
   {#if linkErrors.length}<ul class="error">{#each linkErrors as e}<li>{e.Link}: {e.Message}</li>{/each}</ul>{/if}
