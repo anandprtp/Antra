@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"syscall"
 	"time"
 
 	"context"
@@ -36,12 +37,69 @@ type Source interface {
 // newHTTP is the client every direct source uses. No Client.Timeout: it would cut a slow
 // body read; JSON calls bound themselves with a context and reads with the job's context.
 func newHTTP() *http.Client {
-	return &http.Client{Transport: &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 30 * time.Second,
-	}}
+	d := &net.Dialer{Timeout: 10 * time.Second, Control: dialGuard}
+	return &http.Client{
+		Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           d.DialContext,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+		},
+		// Third-party answers may redirect; every hop must pass the same check as the first URL.
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("media: too many redirects")
+			}
+			return checkMediaURL(req.URL.String())
+		},
+	}
+}
+
+// dialGuard refuses to connect to a non-public address, so a public name that resolves to a
+// LAN or loopback IP is caught too. A configured proxy is allowed, since the user chose it.
+func dialGuard(network, address string, _ syscall.RawConn) error {
+	if allowAnyMedia || address == proxyAddr() {
+		return nil
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	if ip := net.ParseIP(host); ip == nil || !publicIP(ip) {
+		return errors.New("media: refused, private address")
+	}
+	return nil
+}
+
+// proxyAddr is the host:port of the env proxy for https, or "".
+func proxyAddr() string {
+	u, err := http.ProxyFromEnvironment(&http.Request{URL: &url.URL{Scheme: "https", Host: "example.com"}})
+	if err != nil || u == nil {
+		return ""
+	}
+	if ips, err := net.LookupIP(u.Hostname()); err == nil && len(ips) > 0 {
+		p := u.Port()
+		if p == "" {
+			p = map[string]string{"https": "443", "socks5": "1080"}[u.Scheme]
+			if p == "" {
+				p = "80"
+			}
+		}
+		return net.JoinHostPort(ips[0].String(), p)
+	}
+	return ""
+}
+
+// httpsURL upgrades a leading http:// scheme only.
+func httpsURL(u string) string {
+	if strings.HasPrefix(u, "http://") {
+		return "https://" + u[len("http://"):]
+	}
+	return u
+}
+
+func publicIP(ip net.IP) bool {
+	return !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified())
 }
 
 // allowAnyMedia lets tests point media URLs at http://127.0.0.1; production stays strict.
@@ -60,7 +118,7 @@ func checkMediaURL(raw string) error {
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
 		return errors.New("media: refused, local host")
 	}
-	if ip := net.ParseIP(h); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()) {
+	if ip := net.ParseIP(h); ip != nil && !publicIP(ip) {
 		return errors.New("media: refused, private address")
 	}
 	return nil

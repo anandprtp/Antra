@@ -68,7 +68,7 @@ func decryptSaavn(enc string) (string, error) {
 
 // saavnMediaURL forces https and the 320 kbps variant.
 func saavnMediaURL(u string) string {
-	u = strings.Replace(u, "http://", "https://", 1)
+	u = httpsURL(u)
 	return qualRE.ReplaceAllString(u, "_320.$1")
 }
 

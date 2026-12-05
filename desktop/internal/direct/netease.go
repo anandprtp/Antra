@@ -181,7 +181,7 @@ func (n *NetEase) mediaURL(ctx context.Context, r Result) (string, error) {
 			return "", err
 		}
 		if resp != nil && resp.Data.URL != "" {
-			return strings.Replace(resp.Data.URL, "http://", "https://", 1), nil // media is fetched over https only
+			return httpsURL(resp.Data.URL), nil // media is fetched over https only
 		}
 		if attempt == 0 {
 			items, err := n.search(ctx, r.Extra["query"])
