@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/anandprtp/Antra/desktop/internal/devicekey"
+	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
 	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
 	"github.com/anandprtp/Antra/desktop/internal/job"
@@ -144,7 +145,7 @@ func TestDownloadTrackFreshRoot(t *testing.T) {
 	fk.Stream("deezer", "111", b, "audio/flac")
 	l := New(filepath.Join(t.TempDir(), "fresh", "root"))
 	tk := meta.Track{Title: "T", Artist: "A", Album: "B", ISRC: "USUM72401994", DeezerID: "111", TrackNumber: 1}
-	res, err := job.DownloadTrack(context.Background(), c, l, tk, nil)
+	res, err := job.DownloadTrack(context.Background(), c, l, tk, job.Config{Format: format.FLAC16}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

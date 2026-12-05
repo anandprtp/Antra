@@ -11,8 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anandprtp/Antra/desktop/internal/direct"
 	"github.com/anandprtp/Antra/desktop/internal/download"
+	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
+	"github.com/anandprtp/Antra/desktop/internal/match"
 	"github.com/anandprtp/Antra/desktop/internal/media"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
@@ -49,17 +52,30 @@ type Placer interface {
 	Tidy(t meta.Track)
 }
 
+// Config is what the user asked for. FFmpeg "" means not found; Direct maps a direct source name to it.
+type Config struct {
+	Format                          format.Format
+	PreferExplicit, Strict, Allow16 bool
+	FFmpeg                          string
+	Direct                          map[string]direct.Source
+}
+
 type Result struct {
 	Path, Source string
+	Format       string // e.g. "FLAC 24-bit/96kHz", "MP3 128kbps"
 	Skipped      bool
-	Reasons      []string // short, user-facing
+	Reasons      []string // short, user-facing, one per step: "<service>[:<quality>]: <why>"
 	Debug        []string // raw errors
 }
 
-// sources is the order and quality asked per service; every one is expected to be FLAC.
-var sources = []struct{ service, quality string }{{"deezer", "lossless"}, {"tidal", "lossless"}}
-
-func onlyFLAC(k media.Kind) bool { return k == media.FLAC }
+// acceptFor says which sniffed bodies a job may keep fetching: lossless jobs FLAC or MP4 (the
+// codec inside is checked after), lossy jobs any audio.
+func acceptFor(f format.Format) func(media.Kind) bool {
+	if f.Lossless() {
+		return func(k media.Kind) bool { return k == media.FLAC || k == media.MP4 }
+	}
+	return func(k media.Kind) bool { return k != media.Unknown }
+}
 
 // pause waits out a held stream slot (a var so tests stay fast).
 var pause = func(ctx context.Context, d time.Duration) error {
@@ -87,11 +103,15 @@ var openStream = func(ctx context.Context, c *freelane.Client, service, id, qual
 func short(err error) string {
 	var le *freelane.LimitError
 	var ne net.Error
+	var wb *download.WrongBodyError
 	switch {
 	case errors.Is(err, freelane.ErrNotAvailable):
 		return "not available"
-	case errors.Is(err, download.ErrWrongBody):
-		return "needs conversion (coming soon)"
+	case errors.As(err, &wb):
+		if wb.Kind == media.Unknown {
+			return "not audio"
+		}
+		return "lossy, refused"
 	case errors.Is(err, freelane.ErrNoISRC):
 		return "no ISRC"
 	case errors.Is(err, freelane.ErrUnavailable) && !errors.Is(err, context.DeadlineExceeded):
@@ -107,7 +127,7 @@ func short(err error) string {
 }
 
 // claim makes sure a .part is only ever resumed by the source that wrote it: a marker file
-// "<part>.src" holds service:id. A part without a matching marker is deleted.
+// "<part>.src" holds service:quality:id. A part without a matching marker is deleted.
 func claim(part, key string) {
 	got, err := os.ReadFile(part + ".src")
 	if _, serr := os.Stat(part); serr == nil && (err != nil || string(got) != key) {
@@ -118,12 +138,18 @@ func claim(part, key string) {
 
 func rmPart(part string) { os.Remove(part); os.Remove(part + ".src") }
 
-// DownloadTrack fetches one FLAC track into the library, trying each source in turn.
-func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Track, progress func(done, total int64)) (res Result, err error) {
-	if path, ok := p.Exists(t, ".flac"); ok {
+// gatewayID picks the id a gateway service streams by from the ids answer.
+func gatewayID(service string, ids freelane.IDs) string {
+	return map[string]string{"deezer": ids.Deezer, "tidal": ids.Tidal, "amazon": ids.ASIN, "apple": ids.Apple}[service]
+}
+
+// DownloadTrack walks the format's source ladder until one step gives a file it can place.
+func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Track, cfg Config, progress func(done, total int64)) (res Result, err error) {
+	ext := cfg.Format.Ext()
+	if path, ok := p.Exists(t, ext); ok {
 		return Result{Path: path, Skipped: true}, nil
 	}
-	part, err := p.PartPath(t, ".flac")
+	part, err := p.PartPath(t, ext)
 	if err != nil {
 		return Result{}, err
 	}
@@ -134,88 +160,163 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			}
 		}
 	}()
+	steps := format.Ladder(cfg.Format, format.Options{Allow16: cfg.Allow16})
+	withApple := false
+	for _, s := range steps {
+		withApple = withApple || s.NeedsApple
+	}
+	validISRC := isrcRe.MatchString(strings.ToUpper(strings.TrimSpace(t.ISRC)))
 	var reasons, debug []string
+	var daily *ErrDailyLimit
 	var ids freelane.IDs
 	var idsErr error
 	idsDone := false
 	lookup := func() error { // once, and only for a track with an ISRC
-		if idsDone {
-			return idsErr
+		if !idsDone {
+			idsDone = true
+			if !validISRC {
+				idsErr = freelane.ErrNoISRC
+			} else {
+				ids, idsErr = c.IDs(ctx, t, withApple)
+			}
 		}
-		idsDone = true
-		if !isrcRe.MatchString(strings.ToUpper(strings.TrimSpace(t.ISRC))) {
-			idsErr = freelane.ErrNoISRC
-			return idsErr
-		}
-		ids, idsErr = c.IDs(ctx, t, false)
 		return idsErr
 	}
-	for _, s := range sources {
+	accept := acceptFor(cfg.Format)
+	for _, s := range steps {
+		label := s.Service
+		if s.Quality != "" {
+			label += ":" + s.Quality
+		}
 		fail := func(err error, why string) {
-			reasons = append(reasons, s.service+": "+why)
-			debug = append(debug, s.service+": "+err.Error())
+			reasons = append(reasons, label+": "+why)
+			debug = append(debug, label+": "+err.Error())
 			rmPart(part)
 		}
-		id := ""
-		if s.service == "deezer" {
-			id = t.DeezerID
+		// stop records a failed step, or returns the error that ends the whole track (cancel and
+		// sign-out keep the part for resume). A daily limit only ends the gateway steps (R4).
+		stop := func(err error, why string) error {
+			r, end := classify(ctx, err)
+			var dl *ErrDailyLimit
+			switch {
+			case end && errors.As(r, &dl):
+				daily = dl
+				fail(err, "daily limit reached")
+			case end:
+				return r
+			default:
+				fail(err, why)
+			}
+			return nil
 		}
-		if id == "" {
-			if err := lookup(); err != nil && !errors.Is(err, freelane.ErrNoISRC) {
-				if r, fatal := classify(ctx, err); fatal {
-					return Result{}, r
-				}
-				fail(err, "id lookup failed ("+short(err)+")")
+		var open download.Opener
+		var key string
+		if s.Kind == format.Gateway {
+			if daily != nil {
+				reasons = append(reasons, label+": skipped (daily limit)")
 				continue
 			}
-			if s.service == "deezer" {
-				id = ids.Deezer
-			} else {
-				id = ids.Tidal
+			id := ""
+			if s.Service == "deezer" {
+				id = t.DeezerID
 			}
+			if id == "" {
+				if err := lookup(); err != nil && !errors.Is(err, freelane.ErrNoISRC) {
+					if r := stop(err, "id lookup failed ("+short(err)+")"); r != nil {
+						return Result{Reasons: reasons, Debug: debug}, r
+					}
+					continue
+				}
+				id = gatewayID(s.Service, ids)
+			}
+			if id == "" {
+				e := freelane.ErrNotAvailable
+				if !validISRC {
+					e = freelane.ErrNoISRC
+				}
+				fail(e, short(e))
+				continue
+			}
+			key = s.Service + ":" + s.Quality + ":" + id
+			svc, q, first := s.Service, s.Quality, true
+			open = func(ctx context.Context, from int64) (*freelane.Stream, error) {
+				st, err := openStream(ctx, c, svc, id, q, from)
+				var le *freelane.LimitError
+				if first && errors.As(err, &le) && le.Kind == "rate_limited" { // held slot: wait, once
+					first = false
+					if perr := pause(ctx, min(max(le.RetryAfter, time.Second), 30*time.Second)); perr != nil {
+						return nil, perr
+					}
+					return openStream(ctx, c, svc, id, q, from)
+				}
+				first = false
+				return st, err
+			}
+		} else {
+			src := cfg.Direct[s.Service]
+			if src == nil {
+				fail(errors.New("not configured"), "not configured")
+				continue
+			}
+			rs, err := src.Search(ctx, t, cfg.Format)
+			if ctx.Err() != nil {
+				return Result{Reasons: reasons, Debug: debug}, ctx.Err()
+			}
+			if err != nil {
+				fail(err, "search failed")
+				continue
+			}
+			cands := make([]match.Candidate, len(rs))
+			for i, r := range rs {
+				cands[i] = r.Candidate
+			}
+			i, ok := match.Pick(t, cands, match.Opts{PreferExplicit: cfg.PreferExplicit, Strict: cfg.Strict})
+			if !ok {
+				fail(errors.New("no match"), "no match")
+				continue
+			}
+			r := rs[i]
+			key = s.Service + "::" + r.ID
+			open = func(ctx context.Context, from int64) (*freelane.Stream, error) { return src.Open(ctx, r, from) }
 		}
-		if id == "" {
-			e := freelane.ErrNotAvailable
-			if !isrcRe.MatchString(strings.ToUpper(strings.TrimSpace(t.ISRC))) {
-				e = freelane.ErrNoISRC
+		claim(part, key)
+		if _, err := download.Fetch(ctx, open, part, accept, progress); err != nil {
+			if r := stop(err, short(err)); r != nil {
+				return Result{Reasons: reasons, Debug: debug}, r
 			}
-			fail(e, short(e))
 			continue
 		}
-		claim(part, s.service+":"+id)
-		first := true
-		open := func(ctx context.Context, from int64) (*freelane.Stream, error) {
-			st, err := openStream(ctx, c, s.service, id, s.quality, from)
-			var le *freelane.LimitError
-			if first && errors.As(err, &le) && le.Kind == "rate_limited" { // held slot: wait, once
-				first = false
-				if perr := pause(ctx, min(max(le.RetryAfter, time.Second), 30*time.Second)); perr != nil {
-					return nil, perr
-				}
-				return openStream(ctx, c, s.service, id, s.quality, from)
+		out, flabel, err := prepare(ctx, cfg, t, s.Service, part)
+		if err != nil {
+			if ctx.Err() != nil { // the finished part stays for the next run
+				return Result{Reasons: reasons, Debug: debug}, ctx.Err()
 			}
-			first = false
-			return st, err
+			why := "failed"
+			var rf *refusal
+			if errors.As(err, &rf) {
+				why = rf.why
+			}
+			fail(err, why)
+			continue
 		}
-		_, err := download.Fetch(ctx, open, part, onlyFLAC, progress)
-		if err == nil {
-			final, perr := p.Place(ctx, t, part, ".flac")
-			if perr != nil && final == "" {
-				return Result{}, perr
+		final, perr := p.Place(ctx, t, out, ext)
+		if perr != nil && final == "" {
+			if out != part {
+				os.Remove(out)
 			}
-			if perr != nil { // published, only the leftover .part could not be removed
-				log.Printf("job: placed %s but could not remove %s: %v", final, part, perr)
-			}
-			os.Remove(part + ".src")
-			return Result{Path: final, Source: s.service, Reasons: reasons, Debug: debug}, nil
+			return Result{Reasons: reasons, Debug: debug}, perr
 		}
-		if r, fatal := classify(ctx, err); fatal {
-			if ctx.Err() == nil && !errors.Is(r, ErrSignedOut) { // cancel and sign-out keep the part for resume; a limit does not
-				rmPart(part)
-			}
-			return Result{}, r
+		if perr != nil { // published, only the leftover file could not be removed
+			log.Printf("job: placed %s but could not remove %s: %v", final, out, perr)
 		}
-		fail(err, short(err))
+		if out != part {
+			os.Remove(part)
+		}
+		os.Remove(part + ".src")
+		return Result{Path: final, Source: s.Service, Format: flabel, Reasons: reasons, Debug: debug}, nil
+	}
+	if daily != nil {
+		return Result{Reasons: reasons, Debug: debug}, daily
 	}
 	return Result{Reasons: reasons, Debug: debug}, &NoSourceError{Reasons: reasons}
 }

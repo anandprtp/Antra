@@ -13,6 +13,8 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
+	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/job"
 	"github.com/anandprtp/Antra/desktop/internal/library"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
@@ -137,7 +139,9 @@ func (a *App) DownloadLink(raw string) error {
 		}
 		var last time.Time
 		var ld, lt int64
-		res, err := job.DownloadTrack(ctx, s.lane, library.New(lib), t, func(done, total int64) {
+		ff, _ := ffmpeg.Find() // "" when missing: steps that need it say so
+		cfg := job.Config{Format: format.FLAC16, Allow16: true, PreferExplicit: true, FFmpeg: ff}
+		res, err := job.DownloadTrack(ctx, s.lane, library.New(lib), t, cfg, func(done, total int64) {
 			ld, lt = done, total
 			if time.Since(last) < 100*time.Millisecond && !(total > 0 && done == total) {
 				return

@@ -1,0 +1,198 @@
+package job
+
+import (
+	"context"
+	"io"
+	"os"
+	"strconv"
+
+	"github.com/anandprtp/Antra/desktop/internal/direct"
+	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
+	"github.com/anandprtp/Antra/desktop/internal/format"
+	"github.com/anandprtp/Antra/desktop/internal/media"
+	"github.com/anandprtp/Antra/desktop/internal/meta"
+	goflac "github.com/go-flac/go-flac"
+)
+
+// refusal is a step that fetched fine but cannot give this format; why is user-facing.
+type refusal struct {
+	why string
+	err error
+}
+
+func (r *refusal) Error() string {
+	if r.err != nil {
+		return r.why + ": " + r.err.Error()
+	}
+	return r.why
+}
+
+func refuse(why string, err error) error { return &refusal{why, err} }
+
+// runFF is ffmpeg.Run; a var so tests can force a failure or a cancel mid-conversion.
+var runFF = ffmpeg.Run
+
+// encoders per output format: FFmpeg encoder, muxer, configured bitrate, and the codec name Probe reports.
+var encoders = map[format.Format]struct {
+	codec, muxer string
+	kbps         int
+	probe        string
+}{
+	format.FLAC:   {"flac", "flac", 0, "flac"},
+	format.FLAC24: {"flac", "flac", 0, "flac"},
+	format.FLAC16: {"flac", "flac", 0, "flac"},
+	format.ALAC:   {"alac", "ipod", 0, "alac"},
+	format.AAC:    {"aac", "ipod", 256, "aac"},
+	format.MP3:    {"libmp3lame", "mp3", 320, "mp3"},
+	format.Opus:   {"libopus", "opus", 160, "opus"},
+}
+
+var lossyNames = map[format.Format]string{format.AAC: "AAC", format.MP3: "MP3", format.Opus: "Opus"}
+
+// capKbps is QLABEL-2: the first standard rate not below the source (minus 4), never above conf.
+func capKbps(conf, src int) int {
+	if src <= 0 {
+		return conf
+	}
+	for _, k := range []int{48, 64, 96, 128, 160, 192, 224, 256, 320} {
+		if k >= src-4 {
+			return min(k, conf)
+		}
+	}
+	return conf
+}
+
+func losslessLabel(name string, bits, rate int) string {
+	s := name
+	if bits > 0 {
+		s += " " + strconv.Itoa(bits) + "-bit"
+	}
+	if rate > 0 {
+		sep := " "
+		if bits > 0 {
+			sep = "/"
+		}
+		s += sep + strconv.FormatFloat(float64(rate)/1000, 'f', -1, 64) + "kHz"
+	}
+	return s
+}
+
+func lossyLabel(f format.Format, kbps int) string {
+	if kbps <= 0 {
+		return lossyNames[f]
+	}
+	return lossyNames[f] + " " + strconv.Itoa(kbps) + "kbps"
+}
+
+// needsDown is the flac16 rule: more than 16 bits or more than 48 kHz must be converted.
+func needsDown(f format.Format, bits, rate int) bool {
+	return f == format.FLAC16 && (bits > 16 || rate > 48000)
+}
+
+func streamInfo(p string) (bits, rate int, err error) {
+	fh, err := os.Open(p)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer fh.Close()
+	f, err := goflac.ParseMetadata(fh)
+	if err != nil {
+		return 0, 0, err
+	}
+	si, err := f.GetStreamInfo()
+	if err != nil {
+		return 0, 0, err
+	}
+	return si.BitDepth, si.SampleRate, nil
+}
+
+// prepare turns a fetched part into the file to place: the part itself (raw FLAC for a FLAC
+// target) or a converted sibling part+".out". It returns a *refusal, or the context error on cancel.
+func prepare(ctx context.Context, cfg Config, t meta.Track, source, part string) (path, label string, err error) {
+	f := cfg.Format
+	enc := encoders[f]
+	fh, err := os.Open(part)
+	if err != nil {
+		return "", "", refuse("unreadable body", err)
+	}
+	head := make([]byte, 12)
+	n, _ := io.ReadFull(fh, head)
+	st, serr := fh.Stat()
+	fh.Close()
+	if n < len(head) || serr != nil { // a body this short slipped past Fetch's sniff
+		return "", "", refuse("unreadable body", serr)
+	}
+	kind := media.Sniff(head)
+	if kind == media.FLAC && source == "netease" && st.Size() < direct.MinFLACBytes {
+		return "", "", refuse("too small, refused", nil)
+	}
+	if kind == media.FLAC && enc.probe == "flac" { // raw FLAC for a FLAC target: STREAMINFO, no FFmpeg
+		bits, rate, err := streamInfo(part)
+		if err != nil {
+			return "", "", refuse("unreadable body", err)
+		}
+		if !needsDown(f, bits, rate) {
+			return part, losslessLabel("FLAC", bits, rate), nil
+		}
+	}
+	if cfg.FFmpeg == "" {
+		return "", "", refuse("needs FFmpeg (not found)", nil)
+	}
+	in, err := ffmpeg.Probe(ctx, cfg.FFmpeg, part)
+	if ctx.Err() != nil {
+		return "", "", ctx.Err()
+	}
+	if err != nil {
+		return "", "", refuse("unreadable body", err)
+	}
+	srcLossless := in.Codec == "flac" || in.Codec == "alac"
+	j := ffmpeg.Job{In: part, Out: part + ".out", Codec: enc.codec, Muxer: enc.muxer, Tags: ffmpeg.TagsFor(t)}
+	switch {
+	case f.Lossless():
+		if !srcLossless {
+			return "", "", refuse("lossy, refused", nil)
+		}
+		bits, rate := in.Bits, in.SampleRate
+		if needsDown(f, bits, rate) {
+			j.Codec = "flac"
+			if bits > 16 {
+				j.SampleFmt, bits = "s16", 16
+			}
+			if rate > 48000 {
+				j.Rate = 48000
+				if rate%44100 == 0 {
+					j.Rate = 44100
+				}
+				rate = j.Rate
+			}
+		} else if in.Codec == enc.probe {
+			j.Codec = "copy"
+		}
+		name := "FLAC"
+		if f == format.ALAC {
+			name = "ALAC"
+		}
+		label = losslessLabel(name, bits, rate)
+	case in.Codec == enc.probe:
+		j.Codec, label = "copy", lossyLabel(f, in.Kbps)
+	case srcLossless:
+		j.Kbps, label = enc.kbps, lossyLabel(f, enc.kbps)
+	case source == "youtube" || source == "jiosaavn":
+		j.Kbps = capKbps(enc.kbps, in.Kbps)
+		shown := j.Kbps
+		if in.Kbps > 0 {
+			shown = min(shown, in.Kbps) // QLABEL-1
+		}
+		label = lossyLabel(f, shown)
+	default:
+		return "", "", refuse("would re-encode lossy, refused", nil)
+	}
+	os.Remove(j.Out)
+	if err := runFF(ctx, cfg.FFmpeg, j); err != nil {
+		if ctx.Err() != nil {
+			return "", "", ctx.Err()
+		}
+		return "", "", refuse("conversion failed", err)
+	}
+	return j.Out, label, nil
+}
