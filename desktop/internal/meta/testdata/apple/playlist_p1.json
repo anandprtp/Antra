@@ -1,0 +1,84 @@
+{
+ "data": [
+  {
+   "id": "6796864754",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/6796864754",
+   "attributes": {
+    "name": "BbY WOW",
+    "artistName": "KAROL G, Judeline & rusowsky",
+    "albumName": "NO ME ARREPIENTO DE SENTIR TANTO",
+    "albumArtistName": "KAROL G",
+    "releaseDate": "2026-08-05",
+    "isrc": "USUG12607940",
+    "durationInMillis": 225835,
+    "trackNumber": 11,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f3/08/da/f308da3d-00cc-7682-7be9-87cb882f4ea5/mzaf_14078178240008272749.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/2b/66/b2/2b66b26c-ab23-faa1-c4ee-06fa2cce8f76/26UM1IM00558.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    }
+   }
+  },
+  {
+   "id": "6822497774",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/6822497774",
+   "attributes": {
+    "name": "Housewife",
+    "artistName": "Tate McRae",
+    "albumName": "Housewife - Single",
+    "albumArtistName": "Tate McRae",
+    "releaseDate": "2026-10-15",
+    "isrc": "USRC12601916",
+    "durationInMillis": 208810,
+    "trackNumber": 1,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/05/27/d4/0527d4f3-f6af-1ef8-6a32-25477b7b00ba/mzaf_9026536433413395761.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/69/64/e4/6964e483-c02c-e389-14f4-c426e8c65f2c/196874840146.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    }
+   }
+  },
+  {
+   "id": "6842594052",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/6842594052",
+   "attributes": {
+    "name": "VOGUE (feat. FKA twigs & Tame Impala)",
+    "artistName": "Don Toliver",
+    "albumName": "NITROUS",
+    "albumArtistName": "Don Toliver",
+    "releaseDate": "2026-12-04",
+    "isrc": "USAT22608971",
+    "contentRating": "explicit",
+    "durationInMillis": 187907,
+    "trackNumber": 2,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/30/39/a9/3039a9e3-4e8c-d9d0-92f0-a9e137b89591/mzaf_14973678475253140352.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a3/87/aa/a387aaf2-367f-5445-1196-5ae316b7eba4/075679547279.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    }
+   }
+  }
+ ],
+ "next": "/v1/catalog/us/playlists/pl.f4d106fed2bd41149aaacabb233eb5eb/tracks?offset=3"
+}

@@ -1,1 +1,20 @@
-{"id":"pl.abc","type":"playlists","attributes":{"name":"Mix","curatorName":"Apple Music","artwork":{"url":"https://is1-ssl.mzstatic.com/image/thumb/z/{w}x{h}bb.jpg"}}}
+{
+ "data": [
+  {
+   "id": "pl.f4d106fed2bd41149aaacabb233eb5eb",
+   "type": "playlists",
+   "href": "/v1/catalog/us/playlists/pl.f4d106fed2bd41149aaacabb233eb5eb",
+   "attributes": {
+    "name": "Today’s Hits",
+    "curatorName": "Apple Music Hits",
+    "lastModifiedDate": "2026-12-04T05:07:56Z",
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Features/v4/25/0a/16/250a1678-744e-0f01-8e03-a0f2ed0a4c38/9e6b69ca-2f05-429c-9049-bcecb80e6705.png/{w}x{h}SC.DN02.jpg?l=en-US",
+     "width": 1080,
+     "height": 1080
+    },
+    "previews": []
+   }
+  }
+ ]
+}

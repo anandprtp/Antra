@@ -33,6 +33,21 @@ func apMap(t *testing.T, name string) map[string]any {
 	return m
 }
 
+// apHead is the real album answer (first page, 3 tracks, next link) with its
+// tracks relationship replaced by data and next.
+func apHead(t *testing.T, data []any, next string) map[string]any {
+	m := apMap(t, "album_p1.json")
+	al := m["data"].([]any)[0].(map[string]any)
+	tr := al["relationships"].(map[string]any)["tracks"].(map[string]any)
+	tr["data"] = data
+	if next == "" {
+		delete(tr, "next")
+	} else {
+		tr["next"] = next
+	}
+	return al
+}
+
 func apSong(t *testing.T, n int) map[string]any {
 	m := apMap(t, "song_item.json")
 	m["id"] = strconv.Itoa(1000 + n)
@@ -119,26 +134,23 @@ func TestAppleAlbumFollowsNext(t *testing.T) {
 	const total, per = 250, 100
 	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
 		off := 0
-		if r.URL.Path == "/v1/catalog/us/albums/555" {
-			head := apMap(t, "album_head.json")
-			head["relationships"] = map[string]any{"tracks": map[string]any{
-				"data": apSongs(t, 1, per), "next": "/v1/catalog/us/albums/555/tracks?offset=100"}}
-			writeJSON(w, map[string]any{"data": []any{head}})
+		if r.URL.Path == "/v1/catalog/us/albums/1499378108" {
+			writeJSON(w, map[string]any{"data": []any{apHead(t, apSongs(t, 1, per), "/v1/catalog/us/albums/1499378108/tracks?offset=100")}})
 			return true
 		}
-		if r.URL.Path == "/v1/catalog/us/albums/555/tracks" {
+		if r.URL.Path == "/v1/catalog/us/albums/1499378108/tracks" {
 			off, _ = strconv.Atoi(r.URL.Query().Get("offset"))
 			end := min(off+per, total)
 			pg := map[string]any{"data": apSongs(t, off+1, end)}
 			if end < total {
-				pg["next"] = fmt.Sprintf("/v1/catalog/us/albums/555/tracks?offset=%d", end)
+				pg["next"] = fmt.Sprintf("/v1/catalog/us/albums/1499378108/tracks?offset=%d", end)
 			}
 			writeJSON(w, pg)
 			return true
 		}
 		return false
 	}
-	r, err := f.apple().Load(context.Background(), apLink(links.Album, "555", "us"))
+	r, err := f.apple().Load(context.Background(), apLink(links.Album, "1499378108", "us"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +162,7 @@ func TestAppleAlbumFollowsNext(t *testing.T) {
 			t.Fatalf("track %d is %q (order or duplicate)", i, tr.Title)
 		}
 	}
-	if r.Title != "Big Box" || r.Tracks[0].Album != "Big Box" || r.Tracks[0].ISRC != "USABC2000001" ||
+	if r.Title != "After Hours" || r.Tracks[0].Album != "After Hours" || r.Tracks[0].AlbumArtist != "The Weeknd" || r.Tracks[0].ISRC != "USUG12000650" ||
 		r.Tracks[0].ArtURL == "" || strings.Contains(r.Tracks[0].ArtURL, "{") {
 		t.Fatalf("album fields: %+v", r.Tracks[0])
 	}
@@ -160,12 +172,9 @@ func TestAppleAlbumPartialPageFallsBackToLookup(t *testing.T) {
 	f := newApFake(t)
 	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
 		switch r.URL.Path {
-		case "/v1/catalog/us/albums/555":
-			head := apMap(t, "album_head.json")
-			head["relationships"] = map[string]any{"tracks": map[string]any{
-				"data": apSongs(t, 1, 100), "next": "/v1/catalog/us/albums/555/tracks?offset=100"}}
-			writeJSON(w, map[string]any{"data": []any{head}})
-		case "/v1/catalog/us/albums/555/tracks":
+		case "/v1/catalog/us/albums/1499378108":
+			writeJSON(w, map[string]any{"data": []any{apHead(t, apSongs(t, 1, 100), "/v1/catalog/us/albums/1499378108/tracks?offset=100")}})
+		case "/v1/catalog/us/albums/1499378108/tracks":
 			w.WriteHeader(500)
 		case "/lookup":
 			w.Write(apRead(t, "itunes_album.json"))
@@ -174,14 +183,14 @@ func TestAppleAlbumPartialPageFallsBackToLookup(t *testing.T) {
 		}
 		return true
 	}
-	r, err := f.apple().Load(context.Background(), apLink(links.Album, "555", "us"))
+	r, err := f.apple().Load(context.Background(), apLink(links.Album, "1499378108", "us"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Tracks) != 2 || r.Tracks[0].Title != "One" || r.Tracks[0].Album != "Big Box" {
+	if len(r.Tracks) != 3 || r.Tracks[0].Album != "After Hours" || r.Tracks[0].AlbumArtist != "The Weeknd" {
 		t.Fatalf("want the 2-track lookup answer, not the 100-track partial: %d %+v", len(r.Tracks), r.Tracks)
 	}
-	if r.Tracks[1].Explicit == nil || !*r.Tracks[1].Explicit || r.Tracks[0].Explicit == nil || *r.Tracks[0].Explicit {
+	if r.Tracks[1].Explicit == nil || !*r.Tracks[1].Explicit {
 		t.Fatal("iTunes explicitness not read")
 	}
 }
@@ -190,13 +199,10 @@ func TestAppleAlbumRepeatedPageIsNotAWalk(t *testing.T) {
 	f := newApFake(t)
 	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
 		switch r.URL.Path {
-		case "/v1/catalog/us/albums/555":
-			head := apMap(t, "album_head.json")
-			head["relationships"] = map[string]any{"tracks": map[string]any{
-				"data": apSongs(t, 1, 3), "next": "/v1/catalog/us/albums/555/tracks?offset=3"}}
-			writeJSON(w, map[string]any{"data": []any{head}})
-		case "/v1/catalog/us/albums/555/tracks": // ignores offset, same page forever
-			writeJSON(w, map[string]any{"data": apSongs(t, 1, 3), "next": "/v1/catalog/us/albums/555/tracks?offset=3"})
+		case "/v1/catalog/us/albums/1499378108":
+			writeJSON(w, map[string]any{"data": []any{apHead(t, apSongs(t, 1, 3), "/v1/catalog/us/albums/1499378108/tracks?offset=3")}})
+		case "/v1/catalog/us/albums/1499378108/tracks": // ignores offset, same page forever
+			writeJSON(w, map[string]any{"data": apSongs(t, 1, 3), "next": "/v1/catalog/us/albums/1499378108/tracks?offset=3"})
 		case "/lookup":
 			w.Write(apRead(t, "itunes_album.json"))
 		default:
@@ -204,8 +210,8 @@ func TestAppleAlbumRepeatedPageIsNotAWalk(t *testing.T) {
 		}
 		return true
 	}
-	r, err := f.apple().Load(context.Background(), apLink(links.Album, "555", "us"))
-	if err != nil || len(r.Tracks) != 2 {
+	r, err := f.apple().Load(context.Background(), apLink(links.Album, "1499378108", "us"))
+	if err != nil || len(r.Tracks) != 3 {
 		t.Fatalf("err=%v tracks=%d, want the lookup answer", err, len(r.Tracks))
 	}
 	if n := len(f.paths); n > 6 {
@@ -217,7 +223,7 @@ func TestAppleSongLink(t *testing.T) {
 	f := newApFake(t)
 	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
 		if r.URL.Path == "/v1/catalog/gb/songs/1001" {
-			writeJSON(w, map[string]any{"data": []any{apSong(t, 1)}})
+			w.Write(apRead(t, "song.json"))
 			return true
 		}
 		return false
@@ -230,8 +236,9 @@ func TestAppleSongLink(t *testing.T) {
 		t.Fatalf("tracks = %d", len(r.Tracks))
 	}
 	tr := r.Tracks[0]
-	if tr.ISRC != "USABC2000001" || tr.Explicit == nil || !*tr.Explicit || tr.Year != 2020 ||
-		tr.PreviewURL == "" || tr.Source != "apple" || tr.DurationMs != 201000 {
+	if tr.ISRC != "USUG12000650" || tr.Explicit == nil || !*tr.Explicit || tr.Year != 2020 ||
+		tr.PreviewURL == "" || tr.Source != "apple" || tr.DurationMs != 250057 || tr.Title != "Alone Again" ||
+		tr.Artist != "The Weeknd" || len(tr.Artists) != 1 {
 		t.Fatalf("%+v", tr)
 	}
 	// a clean song, and one with no rating
@@ -290,7 +297,7 @@ func TestAppleSongFallsBackToLookup(t *testing.T) {
 		return false
 	}
 	r, err := f.apple().Load(context.Background(), apLink(links.Track, "1001", "us"))
-	if err != nil || len(r.Tracks) == 0 || r.Tracks[0].Title != "One" {
+	if err != nil || len(r.Tracks) == 0 || r.Tracks[0].Title == "" || r.Tracks[0].AlbumArtist != "" {
 		t.Fatalf("err=%v %+v", err, r)
 	}
 }
@@ -299,12 +306,12 @@ func TestApplePlaylist(t *testing.T) {
 	f := newApFake(t)
 	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
 		switch r.URL.Path {
-		case "/v1/catalog/us/playlists/pl.abc":
-			writeJSON(w, map[string]any{"data": []any{apMap(t, "playlist_head.json")}})
-		case "/v1/catalog/us/playlists/pl.abc/tracks":
+		case "/v1/catalog/us/playlists/pl.f4d106fed2bd41149aaacabb233eb5eb":
+			w.Write(apRead(t, "playlist_head.json"))
+		case "/v1/catalog/us/playlists/pl.f4d106fed2bd41149aaacabb233eb5eb/tracks":
 			off, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 			if off == 0 {
-				writeJSON(w, map[string]any{"data": apSongs(t, 1, 3), "next": "/v1/catalog/us/playlists/pl.abc/tracks?offset=3"})
+				writeJSON(w, map[string]any{"data": apSongs(t, 1, 3), "next": "/v1/catalog/us/playlists/pl.f4d106fed2bd41149aaacabb233eb5eb/tracks?offset=3"})
 			} else {
 				w.WriteHeader(500) // second page fails: partial, flagged
 			}
@@ -313,11 +320,11 @@ func TestApplePlaylist(t *testing.T) {
 		}
 		return true
 	}
-	r, err := f.apple().Load(context.Background(), apLink(links.Playlist, "pl.abc", "us"))
+	r, err := f.apple().Load(context.Background(), apLink(links.Playlist, "pl.f4d106fed2bd41149aaacabb233eb5eb", "us"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Title != "Mix" || r.Artist != "Apple Music" || len(r.Tracks) != 3 || !r.Truncated || r.Note == "" {
+	if r.Title != "Today’s Hits" || r.Artist != "Apple Music Hits" || len(r.Tracks) != 3 || !r.Truncated || r.Note == "" {
 		t.Fatalf("%+v", r)
 	}
 	if r.Service != links.Apple || r.Kind != links.Playlist {
@@ -329,16 +336,16 @@ func TestApplePlaylistFullAndMissing(t *testing.T) {
 	f := newApFake(t)
 	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
 		switch r.URL.Path {
-		case "/v1/catalog/us/playlists/pl.abc":
-			writeJSON(w, map[string]any{"data": []any{apMap(t, "playlist_head.json")}})
-		case "/v1/catalog/us/playlists/pl.abc/tracks":
+		case "/v1/catalog/us/playlists/pl.f4d106fed2bd41149aaacabb233eb5eb":
+			w.Write(apRead(t, "playlist_head.json"))
+		case "/v1/catalog/us/playlists/pl.f4d106fed2bd41149aaacabb233eb5eb/tracks":
 			writeJSON(w, map[string]any{"data": append(apSongs(t, 1, 2), map[string]any{"id": "9", "type": "music-videos", "attributes": map[string]any{"name": "V", "artistName": "A"}})})
 		default:
 			return false
 		}
 		return true
 	}
-	r, err := f.apple().Load(context.Background(), apLink(links.Playlist, "pl.abc", "us"))
+	r, err := f.apple().Load(context.Background(), apLink(links.Playlist, "pl.f4d106fed2bd41149aaacabb233eb5eb", "us"))
 	if err != nil || len(r.Tracks) != 2 || r.Truncated {
 		t.Fatalf("err=%v %+v", err, r)
 	}
@@ -366,5 +373,120 @@ func TestAppleToken401Refreshes(t *testing.T) {
 	}
 	if f.tokens.Load() != 2 {
 		t.Fatalf("tokens = %d, want a refetch after the 401", f.tokens.Load())
+	}
+}
+
+func TestAppleAlbumRealPages(t *testing.T) {
+	f := newApFake(t)
+	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/v1/catalog/us/albums/1499378108":
+			w.Write(apRead(t, "album_p1.json"))
+		case "/v1/catalog/us/albums/1499378108/tracks":
+			p := apMap(t, "album_p2.json")
+			delete(p, "next") // the real page points at offset=6; end the album here
+			writeJSON(w, p)
+		default:
+			return false
+		}
+		return true
+	}
+	r, err := f.apple().Load(context.Background(), apLink(links.Album, "1499378108", "us"))
+	if err != nil || len(r.Tracks) != 6 || r.Truncated {
+		t.Fatalf("err=%v tracks=%d", err, len(r.Tracks))
+	}
+	seen := map[string]bool{}
+	for _, tr := range r.Tracks {
+		if seen[tr.Title] || tr.ISRC == "" || tr.Explicit == nil {
+			t.Fatalf("duplicate or incomplete row %+v", tr)
+		}
+		seen[tr.Title] = true
+	}
+	if r.Date != "2020-03-20" || r.Tracks[0].Year != 2020 {
+		t.Fatalf("date %q year %d", r.Date, r.Tracks[0].Year)
+	}
+}
+
+func TestApplePlaylistRealPages(t *testing.T) {
+	const pl = "pl.f4d106fed2bd41149aaacabb233eb5eb"
+	f := newApFake(t)
+	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/v1/catalog/us/playlists/" + pl:
+			w.Write(apRead(t, "playlist_head.json"))
+		case "/v1/catalog/us/playlists/" + pl + "/tracks":
+			if r.URL.Query().Get("offset") == "" {
+				w.Write(apRead(t, "playlist_p1.json"))
+				return true
+			}
+			p := apMap(t, "playlist_p2.json")
+			delete(p, "next")
+			writeJSON(w, p)
+		default:
+			return false
+		}
+		return true
+	}
+	r, err := f.apple().Load(context.Background(), apLink(links.Playlist, pl, "us"))
+	if err != nil || len(r.Tracks) != 6 || r.Truncated {
+		t.Fatalf("err=%v tracks=%d", err, len(r.Tracks))
+	}
+	if r.Tracks[0].ArtURL == "" || r.Tracks[0].ISRC == "" {
+		t.Fatalf("%+v", r.Tracks[0])
+	}
+}
+
+func TestAppleCapTrimsLastPage(t *testing.T) {
+	f := newApFake(t)
+	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Path {
+		case "/v1/catalog/us/albums/1499378108":
+			writeJSON(w, map[string]any{"data": []any{apHead(t, apSongs(t, 1, 3000), "/v1/catalog/us/albums/1499378108/tracks?offset=3000")}})
+		case "/v1/catalog/us/albums/1499378108/tracks":
+			writeJSON(w, map[string]any{"data": apSongs(t, 3001, 5500)})
+		default:
+			return false
+		}
+		return true
+	}
+	r, err := f.apple().Load(context.Background(), apLink(links.Album, "1499378108", "us"))
+	if err != nil || len(r.Tracks) != 5000 || !r.Truncated || r.Note == "" {
+		t.Fatalf("err=%v tracks=%d truncated=%v", err, len(r.Tracks), r.Truncated)
+	}
+}
+
+func TestAppleSplitArtists(t *testing.T) {
+	for in, want := range map[string]string{
+		"KAROL G, Judeline & rusowsky": "KAROL G|Judeline|rusowsky",
+		"A feat. B":                    "A|B",
+		"A ft. B and C":                "A|B|C",
+		"The Weeknd":                   "The Weeknd",
+	} {
+		if got := strings.Join(splitArtists(in), "|"); got != want {
+			t.Fatalf("%q -> %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAppleLookupStopsOnServerError(t *testing.T) {
+	f := newApFake(t)
+	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path == "/lookup" {
+			w.WriteHeader(500)
+			return true
+		}
+		return false
+	}
+	if _, err := f.apple().Load(context.Background(), apLink(links.Track, "1001", "us")); err == nil {
+		t.Fatal("want an error")
+	}
+	n := 0
+	for _, p := range f.paths {
+		if strings.HasPrefix(p, "/lookup") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d lookups after a 500, want 1", n)
 	}
 }

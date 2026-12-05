@@ -147,6 +147,7 @@ type apAttrs struct {
 	Name          string `json:"name"`
 	ArtistName    string `json:"artistName"`
 	AlbumName     string `json:"albumName"`
+	AlbumArtist   string `json:"albumArtistName"`
 	CuratorName   string `json:"curatorName"`
 	ReleaseDate   string `json:"releaseDate"`
 	ISRC          string `json:"isrc"`
@@ -193,6 +194,23 @@ func (a apAttrs) explicit() *bool {
 	return &v
 }
 
+var artistSplitRe = regexp.MustCompile(`(?i)\s*[,&]\s*|\s+(?:and|feat\.?|ft\.?)\s+`)
+
+// splitArtists breaks Apple's single "A, B & C" credit into names, as the
+// public Antra app does. Artist keeps the full string.
+func splitArtists(s string) []string {
+	var out []string
+	for _, p := range artistSplitRe.Split(s, -1) {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	if len(out) == 0 {
+		return []string{s}
+	}
+	return out
+}
+
 func isSong(it apItem) bool { return it.Type == "" || it.Type == "songs" }
 
 // trackOf converts one catalogue song. ok is false for rows with no usable name.
@@ -201,8 +219,8 @@ func (it apItem) track() (Track, bool) {
 	if a.Name == "" || a.ArtistName == "" || !isSong(it) {
 		return Track{}, false
 	}
-	t := Track{Title: a.Name, Artist: a.ArtistName, Artists: []string{a.ArtistName},
-		Album: a.AlbumName, AlbumArtist: a.ArtistName, ISRC: strings.ToUpper(a.ISRC),
+	t := Track{Title: a.Name, Artist: a.ArtistName, Artists: splitArtists(a.ArtistName),
+		Album: a.AlbumName, AlbumArtist: a.AlbumArtist, ISRC: strings.ToUpper(a.ISRC),
 		ReleaseDate: a.ReleaseDate, DurationMs: a.Duration, TrackNumber: a.TrackNumber,
 		DiscNumber: a.DiscNumber, Explicit: a.explicit(), ArtURL: a.art(), Source: "apple"}
 	if len(a.Previews) > 0 {
@@ -293,9 +311,19 @@ func (a *Apple) itunesSongs(ctx context.Context, id, sf string) ([]Track, *itCol
 		var res struct {
 			Results []itItem `json:"results"`
 		}
-		if err := getJSON(ctx, a.client(), base+"/lookup?"+q.Encode(), http.Header{"User-Agent": {spotifyUA}}, &res); err != nil {
-			lastErr = err
+		st, b, err := fetch(ctx, a.client(), http.MethodGet, base+"/lookup?"+q.Encode(), http.Header{"User-Agent": {spotifyUA}}, nil)
+		if err == nil && st == 404 {
 			continue
+		}
+		if err == nil && (st < 200 || st > 299) {
+			err = fmt.Errorf("HTTP %d", st)
+		}
+		if err == nil {
+			err = json.Unmarshal(b, &res)
+		}
+		if err != nil {
+			lastErr = err
+			break // a failure another storefront would not cure
 		}
 		var songs []Track
 		var coll *itCollection
@@ -353,8 +381,8 @@ func (it itItem) track() (Track, bool) {
 	if it.TrackName == "" || it.ArtistName == "" {
 		return Track{}, false
 	}
-	t := Track{Title: it.TrackName, Artist: it.ArtistName, Artists: []string{it.ArtistName},
-		Album: it.CollectionName, AlbumArtist: it.ArtistName, ISRC: strings.ToUpper(it.ISRC),
+	t := Track{Title: it.TrackName, Artist: it.ArtistName, Artists: splitArtists(it.ArtistName),
+		Album: it.CollectionName, ISRC: strings.ToUpper(it.ISRC),
 		DurationMs: it.Millis, TrackNumber: it.TrackNumber, DiscNumber: it.DiscNumber,
 		ArtURL: it.art(), PreviewURL: httpsOnly(it.Preview), Source: "apple"}
 	if len(it.ReleaseDate) >= 10 {
@@ -512,6 +540,9 @@ func (a *Apple) walk(ctx context.Context, first *apPage, strict bool) (items []a
 		}
 		head = pg.Data[0].ID
 		items, next = append(items, pg.Data...), pg.Next
+	}
+	if len(items) > maxTracks {
+		return items[:maxTracks], "", true, "limited to 5000 tracks", nil
 	}
 	return items, "", false, "", nil
 }

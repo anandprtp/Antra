@@ -1,0 +1,84 @@
+{
+ "data": [
+  {
+   "id": "6792676860",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/6792676860",
+   "attributes": {
+    "name": "Been By Now",
+    "artistName": "Morgan Wallen",
+    "albumName": "Been By Now - Single",
+    "albumArtistName": "Morgan Wallen",
+    "releaseDate": "2026-07-24",
+    "isrc": "USUG12607376",
+    "durationInMillis": 213806,
+    "trackNumber": 1,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d4/8e/e7/d48ee7e8-0c76-ca27-7222-aa4d2b048dc2/mzaf_2031930580245040036.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/9f/8d/52/9f8d52a0-b6d9-d038-327b-4fe58bedce67/26UMGIM94572.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    }
+   }
+  },
+  {
+   "id": "1889992115",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/1889992115",
+   "attributes": {
+    "name": "stupid song",
+    "artistName": "Olivia Rodrigo",
+    "albumName": "you seem pretty sad for a girl so in love",
+    "albumArtistName": "Olivia Rodrigo",
+    "releaseDate": "2026-06-12",
+    "isrc": "USUG12601723",
+    "durationInMillis": 209680,
+    "trackNumber": 2,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ab/d6/78/abd678a1-bf4e-7ee9-d0b2-ba8afee10914/mzaf_3726531799916235303.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/1d/1b/f9/1d1bf9b1-44c6-9a6c-6ffb-c158488c06ce/26UMGIM39303.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 4000,
+     "height": 4000
+    }
+   }
+  },
+  {
+   "id": "6818209989",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/6818209989",
+   "attributes": {
+    "name": "Solar Eclipse",
+    "artistName": "Drake & Don Toliver",
+    "albumName": "HABIBTI (FOMO)",
+    "albumArtistName": "Drake",
+    "releaseDate": "2026-10-02",
+    "isrc": "USUG12604795",
+    "contentRating": "explicit",
+    "durationInMillis": 218389,
+    "trackNumber": 12,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1e/b2/bc/1eb2bc0d-28e0-cc09-e24f-85b47358a773/mzaf_3452720452749920451.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/bb/45/62/bb4562a3-45a2-539c-b557-a18ea060a476/26UMGIM63616.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 4500,
+     "height": 4500
+    }
+   }
+  }
+ ],
+ "next": "/v1/catalog/us/playlists/pl.f4d106fed2bd41149aaacabb233eb5eb/tracks?offset=6"
+}

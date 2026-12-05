@@ -1,0 +1,31 @@
+{
+ "data": [
+  {
+   "id": "1499378115",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/1499378115",
+   "attributes": {
+    "name": "Alone Again",
+    "artistName": "The Weeknd",
+    "albumName": "After Hours",
+    "albumArtistName": "The Weeknd",
+    "releaseDate": "2020-03-20",
+    "isrc": "USUG12000650",
+    "contentRating": "explicit",
+    "durationInMillis": 250057,
+    "trackNumber": 1,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8e/79/7e/8e797e28-7625-fafe-46e3-4062d314e9a9/mzaf_13817220897482587889.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    }
+   }
+  }
+ ]
+}

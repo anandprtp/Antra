@@ -1,0 +1,86 @@
+{
+ "data": [
+  {
+   "id": "1499378135",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/1499378135",
+   "attributes": {
+    "name": "Scared To Live",
+    "artistName": "The Weeknd",
+    "albumName": "After Hours",
+    "albumArtistName": "The Weeknd",
+    "releaseDate": "2020-03-20",
+    "isrc": "USUG12000653",
+    "contentRating": "explicit",
+    "durationInMillis": 191299,
+    "trackNumber": 4,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b7/d3/c8/b7d3c863-1aea-7500-eff3-b02442ac9cfb/mzaf_3004826604789839558.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    }
+   }
+  },
+  {
+   "id": "1499378588",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/1499378588",
+   "attributes": {
+    "name": "Snowchild",
+    "artistName": "The Weeknd",
+    "albumName": "After Hours",
+    "albumArtistName": "The Weeknd",
+    "releaseDate": "2020-03-20",
+    "isrc": "USUG12000654",
+    "contentRating": "explicit",
+    "durationInMillis": 247192,
+    "trackNumber": 5,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/09/d3/cf/09d3cf14-ee50-5897-4cf2-37f3c636a7a7/mzaf_14064886006160302857.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    }
+   }
+  },
+  {
+   "id": "1499378596",
+   "type": "songs",
+   "href": "/v1/catalog/us/songs/1499378596",
+   "attributes": {
+    "name": "Escape From LA",
+    "artistName": "The Weeknd",
+    "albumName": "After Hours",
+    "albumArtistName": "The Weeknd",
+    "releaseDate": "2020-03-20",
+    "isrc": "USUG12000655",
+    "contentRating": "explicit",
+    "durationInMillis": 355960,
+    "trackNumber": 6,
+    "discNumber": 1,
+    "previews": [
+     {
+      "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4f/7d/36/4f7d366b-7f95-ebfd-738f-e7dddc5b1f14/mzaf_16501325804960153075.plus.aac.ep.m4a"
+     }
+    ],
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    }
+   }
+  }
+ ],
+ "next": "/v1/catalog/us/albums/1499378108/tracks?offset=6"
+}

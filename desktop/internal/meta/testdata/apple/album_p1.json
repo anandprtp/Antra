@@ -1,0 +1,108 @@
+{
+ "data": [
+  {
+   "id": "1499378108",
+   "type": "albums",
+   "attributes": {
+    "name": "After Hours",
+    "artistName": "The Weeknd",
+    "releaseDate": "2020-03-20",
+    "contentRating": "explicit",
+    "artwork": {
+     "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/{w}x{h}bb.jpg",
+     "width": 3000,
+     "height": 3000
+    },
+    "previews": []
+   },
+   "relationships": {
+    "tracks": {
+     "data": [
+      {
+       "id": "1499378115",
+       "type": "songs",
+       "href": "/v1/catalog/us/songs/1499378115",
+       "attributes": {
+        "name": "Alone Again",
+        "artistName": "The Weeknd",
+        "albumName": "After Hours",
+        "albumArtistName": "The Weeknd",
+        "releaseDate": "2020-03-20",
+        "isrc": "USUG12000650",
+        "contentRating": "explicit",
+        "durationInMillis": 250057,
+        "trackNumber": 1,
+        "discNumber": 1,
+        "previews": [
+         {
+          "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8e/79/7e/8e797e28-7625-fafe-46e3-4062d314e9a9/mzaf_13817220897482587889.plus.aac.ep.m4a"
+         }
+        ],
+        "artwork": {
+         "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/{w}x{h}bb.jpg",
+         "width": 3000,
+         "height": 3000
+        }
+       }
+      },
+      {
+       "id": "1499378125",
+       "type": "songs",
+       "href": "/v1/catalog/us/songs/1499378125",
+       "attributes": {
+        "name": "Too Late",
+        "artistName": "The Weeknd",
+        "albumName": "After Hours",
+        "albumArtistName": "The Weeknd",
+        "releaseDate": "2020-03-20",
+        "isrc": "USUG12000651",
+        "contentRating": "explicit",
+        "durationInMillis": 239980,
+        "trackNumber": 2,
+        "discNumber": 1,
+        "previews": [
+         {
+          "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7f/13/d5/7f13d537-0f70-38b4-ed4e-1fe3e4ea0fb3/mzaf_13624255374154225025.plus.aac.ep.m4a"
+         }
+        ],
+        "artwork": {
+         "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/{w}x{h}bb.jpg",
+         "width": 3000,
+         "height": 3000
+        }
+       }
+      },
+      {
+       "id": "1499378134",
+       "type": "songs",
+       "href": "/v1/catalog/us/songs/1499378134",
+       "attributes": {
+        "name": "Hardest To Love",
+        "artistName": "The Weeknd",
+        "albumName": "After Hours",
+        "albumArtistName": "The Weeknd",
+        "releaseDate": "2020-03-20",
+        "isrc": "USUG12000652",
+        "contentRating": "explicit",
+        "durationInMillis": 211402,
+        "trackNumber": 3,
+        "discNumber": 1,
+        "previews": [
+         {
+          "url": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b6/2d/b4/b62db44d-5083-9a69-c368-082c9c0661a5/mzaf_8635125480977534848.plus.aac.ep.m4a"
+         }
+        ],
+        "artwork": {
+         "url": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/{w}x{h}bb.jpg",
+         "width": 3000,
+         "height": 3000
+        }
+       }
+      }
+     ],
+     "next": "/v1/catalog/us/albums/1499378108/tracks?offset=3"
+    }
+   }
+  }
+ ]
+}
