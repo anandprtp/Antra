@@ -1,0 +1,76 @@
+{
+ "data": {
+  "albumUnion": {
+   "__typename": "Album",
+   "name": "Scorpion",
+   "uri": "spotify:album:1ATL5GLyefJaxhQzSPVrLX",
+   "type": "ALBUM",
+   "date": {
+    "isoString": "2018-06-29T00:00:00Z",
+    "precision": "DAY"
+   },
+   "artists": {
+    "items": [
+     {
+      "profile": {
+       "name": "Drake"
+      },
+      "uri": "spotify:artist:3TVXtAsR1Inumwj472S9r4"
+     }
+    ]
+   },
+   "coverArt": {
+    "sources": [
+     {
+      "height": 300,
+      "url": "https://i.scdn.co/image/ab67616d00001e02f907de96b9a4fbc04accc0d5",
+      "width": 300
+     },
+     {
+      "height": 64,
+      "url": "https://i.scdn.co/image/ab67616d00004851f907de96b9a4fbc04accc0d5",
+      "width": 64
+     },
+     {
+      "height": 640,
+      "url": "https://i.scdn.co/image/ab67616d0000b273f907de96b9a4fbc04accc0d5",
+      "width": 640
+     }
+    ]
+   },
+   "tracksV2": {
+    "items": [
+     {
+      "track": {
+       "artists": {
+        "items": [
+         {
+          "profile": {
+           "name": "Drake"
+          },
+          "uri": "spotify:artist:3TVXtAsR1Inumwj472S9r4"
+         }
+        ]
+       },
+       "contentRating": {
+        "label": "EXPLICIT"
+       },
+       "discNumber": 1,
+       "duration": {
+        "totalMilliseconds": 136186
+       },
+       "name": "Survival",
+       "playability": {
+        "playable": true
+       },
+       "trackNumber": 1,
+       "uri": "spotify:track:2yg9UN4eo5eMVJ7OB4RWj3"
+      },
+      "uid": "d2a4e6424978be3e19ea"
+     }
+    ],
+    "totalCount": 25
+   }
+  }
+ }
+}

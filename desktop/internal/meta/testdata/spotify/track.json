@@ -1,0 +1,59 @@
+{
+ "data": {
+  "trackUnion": {
+   "__typename": "Track",
+   "contentRating": {
+    "label": "NONE"
+   },
+   "duration": {
+    "totalMilliseconds": 65314
+   },
+   "id": "6rqhFgbbKwnb9MLmUQDhG6",
+   "name": "Speak To Me - 2011 Remastered Version",
+   "trackNumber": 1,
+   "uri": "spotify:track:6rqhFgbbKwnb9MLmUQDhG6",
+   "firstArtist": {
+    "items": [
+     {
+      "profile": {
+       "name": "Pink Floyd"
+      },
+      "uri": "spotify:artist:0k17h0D3J5VfsdmQ1iZtE9"
+     }
+    ]
+   },
+   "otherArtists": {
+    "items": []
+   },
+   "albumOfTrack": {
+    "name": "The Dark Side Of The Moon (2011 Remastered Version)",
+    "uri": "spotify:album:3a0UOgDWw2pTajw85QPMiz",
+    "date": {
+     "isoString": "1973-03-16T00:00:00Z",
+     "precision": "DAY",
+     "year": 1973
+    },
+    "type": "ALBUM",
+    "coverArt": {
+     "sources": [
+      {
+       "height": 300,
+       "url": "https://i.scdn.co/image/ab67616d00001e0205d4eec40a828850aa8cd2f7",
+       "width": 300
+      },
+      {
+       "height": 64,
+       "url": "https://i.scdn.co/image/ab67616d0000485105d4eec40a828850aa8cd2f7",
+       "width": 64
+      },
+      {
+       "height": 640,
+       "url": "https://i.scdn.co/image/ab67616d0000b27305d4eec40a828850aa8cd2f7",
+       "width": 640
+      }
+     ]
+    }
+   }
+  }
+ }
+}

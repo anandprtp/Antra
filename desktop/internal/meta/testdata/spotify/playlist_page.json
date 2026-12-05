@@ -1,0 +1,165 @@
+{
+ "data": {
+  "playlistV2": {
+   "name": "Top 50 - Global",
+   "uri": "spotify:playlist:37i9dQZEVXbMDoHDwVN2tF",
+   "ownerV2": {
+    "data": {
+     "__typename": "User",
+     "name": "Spotify",
+     "username": "spotify"
+    }
+   },
+   "images": {
+    "items": [
+     {
+      "sources": [
+       {
+        "height": 60,
+        "url": "https://mosaic.scdn.co/60/abc",
+        "width": 60
+       },
+       {
+        "height": 640,
+        "url": "https://mosaic.scdn.co/640/abc",
+        "width": 640
+       },
+       {
+        "height": 300,
+        "url": "https://mosaic.scdn.co/300/abc",
+        "width": 300
+       }
+      ]
+     }
+    ]
+   },
+   "content": {
+    "items": [
+     {
+      "itemV2": {
+       "__typename": "TrackResponseWrapper",
+       "data": {
+        "__typename": "Track",
+        "contentRating": {
+         "label": "NONE"
+        },
+        "discNumber": 1,
+        "trackDuration": {
+         "totalMilliseconds": 241562
+        },
+        "name": "All I Want for Christmas Is You",
+        "trackNumber": 2,
+        "uri": "spotify:track:0bYg9bo50gSsH3LtXe2SQn",
+        "artists": {
+         "items": [
+          {
+           "profile": {
+            "name": "Mariah Carey"
+           },
+           "uri": "spotify:artist:4iHNK0tOyZPYnBU7nGAgpQ"
+          }
+         ]
+        },
+        "albumOfTrack": {
+         "name": "Merry Christmas",
+         "uri": "spotify:album:61ulfFSmmxMhc2wCdmdMkN",
+         "artists": {
+          "items": [
+           {
+            "profile": {
+             "name": "Mariah Carey"
+            },
+            "uri": "spotify:artist:4iHNK0tOyZPYnBU7nGAgpQ"
+           }
+          ]
+         },
+         "coverArt": {
+          "sources": [
+           {
+            "height": 300,
+            "url": "https://i.scdn.co/image/ab67616d00001e02c0862332847213b151ffab31",
+            "width": 300
+           },
+           {
+            "height": 64,
+            "url": "https://i.scdn.co/image/ab67616d00004851c0862332847213b151ffab31",
+            "width": 64
+           },
+           {
+            "height": 640,
+            "url": "https://i.scdn.co/image/ab67616d0000b273c0862332847213b151ffab31",
+            "width": 640
+           }
+          ]
+         }
+        }
+       }
+      }
+     },
+     {
+      "itemV2": {
+       "__typename": "TrackResponseWrapper",
+       "data": {
+        "__typename": "Track",
+        "contentRating": {
+         "label": "NONE"
+        },
+        "discNumber": 1,
+        "trackDuration": {
+         "totalMilliseconds": 262960
+        },
+        "name": "Last Christmas",
+        "trackNumber": 1,
+        "uri": "spotify:track:2FRnf9qhLbvw8fu4IBXx78",
+        "artists": {
+         "items": [
+          {
+           "profile": {
+            "name": "Wham!"
+           },
+           "uri": "spotify:artist:5lpH0xAS4fVfLkACg9DAuM"
+          }
+         ]
+        },
+        "albumOfTrack": {
+         "name": "LAST CHRISTMAS",
+         "uri": "spotify:album:6egzU9NKfora01qaNbvwfZ",
+         "artists": {
+          "items": [
+           {
+            "profile": {
+             "name": "Wham!"
+            },
+            "uri": "spotify:artist:5lpH0xAS4fVfLkACg9DAuM"
+           }
+          ]
+         },
+         "coverArt": {
+          "sources": [
+           {
+            "height": 300,
+            "url": "https://i.scdn.co/image/ab67616d00001e02f2d2adaa21ad616df6241e7d",
+            "width": 300
+           },
+           {
+            "height": 64,
+            "url": "https://i.scdn.co/image/ab67616d00004851f2d2adaa21ad616df6241e7d",
+            "width": 64
+           },
+           {
+            "height": 640,
+            "url": "https://i.scdn.co/image/ab67616d0000b273f2d2adaa21ad616df6241e7d",
+            "width": 640
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    ],
+    "totalCount": 50
+   }
+  }
+ }
+}
