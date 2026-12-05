@@ -109,3 +109,45 @@ func TestPick(t *testing.T) {
 		t.Fatal("strict should reject")
 	}
 }
+
+func TestQueryTitleVersion(t *testing.T) {
+	art := []string{"Band"}
+	sc := func(title, version, cand string) float64 {
+		return Score(meta.Track{Title: title, Version: version, Artists: art}, Candidate{Title: cand, Artists: art})
+	}
+	for _, v := range []string{"(Live)", "Live"} {
+		if got := sc("Song (Live)", v, "Song (Live)"); got != 1 {
+			t.Errorf("title already has version, Version %q: live candidate %.3f", v, got)
+		}
+	}
+	if got := sc("Song", "Live", "Song (Live)"); got != 1 {
+		t.Errorf("Song+Live vs live: %.3f", got)
+	}
+	if got := sc("Song", "Live", "Song"); got > 0.40 {
+		t.Errorf("Song+Live vs studio: %.3f", got)
+	}
+	if got := sc("Alive", "Live", "Alive (Live)"); got < 0.95 {
+		t.Errorf("Alive+Live vs live: %.3f", got)
+	}
+	if got := sc("Alive", "Live", "Alive"); got > 0.40 {
+		t.Errorf("Alive+Live vs studio: %.3f", got)
+	}
+	if got := sc("Song", "", "Song"); got != 1 {
+		t.Errorf("empty version: %.3f", got)
+	}
+}
+
+func TestPickMore(t *testing.T) {
+	tr := meta.Track{Title: "Blue Sky", Artists: []string{"Band"}, DurationMs: 200000, Explicit: bp(true)}
+	clip := cand("Blue Sky", "Band", 45000, nil)
+	ok := cand("Blue Sky", "Band", 200000, nil)
+	if i, found := Pick(tr, []Candidate{clip, ok}, Opts{}); !found || i != 1 {
+		t.Fatalf("severe mismatch must lose to the valid one, got %d %v", i, found)
+	}
+	// unknown explicitness is not clean: no penalty, so the nearer duration still wins the tie
+	unk := cand("Blue Sky", "Band", 200000, nil)
+	expl := cand("Blue Sky", "Band", 203000, bp(true))
+	if i, _ := Pick(tr, []Candidate{expl, unk}, Opts{PreferExplicit: true}); i != 1 {
+		t.Fatalf("nil Explicit must not be penalised, got %d", i)
+	}
+}

@@ -418,12 +418,22 @@ func scoreSimilarity(qTitle string, qArtists []string, rTitle, rArtist string) f
 	return capped(composite)
 }
 
+// words lowercases and reduces s to space-separated word runs (keeps
+// parenthetical text, unlike normalize).
+func words(s string) string {
+	s = nonWordRe.ReplaceAllString(strings.ToLower(s), " ")
+	return strings.TrimSpace(spacesRe.ReplaceAllString(s, " "))
+}
+
 // queryTitle joins Deezer's title and version the way catalogues print it.
+// The version is added unless the title already carries it as whole words
+// ("Alive" does not contain "Live"); brackets around the version are optional.
 func queryTitle(t meta.Track) string {
-	if t.Version != "" && !strings.Contains(strings.ToLower(t.Title), strings.ToLower(t.Version)) {
-		return t.Title + " (" + t.Version + ")"
+	v := strings.TrimSpace(strings.Trim(strings.TrimSpace(t.Version), "()[]"))
+	if v == "" || strings.Contains(" "+words(t.Title)+" ", " "+words(v)+" ") {
+		return t.Title
 	}
-	return t.Title
+	return t.Title + " (" + v + ")"
 }
 
 func queryArtists(t meta.Track) []string {
