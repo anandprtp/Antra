@@ -27,6 +27,10 @@ func TestParse(t *testing.T) {
 		{"https://music.amazon.com/albums/B00122DF16", Amazon, Album, "B00122DF16", "com"},
 		{"https://music.amazon.co.uk/tracks/B002CO12RW", Amazon, Track, "B002CO12RW", "co.uk"},
 		{"https://music.amazon.de/playlists/B07ABCDEFG", Amazon, Playlist, "B07ABCDEFG", "de"},
+		{"https://music.amazon.com/albums/B00122DF16?trackAsin=B00122ERNQ", Amazon, Track, "B00122ERNQ", "com"},
+		{"https://tidal.com/album/467147020/track/99", Tidal, Album, "467147020", ""},
+		{"https://tidal.com/album/123/456", Tidal, Album, "456", ""},
+		{"https://soundcloud.com/büro-x/straße-1", SoundCloud, Track, "büro-x/straße-1", ""},
 		{"https://tidal.com/browse/album/467147020", Tidal, Album, "467147020", ""},
 		{"https://tidal.com/album/a-couple-minutes-a-colors-show/467147020", Tidal, Album, "467147020", ""},
 		{"https://listen.tidal.com/track/86902347", Tidal, Track, "86902347", ""},
@@ -172,5 +176,47 @@ func TestResolveAllowList(t *testing.T) {
 	d, _ := Parse("https://www.deezer.com/track/5")
 	if got, err := Resolve(context.Background(), &http.Client{Transport: &fakeNet{hits: map[string]int{}}}, d); err != nil || got != d {
 		t.Fatalf("passthrough: %+v %v", got, err)
+	}
+}
+
+func TestResolveEveryShortHost(t *testing.T) {
+	cases := []struct{ short, final string }{
+		{"https://link.deezer.com/s/a", "https://www.deezer.com/track/1"},
+		{"https://deezer.page.link/a", "https://www.deezer.com/track/1"},
+		{"https://spotify.link/a", "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"},
+		{"https://on.soundcloud.com/a", "https://soundcloud.com/u/t"},
+		{"https://tidal.link/a", "https://tidal.com/track/1"},
+		{"https://amzn.to/a", "https://music.amazon.com/tracks/B002CO12RW"},
+	}
+	for _, c := range cases {
+		f := &fakeNet{redirects: map[string]string{c.short: c.final}, hits: map[string]int{}}
+		l, _ := Parse(c.short)
+		got, err := Resolve(context.Background(), &http.Client{Transport: f}, l)
+		if err != nil || got.Kind != Track || got.Raw != c.short {
+			t.Errorf("%s: %+v %v", c.short, got, err)
+		}
+	}
+	// spotify.link -> spotify.app.link -> open.spotify.com
+	f := &fakeNet{redirects: map[string]string{
+		"https://spotify.link/a":     "https://spotify.app.link/b",
+		"https://spotify.app.link/b": "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+	}, hits: map[string]int{}}
+	l, _ := Parse("https://spotify.link/a")
+	if got, err := Resolve(context.Background(), &http.Client{Transport: f}, l); err != nil || got.ID != "4uLU6hMCjMI75M1A2tKUQC" {
+		t.Fatalf("two-step: %+v %v", got, err)
+	}
+	// https -> http downgrade refused
+	f = &fakeNet{redirects: map[string]string{"https://link.deezer.com/s/a": "http://www.deezer.com/track/1"}, hits: map[string]int{}}
+	l, _ = Parse("https://link.deezer.com/s/a")
+	if _, err := Resolve(context.Background(), &http.Client{Transport: f}, l); err == nil {
+		t.Fatal("downgrade should be refused")
+	}
+}
+
+func TestSplitJunkPerLine(t *testing.T) {
+	long := strings.Repeat("x", 200)
+	_, junk := Split("foo bar baz\n" + long)
+	if len(junk) != 2 || len([]rune(junk[1])) > 83 {
+		t.Fatalf("junk=%q", junk)
 	}
 }

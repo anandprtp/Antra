@@ -55,6 +55,7 @@ var (
 	reUUID   = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 	reAppleP = regexp.MustCompile(`^pl\.[A-Za-z0-9]+$`)
 	reSlug   = regexp.MustCompile(`^[A-Za-z0-9_.~-]+$`)
+	reSCSlug = regexp.MustCompile(`^[\p{L}\p{N}_.~-]+$`)
 	reCC     = regexp.MustCompile(`^[a-z]{2}$`)
 	reLang   = regexp.MustCompile(`^[a-z]{2}(-[a-z]{2})?$`)
 	reYT     = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -79,9 +80,7 @@ var shortHosts = map[string]Service{
 	"link.deezer.com": Deezer, "deezer.page.link": Deezer, "spotify.link": Spotify,
 	"on.soundcloud.com": SoundCloud, "tidal.link": Tidal, "amzn.to": Amazon,
 }
-var shortExtra = map[Service][]string{
-	Spotify: {"spotify.app.link"}, Amazon: {}, Deezer: {}, SoundCloud: {}, Tidal: {},
-}
+var shortExtra = map[Service][]string{Spotify: {"spotify.app.link"}}
 
 func hostIs(svc Service, h string) bool {
 	for _, x := range hosts[svc] {
@@ -100,8 +99,9 @@ func amazonRegion(h string) string {
 }
 
 // hopAllowed reports whether a redirect may visit h, given the service of the first host.
-func hopAllowed(svc Service, h string) bool {
-	if hostIs(svc, h) || shortHosts[h] == svc {
+// intermediate reports a short or interstitial host that is followed without parsing.
+func intermediate(svc Service, h string) bool {
+	if shortHosts[h] == svc {
 		return true
 	}
 	for _, x := range shortExtra[svc] {
@@ -110,6 +110,10 @@ func hopAllowed(svc Service, h string) bool {
 		}
 	}
 	return false
+}
+
+func hopAllowed(svc Service, h string) bool {
+	return hostIs(svc, h) || intermediate(svc, h)
 }
 
 func unsupported(raw string, svc Service, note string) Link {
@@ -143,7 +147,7 @@ func Parse(raw string) (Link, error) {
 	case hostIs(Apple, h):
 		return parseApple(raw, segs, u.Query())
 	case hostIs(Amazon, h):
-		return parseAmazon(raw, amazonRegion(h), segs)
+		return parseAmazon(raw, amazonRegion(h), segs, u.Query())
 	case hostIs(Tidal, h):
 		return parseTidal(raw, segs)
 	case hostIs(Qobuz, h):
@@ -248,7 +252,7 @@ func parseApple(raw string, segs []string, q url.Values) (Link, error) {
 	return Link{}, errors.New("unrecognised Apple Music link")
 }
 
-func parseAmazon(raw, region string, segs []string) (Link, error) {
+func parseAmazon(raw, region string, segs []string, q url.Values) (Link, error) {
 	if len(segs) == 0 {
 		return Link{}, errors.New("no Amazon Music path")
 	}
@@ -265,6 +269,12 @@ func parseAmazon(raw, region string, segs []string) (Link, error) {
 	}
 	if len(segs) < 2 || !reAlnum.MatchString(segs[1]) {
 		return Link{}, errors.New("missing or bad Amazon id")
+	}
+	if t := q.Get("trackAsin"); k == Album && t != "" {
+		if !reAlnum.MatchString(t) {
+			return Link{}, errors.New("bad Amazon track id")
+		}
+		return Link{Raw: raw, Service: Amazon, Kind: Track, ID: t, Region: region}, nil
 	}
 	return Link{Raw: raw, Service: Amazon, Kind: k, ID: segs[1], Region: region}, nil
 }
@@ -287,12 +297,16 @@ func parseTidal(raw string, segs []string) (Link, error) {
 		return reNum.MatchString(s)
 	}
 	// an optional name segment may sit between the kind and the id (TIDAL-URL-1)
+	id := ""
 	for _, i := range []int{1, 2} {
 		if i < len(segs) && ok(segs[i]) {
-			return Link{Raw: raw, Service: Tidal, Kind: k, ID: segs[i]}, nil
+			id = segs[i] // when both are ids, the last wins
 		}
 	}
-	return Link{}, errors.New("missing or bad Tidal id")
+	if id == "" {
+		return Link{}, errors.New("missing or bad Tidal id")
+	}
+	return Link{Raw: raw, Service: Tidal, Kind: k, ID: id}, nil
 }
 
 func parseQobuz(raw, host string, segs []string) (Link, error) {
@@ -344,7 +358,7 @@ func parseSoundCloud(raw string, segs []string) (Link, error) {
 		return Link{}, errors.New("not a SoundCloud track or set")
 	}
 	for _, s := range segs {
-		if !reSlug.MatchString(s) {
+		if !reSCSlug.MatchString(s) {
 			return Link{}, errors.New("bad SoundCloud path")
 		}
 	}
@@ -387,29 +401,41 @@ func parseYT(raw string, u *url.URL) (Link, error) {
 func Split(text string) (links []Link, junk []string) {
 	seen := map[string]bool{}
 	capped := false
-	for _, tok := range strings.Fields(text) {
-		tok = strings.Trim(tok, "<>\"'(),;")
-		l, err := Parse(tok)
-		if err != nil {
-			junk = append(junk, tok+": "+err.Error())
-			continue
-		}
-		key := string(l.Service) + "|" + string(l.Kind) + "|" + l.ID
-		if l.ID == "" { // short or unsupported links have no id: tell them apart by text
-			key += "|" + l.Raw
-		}
-		if seen[key] {
-			continue
-		}
-		if len(links) >= MaxLinks {
-			if !capped {
-				junk = append(junk, fmt.Sprintf("more than %d links: the rest were ignored", MaxLinks))
-				capped = true
+	for _, line := range strings.Split(text, "\n") {
+		var bad string
+		for _, tok := range strings.Fields(line) {
+			tok = strings.Trim(tok, "<>\"'(),;")
+			l, err := Parse(tok)
+			if err != nil {
+				if bad == "" {
+					bad = err.Error()
+				}
+				continue
 			}
-			continue
+			key := string(l.Service) + "|" + string(l.Kind) + "|" + l.ID
+			if l.ID == "" { // short or unsupported links have no id: tell them apart by text
+				key += "|" + l.Raw
+			}
+			if seen[key] {
+				continue
+			}
+			if len(links) >= MaxLinks {
+				if !capped {
+					junk = append(junk, fmt.Sprintf("more than %d links: the rest were ignored", MaxLinks))
+					capped = true
+				}
+				continue
+			}
+			seen[key] = true
+			links = append(links, l)
 		}
-		seen[key] = true
-		links = append(links, l)
+		if bad != "" {
+			m := strings.TrimSpace(line) + ": " + bad
+			if r := []rune(m); len(r) > 80 {
+				m = string(r[:80]) + "..."
+			}
+			junk = append(junk, m)
+		}
 	}
 	return links, junk
 }
@@ -461,14 +487,20 @@ func Resolve(ctx context.Context, c *http.Client, l Link) (Link, error) {
 		if err != nil {
 			return l, errShort
 		}
-		if !hopAllowed(svc, strings.ToLower(next.Hostname())) || next.User != nil {
+		nh := strings.ToLower(next.Hostname())
+		if !hopAllowed(svc, nh) || next.User != nil || (cur.Scheme == "https" && next.Scheme != "https") {
 			return l, errShort
+		}
+		if intermediate(svc, nh) {
+			cur = next
+			continue
 		}
 		r, err := Parse(next.String())
 		if err != nil {
 			return l, err
 		}
 		if r.Kind != "" {
+			r.Raw = l.Raw
 			return r, nil
 		}
 		cur = next
