@@ -1,0 +1,75 @@
+{
+ "total": 71,
+ "start": 1,
+ "results": [
+  {
+   "id": "aRZbUYD7",
+   "title": "Tum Hi Ho",
+   "subtitle": "Mithoon, Arijit Singh ft. Priyanshi Srivastava - Aashiqui 2",
+   "image": "https://c.saavncdn.com/430/Aashiqui-2-Hindi-2013-150x150.jpg",
+   "more_info": {
+    "duration": "262",
+    "encrypted_media_url": "jIlc5gUQ69vv1/IMvhBo6/3hAbYmRas2STbLxRFZftwcO7UvWvBrag==",
+    "artistMap": {
+     "primary_artists": [
+      {
+       "name": "Mithoon"
+      },
+      {
+       "name": "Arijit Singh"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "Bt07_OpM",
+   "title": "Tum Hi Ho (From &quot;Aashiqui 2&quot;)",
+   "subtitle": "Arijit Singh, Mithoon - Best Of Arijit Singh - Collection Of Romantic Songs",
+   "image": "https://c.saavncdn.com/840/Best-Of-Arijit-Singh-Collection-Of-Romantic-Songs-Hindi-2025-20251203161112-150x150.jpg",
+   "more_info": {
+    "duration": "261",
+    "encrypted_media_url": "jIlc5gUQ69vv1/IMvhBo67MWLYP2ewPuXjp+8Ys6qJQcO7UvWvBrag==",
+    "artistMap": {
+     "primary_artists": [
+      {
+       "name": "Arijit Singh"
+      },
+      {
+       "name": "Mithoon"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "yXCLyL-9",
+   "title": "Tum Hi Ho (From &quot;Aashiqui 2&quot;)",
+   "subtitle": "Mithoon, Arijit Singh - World Music Day - Best Of Bollywood Hits",
+   "image": "https://c.saavncdn.com/179/World-Music-Day-Best-Of-Bollywood-Hits-Hindi-2026-20260622111029-150x150.jpg",
+   "more_info": {
+    "duration": "261",
+    "encrypted_media_url": "jIlc5gUQ69vv1/IMvhBo6+A3NhbYB7LbbpBl0v6GdXUcO7UvWvBrag==",
+    "artistMap": {
+     "primary_artists": [
+      {
+       "name": "Mithoon"
+      },
+      {
+       "name": "Arijit Singh"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "nodur",
+   "title": "Tum Hi Ho",
+   "subtitle": "Someone",
+   "more_info": {
+    "duration": "",
+    "encrypted_media_url": ""
+   }
+  }
+ ]
+}

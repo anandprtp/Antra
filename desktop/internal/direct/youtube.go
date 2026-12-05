@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -57,14 +56,8 @@ func NewYouTube() *YouTube {
 		SearchURL:  "https://music.youtube.com/youtubei/v1/search?prettyPrint=false",
 		PlayerURL:  "https://music.youtube.com/youtubei/v1/player?key=" + itKey,
 		VisitorURL: "https://www.youtube.com/sw.js_data",
-		// no Client.Timeout: it would cut a slow 4 MiB body read; the context bounds the body
-		HTTP: &http.Client{Transport: &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
-			DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ResponseHeaderTimeout: 30 * time.Second,
-		}},
-		info: map[string]ytInfo{},
+		HTTP:       newHTTP(),
+		info:       map[string]ytInfo{},
 	}
 }
 

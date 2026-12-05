@@ -2,6 +2,11 @@
 package direct
 
 import (
+	"fmt"
+	"net"
+	"net/http"
+	"time"
+
 	"context"
 
 	"github.com/anandprtp/Antra/desktop/internal/format"
@@ -23,4 +28,51 @@ type Source interface {
 	Name() string
 	Search(ctx context.Context, t meta.Track, f format.Format) ([]Result, error)
 	Open(ctx context.Context, r Result, from int64) (*freelane.Stream, error)
+}
+
+// newHTTP is the client every direct source uses. No Client.Timeout: it would cut a slow
+// body read; JSON calls bound themselves with a context and reads with the job's context.
+func newHTTP() *http.Client {
+	return &http.Client{Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+	}}
+}
+
+// getRange GETs url from byte from. A 200 to a ranged request is the whole file (Start 0, like the
+// gateway client); a 206 must start where asked; a 416 is a BadRangeError.
+func getRange(ctx context.Context, c *http.Client, url string, from int64) (*freelane.Stream, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	if from > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	st := &freelane.Stream{Body: resp.Body, Status: resp.StatusCode, ContentType: resp.Header.Get("Content-Type"), Total: resp.ContentLength}
+	switch resp.StatusCode {
+	case 200:
+	case 206:
+		var a, b, total int64
+		if _, err := fmt.Sscanf(resp.Header.Get("Content-Range"), "bytes %d-%d/%d", &a, &b, &total); err != nil || a != from {
+			resp.Body.Close()
+			return nil, fmt.Errorf("media: Content-Range %q does not start at %d", resp.Header.Get("Content-Range"), from)
+		}
+		st.Start, st.Total = a, total
+	case 416:
+		resp.Body.Close()
+		var size int64
+		fmt.Sscanf(resp.Header.Get("Content-Range"), "bytes */%d", &size)
+		return nil, &freelane.BadRangeError{Size: size}
+	default:
+		resp.Body.Close()
+		return nil, fmt.Errorf("media: HTTP %d", resp.StatusCode)
+	}
+	return st, nil
 }

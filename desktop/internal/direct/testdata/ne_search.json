@@ -1,0 +1,66 @@
+{
+ "code": 0,
+ "data": {
+  "list": [
+   {
+    "id": 347230,
+    "name": "Tum Hi Ho",
+    "artist": "Arijit Singh/Mithoon",
+    "album_name": "Aashiqui 2",
+    "duration": 262,
+    "pic_url": "https://p1.music.126.net/x.jpg",
+    "time": 1700000000,
+    "sign": "s1",
+    "minfo": [
+     {
+      "format": "mp3",
+      "bitrate": 320
+     },
+     {
+      "format": "flac",
+      "bitrate": 2000
+     }
+    ]
+   },
+   {
+    "id": 1,
+    "name": "Tum Hi Ho",
+    "artist": "Fan Cover",
+    "album_name": "",
+    "duration": 58,
+    "time": 1700000000,
+    "sign": "s2",
+    "minfo": [
+     {
+      "format": "flac",
+      "bitrate": 2000
+     }
+    ]
+   },
+   {
+    "id": 2,
+    "name": "Tum Hi Ho (Live)",
+    "artist": "Arijit Singh",
+    "album_name": "",
+    "duration": 0,
+    "time": 1700000000,
+    "sign": "s3",
+    "minfo": [
+     {
+      "format": "mp3",
+      "bitrate": 128
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "name": "No formats",
+    "artist": "X",
+    "duration": 262,
+    "time": 1,
+    "sign": "s4",
+    "minfo": []
+   }
+  ]
+ }
+}
