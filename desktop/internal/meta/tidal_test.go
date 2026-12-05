@@ -214,3 +214,23 @@ func TestTidalNoTokenFailsClearly(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTidalMidWalkFailureKeepsEarlierPages(t *testing.T) {
+	base := &tidalServer{perPage: 2, n: 5}
+	h := base.handler(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("offset") == "2" {
+			w.WriteHeader(500)
+			return
+		}
+		h(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	r, err := Tidal{Base: srv.URL, Token: "x"}.Load(context.Background(), links.Link{Service: links.Tidal, Kind: links.Album, ID: "86697482"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Tracks) != 2 || !r.Truncated || !strings.Contains(r.Note, "tidal") {
+		t.Fatalf("n=%d trunc=%v note=%q", len(r.Tracks), r.Truncated, r.Note)
+	}
+}

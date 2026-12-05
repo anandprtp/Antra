@@ -113,10 +113,23 @@ func (q Qobuz) web() string {
 func (q Qobuz) appID(ctx context.Context, force bool) (string, error) {
 	web := q.web()
 	qobuzIDs.Lock()
-	defer qobuzIDs.Unlock()
-	if c, ok := qobuzIDs.m[web]; ok && !force && time.Since(c.at) < qobuzAppIDTTL {
+	c, ok := qobuzIDs.m[web]
+	qobuzIDs.Unlock()
+	if ok && !force && time.Since(c.at) < qobuzAppIDTTL {
 		return c.id, nil
 	}
+	// fetched outside the lock; a duplicate concurrent fetch is harmless
+	id, err := q.scrapeAppID(ctx, web)
+	if err != nil {
+		return "", err
+	}
+	qobuzIDs.Lock()
+	qobuzIDs.m[web] = qobuzID{id, time.Now()}
+	qobuzIDs.Unlock()
+	return id, nil
+}
+
+func (q Qobuz) scrapeAppID(ctx context.Context, web string) (string, error) {
 	status, shell, err := fetch(ctx, q.client(), http.MethodGet, web+"/track/1", nil, nil)
 	if err != nil {
 		return "", fmt.Errorf("qobuz: %w", err)
@@ -133,7 +146,7 @@ func (q Qobuz) appID(ctx context.Context, force bool) (string, error) {
 		return "", fmt.Errorf("qobuz: %w", err)
 	}
 	ref, err := base.Parse(string(m[1]))
-	if err != nil || ref.Host != base.Host { // the bundle must come from the same origin
+	if err != nil || ref.Host != base.Host || ref.Scheme != base.Scheme { // same origin only
 		return "", fmt.Errorf("qobuz: unexpected script bundle location")
 	}
 	status, js, err := fetch(ctx, q.client(), http.MethodGet, ref.String(), nil, nil)
@@ -147,7 +160,6 @@ func (q Qobuz) appID(ctx context.Context, force bool) (string, error) {
 	if id == nil {
 		return "", fmt.Errorf("qobuz: app_id not found in the web bundle")
 	}
-	qobuzIDs.m[web] = qobuzID{string(id[1]), time.Now()}
 	return string(id[1]), nil
 }
 
@@ -239,11 +251,11 @@ func (q Qobuz) loadList(ctx context.Context, kind links.Kind, path string) (Rele
 	r := Release{Service: links.Qobuz, Kind: kind, Title: title, Artist: artist, ArtURL: art,
 		Date: head.ReleaseDateOriginal, Truncated: trunc, Note: note}
 	for _, it := range items {
-		var ctx *qobuzAlbum
+		var ah *qobuzAlbum
 		if kind == links.Album {
-			ctx = &head.qobuzAlbum
+			ah = &head.qobuzAlbum
 		}
-		r.Tracks = append(r.Tracks, qobuzToTrack(it, ctx))
+		r.Tracks = append(r.Tracks, qobuzToTrack(it, ah))
 	}
 	return r, nil
 }
@@ -259,7 +271,7 @@ func qobuzToTrack(d qobuzTrack, head *qobuzAlbum) Track {
 	t := Track{Title: d.Title, Artist: d.Performer.Name, DurationMs: d.Duration * 1000,
 		TrackNumber: d.TrackNumber, DiscNumber: d.MediaNumber, Explicit: d.ParentalWarning,
 		Source: "qobuz", ReleaseDate: datePart(d.ReleaseDateOriginal)}
-	if v := strings.TrimSpace(d.Version); v != "" && !strings.Contains(strings.ToLower(d.Title), strings.ToLower(v)) {
+	if v := strings.TrimSpace(d.Version); v != "" && !versionInTitle(d.Title, v) {
 		t.Version = v
 	}
 	if t.Artist != "" {
@@ -281,4 +293,16 @@ func qobuzToTrack(d qobuzTrack, head *qobuzAlbum) Track {
 		t.Year, _ = strconv.Atoi(t.ReleaseDate[:4])
 	}
 	return t
+}
+
+// versionInTitle reports whether v already ends the title as a word or in
+// brackets ("Song (Live)", "Song - Live"), so "Alive" does not swallow "Live".
+func versionInTitle(title, v string) bool {
+	t, v := strings.ToLower(strings.TrimSpace(title)), strings.ToLower(strings.TrimSpace(v))
+	for _, suf := range []string{"(" + v + ")", "[" + v + "]", " " + v} {
+		if strings.HasSuffix(t, suf) {
+			return true
+		}
+	}
+	return t == v
 }

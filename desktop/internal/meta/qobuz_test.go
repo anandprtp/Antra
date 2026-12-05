@@ -170,9 +170,12 @@ func TestQobuzAlbumTitlesKeepVersion(t *testing.T) {
 }
 
 func TestQobuzVersionAlreadyInTitleNotRepeated(t *testing.T) {
-	tr := qobuzToTrack(qobuzTrack{Title: "Song (Live)", Version: "Live"}, nil)
-	if tr.Version != "" {
-		t.Fatalf("version %q", tr.Version)
+	for _, c := range []struct{ title, v, want string }{
+		{"Song (Live)", "Live", ""}, {"Song - Live", "Live", ""}, {"Alive", "Live", "Live"}, {"Song", "Live", "Live"},
+	} {
+		if got := qobuzToTrack(qobuzTrack{Title: c.title, Version: c.v}, nil).Version; got != c.want {
+			t.Fatalf("%q+%q: version %q, want %q", c.title, c.v, got, c.want)
+		}
 	}
 }
 

@@ -11,6 +11,7 @@ import (
 // repeats the previous page's (a server ignoring offset), or a cap.
 func walkPages[T any](fetch func(offset int) ([]T, int, error), key func(T) string) (items []T, truncated bool, note string) {
 	var prevFirst string
+	havePrev := false
 	total := 0
 	for page := 0; ; page++ {
 		if page == maxPages {
@@ -23,11 +24,11 @@ func walkPages[T any](fetch func(offset int) ([]T, int, error), key func(T) stri
 		if len(got) == 0 {
 			break
 		}
-		if first := key(got[0]); first == prevFirst {
+		first := key(got[0])
+		if havePrev && first == prevFirst {
 			break
-		} else {
-			prevFirst = first
 		}
+		prevFirst, havePrev = first, true
 		items = append(items, got...)
 		if t > 0 {
 			total = t
