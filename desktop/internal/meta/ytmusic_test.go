@@ -212,3 +212,22 @@ func TestYTMusicNothingInAnswer(t *testing.T) {
 		t.Fatalf("empty answer = %+v, %v; want an error", r, err)
 	}
 }
+
+func TestYTMusicArtistRunWithoutText(t *testing.T) {
+	s := &ytServer{custom: func(w http.ResponseWriter, body map[string]any) bool {
+		fmt.Fprint(w, `{"contents":{"twoColumnBrowseResultsRenderer":{"secondaryContents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"navigationEndpoint":{"browseEndpoint":{"browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}}]}}}],"playlistItemData":{"videoId":"v1"}}}]}}]}}}}}`)
+		return true
+	}}
+	r, err := s.loader(t).Load(context.Background(), ytLink(links.Playlist, "PLx"))
+	if err != nil || len(r.Tracks) != 1 || r.Tracks[0].Title != "Song" {
+		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+func TestYTMusicPlaylistHeaderArt(t *testing.T) {
+	s := &ytServer{}
+	r, err := s.loader(t).Load(context.Background(), ytLink(links.Playlist, "PLrEnWoR732-BHrPp_Pm8_VleD68f9s14-"))
+	if err != nil || !strings.HasPrefix(r.ArtURL, "https://") {
+		t.Fatalf("%v art=%q", err, r.ArtURL)
+	}
+}

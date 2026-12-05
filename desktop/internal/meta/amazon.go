@@ -58,10 +58,36 @@ type ldArtist struct {
 	Name string `json:"name"`
 }
 
+// ldArtists is byArtist as schema.org allows it: one object or a list.
+type ldArtists []ldArtist
+
+func (a *ldArtists) UnmarshalJSON(b []byte) error {
+	var many []ldArtist
+	if json.Unmarshal(b, &many) != nil {
+		var one ldArtist
+		if err := json.Unmarshal(b, &one); err != nil {
+			return nil // unreadable credit = no artist, not a failed page
+		}
+		many = []ldArtist{one}
+	}
+	*a = many
+	return nil
+}
+
+func (a ldArtists) names() string {
+	var n []string
+	for _, x := range a {
+		if x.Name != "" {
+			n = append(n, x.Name)
+		}
+	}
+	return strings.Join(n, ", ")
+}
+
 type ldNode struct {
 	Type       string   `json:"@type"`
 	Name       string   `json:"name"`
-	ByArtist   ldArtist `json:"byArtist"`
+	ByArtist   ldArtists `json:"byArtist"`
 	InAlbum    ldArtist `json:"inAlbum"`
 	Date       string   `json:"datePublished"`
 	Duration   string   `json:"duration"`
@@ -134,7 +160,7 @@ func amzAlbum(doc, art string) (Release, error) {
 		return Release{}, fmt.Errorf("amazon: the album page has no track list (Amazon may have changed it)")
 	}
 	title := cleanAmzTitle(n.Name)
-	r := Release{Service: links.Amazon, Kind: links.Album, Title: title, Artist: n.ByArtist.Name, ArtURL: art, Date: datePart(n.Date)}
+	r := Release{Service: links.Amazon, Kind: links.Album, Title: title, Artist: n.ByArtist.names(), ArtURL: art, Date: datePart(n.Date)}
 	for i, it := range n.Tracks {
 		if strings.TrimSpace(it.Name) == "" {
 			continue
@@ -143,7 +169,7 @@ func amzAlbum(doc, art string) (Release, error) {
 			r.Truncated, r.Note = true, "limited to 5000 tracks"
 			break
 		}
-		tr := amzMakeTrack(it, title, n.ByArtist.Name, art, r.Date)
+		tr := amzMakeTrack(it, title, n.ByArtist.names(), art, r.Date)
 		tr.TrackNumber = it.Position
 		if tr.TrackNumber == 0 {
 			tr.TrackNumber = i + 1
@@ -161,12 +187,12 @@ func amzTrack(doc, art string) (Release, error) {
 	if !ok || strings.TrimSpace(n.Name) == "" {
 		return Release{}, fmt.Errorf("amazon: the track page has no track data (Amazon may have changed it)")
 	}
-	tr := amzMakeTrack(n, cleanAmzTitle(n.InAlbum.Name), n.ByArtist.Name, art, datePart(n.Date))
+	tr := amzMakeTrack(n, cleanAmzTitle(n.InAlbum.Name), n.ByArtist.names(), art, datePart(n.Date))
 	return Release{Service: links.Amazon, Kind: links.Track, Title: tr.Title, Artist: tr.Artist, ArtURL: art, Date: tr.ReleaseDate, Tracks: []Track{tr}}, nil
 }
 
 func amzMakeTrack(it ldNode, album, albumArtist, art, date string) Track {
-	artist := it.ByArtist.Name
+	artist := it.ByArtist.names()
 	if artist == "" {
 		artist = albumArtist
 	}

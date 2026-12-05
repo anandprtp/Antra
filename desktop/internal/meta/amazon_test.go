@@ -137,3 +137,11 @@ func TestAmazonPageURLUsesTheLinkRegion(t *testing.T) {
 		t.Fatalf("default region url = %s", got)
 	}
 }
+
+func TestAmazonByArtistArray(t *testing.T) {
+	doc := `<script type="application/ld+json">{"@type":"MusicAlbum","name":"A","byArtist":[{"name":"One"},{"name":"Two"}],"track":[{"@type":"MusicRecording","name":"S","duration":"PT1M","position":1}]}</script>`
+	r, err := amzAlbum(doc, "")
+	if err != nil || r.Artist != "One, Two" || r.Tracks[0].Artist != "One, Two" {
+		t.Fatalf("%v %+v", err, r)
+	}
+}

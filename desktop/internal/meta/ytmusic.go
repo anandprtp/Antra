@@ -209,7 +209,7 @@ func ytHeader(resp map[string]any) ytHead {
 		if k == "musicResponsiveHeaderRenderer" || k == "musicDetailHeaderRenderer" {
 			h.title = ytText(v["title"])
 			h.owner = ytText(v["straplineTextOne"])
-			h.art = ytArt(v["thumbnail"])
+			h.art = ytArt(dig(v, "thumbnail", "musicThumbnailRenderer"))
 			return h.title != ""
 		}
 		return false
@@ -314,8 +314,8 @@ func ytItemTrack(it map[string]any) (Track, bool) {
 	t := Track{Title: title, YouTubeID: id, Source: string(links.YouTubeMusic), ArtURL: ytArt(dig(it, "thumbnail", "musicThumbnailRenderer"))}
 	byline := col(1)
 	for _, r := range byline {
-		if ytPageType(r) == "MUSIC_PAGE_TYPE_ARTIST" {
-			t.Artists = append(t.Artists, r["text"].(string))
+		if txt, _ := r["text"].(string); txt != "" && ytPageType(r) == "MUSIC_PAGE_TYPE_ARTIST" {
+			t.Artists = append(t.Artists, txt)
 		}
 	}
 	ytFinishArtists(&t, byline)
