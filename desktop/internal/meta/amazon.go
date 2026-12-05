@@ -85,17 +85,17 @@ func (a ldArtists) names() string {
 }
 
 type ldNode struct {
-	Type       string   `json:"@type"`
-	Name       string   `json:"name"`
+	Type       string    `json:"@type"`
+	Name       string    `json:"name"`
 	ByArtist   ldArtists `json:"byArtist"`
-	InAlbum    ldArtist `json:"inAlbum"`
-	Date       string   `json:"datePublished"`
-	Duration   string   `json:"duration"`
-	ISRC       string   `json:"isrcCode"`
-	Position   int      `json:"position"`
-	Tracks     []ldNode `json:"track"`
-	NumTracks  int      `json:"numTracks"`
-	Identifier string   `json:"@id"`
+	InAlbum    ldArtist  `json:"inAlbum"`
+	Date       string    `json:"datePublished"`
+	Duration   string    `json:"duration"`
+	ISRC       string    `json:"isrcCode"`
+	Position   int       `json:"position"`
+	Tracks     []ldNode  `json:"track"`
+	NumTracks  int       `json:"numTracks"`
+	Identifier string    `json:"@id"`
 }
 
 // Load implements Loader.
