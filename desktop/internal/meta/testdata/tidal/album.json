@@ -1,0 +1,4 @@
+{"id": 86697482, "title": "Example Album", "duration": 1500, "numberOfTracks": 5, "numberOfVolumes": 1,
+ "releaseDate": "2019-04-12", "explicit": true, "cover": "0e3d9e2a-7f2c-4b3a-9f6e-1a2b3c4d5e6f",
+ "artist": {"id": 1, "name": "Example Artist", "type": "MAIN"},
+ "artists": [{"id": 1, "name": "Example Artist", "type": "MAIN"}]}

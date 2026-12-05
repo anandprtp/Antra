@@ -1,0 +1,5 @@
+{"id": 86697483, "title": "Example Song", "version": "Live", "isrc": "usabc1900001", "explicit": true,
+ "duration": 201, "trackNumber": 1, "volumeNumber": 1,
+ "artist": {"id": 1, "name": "Example Artist", "type": "MAIN"},
+ "artists": [{"id": 1, "name": "Example Artist", "type": "MAIN"}, {"id": 2, "name": "Guest Person", "type": "FEATURED"}],
+ "album": {"id": 86697482, "title": "Example Album", "cover": "0e3d9e2a-7f2c-4b3a-9f6e-1a2b3c4d5e6f"}}

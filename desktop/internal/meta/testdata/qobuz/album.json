@@ -1,0 +1,66 @@
+{
+ "id": "0093624915713",
+ "title": "Dookie",
+ "version": null,
+ "artist": {
+  "name": "Green Day",
+  "id": 53549
+ },
+ "image": {
+  "small": "https://static.qobuz.com/images/covers/53/40/0724352294053_230.jpg",
+  "thumbnail": "https://static.qobuz.com/images/covers/53/40/0724352294053_50.jpg",
+  "large": "https://static.qobuz.com/images/covers/53/40/0724352294053_600.jpg"
+ },
+ "release_date_original": "1994-02-01",
+ "tracks_count": 3,
+ "media_count": 1,
+ "tracks": {
+  "offset": 0,
+  "limit": 100,
+  "total": 3,
+  "items": [
+   {
+    "id": 9001,
+    "title": "Sabotage",
+    "version": null,
+    "isrc": "USRE11600001",
+    "duration": 181,
+    "track_number": 1,
+    "media_number": 1,
+    "parental_warning": true,
+    "performer": {
+     "name": "Green Day",
+     "id": 53549
+    }
+   },
+   {
+    "id": 9002,
+    "title": "Flagpole Sitta",
+    "version": "Live At London Stadium",
+    "isrc": "USRE11600002",
+    "duration": 182,
+    "track_number": 2,
+    "media_number": 1,
+    "parental_warning": false,
+    "performer": {
+     "name": "Green Day",
+     "id": 53549
+    }
+   },
+   {
+    "id": 9003,
+    "title": "Poison",
+    "version": "Edit",
+    "isrc": "USRE11600003",
+    "duration": 183,
+    "track_number": 3,
+    "media_number": 1,
+    "parental_warning": false,
+    "performer": {
+     "name": "Green Day",
+     "id": 53549
+    }
+   }
+  ]
+ }
+}
