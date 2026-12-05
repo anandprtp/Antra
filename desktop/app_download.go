@@ -1,14 +1,15 @@
 package main
 
 import (
-	"sync"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -47,7 +48,10 @@ func (a *App) Settings() Settings {
 	s := defaultSettings()
 	if p, err := a.settingsPath(); err == nil {
 		if b, err := os.ReadFile(p); err == nil {
-			json.Unmarshal(b, &s)
+			if err := json.Unmarshal(b, &s); err != nil {
+				log.Printf("settings.json unreadable, using defaults: %v", err)
+				s = defaultSettings()
+			}
 		}
 	}
 	s.Format = string(format.Parse(s.Format))
@@ -56,6 +60,9 @@ func (a *App) Settings() Settings {
 
 // SetSettings stores everything; the library must be empty or an existing folder.
 func (a *App) SetSettings(s Settings) error {
+	if s.Library == "" { // empty means keep; only SetLibrary changes the folder
+		s.Library = a.Settings().Library
+	}
 	if s.Library != "" {
 		if !filepath.IsAbs(s.Library) {
 			return errors.New("choose a full folder path")
@@ -70,8 +77,19 @@ func (a *App) SetSettings(s Settings) error {
 	if err != nil {
 		return err
 	}
-	b, _ := json.Marshal(s)
-	return os.WriteFile(p, b, 0o644)
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // FFmpegFound says whether conversions to other formats can run.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
 	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
@@ -328,5 +328,20 @@ func TestNoFFmpegKind(t *testing.T) {
 	d := r.wait(t, "download:error").(map[string]string)
 	if d["kind"] != "no_ffmpeg" || !strings.Contains(d["reasons"], "needs FFmpeg") {
 		t.Fatalf("%v", d)
+	}
+}
+
+func TestSetSettingsEmptyLibraryKeepsFolder(t *testing.T) {
+	r := newRig(t)
+	lib := r.setLib(t)
+	s := r.a.Settings()
+	s.Library = ""
+	s.Format = "mp3"
+	if err := r.a.SetSettings(s); err != nil {
+		t.Fatal(err)
+	}
+	got := r.a.Settings()
+	if got.Library != lib || got.Format != "mp3" {
+		t.Fatalf("got %+v, want library %q format mp3", got, lib)
 	}
 }

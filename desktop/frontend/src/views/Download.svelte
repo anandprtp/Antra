@@ -13,6 +13,7 @@
   let pct = $state(0)
   let result = $state('')
   let error = $state('')
+  let kind = $state('')
   let offs: (() => void)[] = []
 
   onMount(async () => {
@@ -27,15 +28,15 @@
         reasons = d.reasons ?? []
         onfinished()
       }),
-      onDownload('error', (d) => { busy = false; error = d.message; reasons = d.reasons ? d.reasons.split("\n") : []; onfinished() }),
+      onDownload('error', (d) => { busy = false; kind = d.kind ?? ''; error = kind === 'no_ffmpeg' ? 'This format needs FFmpeg. Install FFmpeg and try again.' : d.message; reasons = d.reasons ? d.reasons.split("\n") : []; onfinished() }),
     ]
   })
   onDestroy(() => offs.forEach((f) => f()))
 
   async function save() { await saveSettings(prefs) }
-  async function choose() { library = (await pickLibrary()) || library }
+  async function choose() { const p = await pickLibrary(); if (p) { library = p; prefs.Library = p } }
   async function go() {
-    error = ''; result = ''; reasons = []; pct = 0
+    error = ''; kind = ''; result = ''; reasons = []; pct = 0
     busy = true // events (done/error) clear it; set first so a fast event is never overwritten
     try { await downloadLink(link) } catch (e) {
       error = String(e)
@@ -65,9 +66,9 @@
     <span class="dim">{ff ? 'FFmpeg found' : 'FFmpeg not found: other formats may not work'}</span>
   </section>
   <section class="opts">
-    <label><input type="checkbox" bind:checked={prefs.PreferExplicit} onchange={save} /> Prefer explicit</label>
-    <label><input type="checkbox" bind:checked={prefs.StrictMatching} onchange={save} /> Strict matching</label>
-    {#if prefs.Format === 'flac24'}<label><input type="checkbox" bind:checked={prefs.Allow16} onchange={save} /> Allow 16-bit fallback</label>{/if}
+    <label><input type="checkbox" bind:checked={prefs.PreferExplicit} onchange={save} disabled={busy} /> Prefer explicit</label>
+    <label><input type="checkbox" bind:checked={prefs.StrictMatching} onchange={save} disabled={busy} /> Strict matching</label>
+    {#if prefs.Format === 'flac24'}<label><input type="checkbox" bind:checked={prefs.Allow16} onchange={save} disabled={busy} /> Allow 16-bit fallback</label>{/if}
   </section>
   {#if busy}<progress max="100" value={pct}></progress>{/if}
   {#if result}<p role="status">{result}</p>{/if}
