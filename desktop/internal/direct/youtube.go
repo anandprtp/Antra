@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -56,8 +57,13 @@ func NewYouTube() *YouTube {
 		SearchURL:  "https://music.youtube.com/youtubei/v1/search?prettyPrint=false",
 		PlayerURL:  "https://music.youtube.com/youtubei/v1/player?key=" + itKey,
 		VisitorURL: "https://www.youtube.com/sw.js_data",
-		HTTP:       &http.Client{Timeout: 30 * time.Second},
-		info:       map[string]ytInfo{},
+		// no Client.Timeout: it would cut a slow 4 MiB body read; the context bounds the body
+		HTTP: &http.Client{Transport: &http.Transport{
+			DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+		}},
+		info: map[string]ytInfo{},
 	}
 }
 
@@ -280,7 +286,6 @@ func (y *YouTube) player(ctx context.Context, id, fm string) (ytInfo, error) {
 				c := ytInfo{url: f.URL, itag: itag, kbps: int(float64(f.Bitrate)/1000 + 0.5), length: n, validTil: time.Now().Add(30 * time.Minute)}
 				y.mu.Lock()
 				y.info[key] = c
-				y.info[id] = c // for Kbps/Itag
 				y.mu.Unlock()
 				return c, nil
 			}
@@ -289,14 +294,14 @@ func (y *YouTube) player(ctx context.Context, id, fm string) (ytInfo, error) {
 	return ytInfo{}, errors.New("youtube: no audio stream")
 }
 
-// Kbps and Itag report what the last Open for that video chose (0 before any Open).
-func (y *YouTube) Kbps(id string) int { y.mu.Lock(); defer y.mu.Unlock(); return y.info[id].kbps }
-func (y *YouTube) Itag(id string) int { y.mu.Lock(); defer y.mu.Unlock(); return y.info[id].itag }
-
 // Open reads from byte from to the end as consecutive 4 MiB ranged GETs. A range that
 // answers short ends the stream early, so Fetch's own length check sees the gap.
 func (y *YouTube) Open(ctx context.Context, r Result, from int64) (*freelane.Stream, error) {
-	in, err := y.player(ctx, r.ID, r.Extra["fmt"])
+	fm := r.Extra["fmt"] // nil Extra reads as ""
+	if fm != "opus" && fm != "mp3" {
+		return nil, fmt.Errorf("youtube: not used for %q (opus and mp3 only)", fm)
+	}
+	in, err := y.player(ctx, r.ID, fm)
 	if err != nil {
 		return nil, err
 	}
@@ -338,11 +343,22 @@ func (r *ytReader) next() error {
 	if err != nil {
 		return err
 	}
-	if resp.StatusCode != 200 && resp.StatusCode != 206 {
+	if resp.StatusCode != 206 && !(resp.StatusCode == 200 && r.pos == 0) { // a 200 at pos>0 is the whole file: never append it
 		resp.Body.Close()
-		return fmt.Errorf("youtube: media HTTP %d", resp.StatusCode)
+		return fmt.Errorf("youtube: media HTTP %d for a range at %d", resp.StatusCode, r.pos)
 	}
-	r.cur, r.want, r.got = resp.Body, end-r.pos+1, 0
+	if cr := resp.Header.Get("Content-Range"); cr != "" {
+		var a int64
+		if _, err := fmt.Sscanf(cr, "bytes %d-", &a); err != nil || a != r.pos {
+			resp.Body.Close()
+			return fmt.Errorf("youtube: Content-Range %q does not start at %d", cr, r.pos)
+		}
+	}
+	r.want, r.got = end-r.pos+1, 0
+	r.cur = struct {
+		io.Reader
+		io.Closer
+	}{io.LimitReader(resp.Body, r.want+1), resp.Body} // one extra byte exposes an over-long answer
 	return nil
 }
 
@@ -359,6 +375,9 @@ func (r *ytReader) Read(p []byte) (int, error) {
 		n, err := r.cur.Read(p)
 		r.got += int64(n)
 		r.pos += int64(n)
+		if r.got > r.want {
+			return 0, errors.New("youtube: range answered with more bytes than asked")
+		}
 		if err == io.EOF {
 			r.cur.Close()
 			r.cur = nil

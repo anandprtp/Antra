@@ -29,6 +29,7 @@ type ytFake struct {
 	swCalls              int
 	ranges               []string
 	media                []byte // body of every media itag
+	ignoreRange          bool   // answer 200 + the whole body to ranges at pos>0
 	shortBy              int    // bytes the media server withholds in total
 	searchBody           map[string]any
 	playerFor, searchFor string
@@ -82,6 +83,11 @@ func newYT(t *testing.T) *ytFake {
 		var a, b int
 		if _, err := fmtSscan(rg, &a, &b); err != nil || b >= len(f.media) {
 			b = len(f.media) - 1
+		}
+		if f.ignoreRange && a > 0 {
+			w.WriteHeader(200)
+			w.Write(f.media)
+			return
 		}
 		end := b + 1
 		if f.shortBy > 0 {
@@ -203,14 +209,8 @@ func TestItagPreference(t *testing.T) {
 	if err := openClose(y, ctx, Result{ID: "b", Extra: map[string]string{"fmt": "mp3"}}, 0); err != nil {
 		t.Fatal(err)
 	}
-	if k := y.Kbps("a"); k != 147 {
-		t.Fatalf("opus kbps %d", k)
-	}
-	if k := y.Kbps("b"); k != 132 {
-		t.Fatalf("aac kbps %d", k)
-	}
-	if y.Itag("a") != 251 || y.Itag("b") != 140 {
-		t.Fatalf("%d %d", y.Itag("a"), y.Itag("b"))
+	if a, b := y.info["a|opus"], y.info["b|mp3"]; a.itag != 251 || a.kbps != 147 || b.itag != 140 || b.kbps != 132 {
+		t.Fatalf("%+v %+v", a, b)
 	}
 	// no itag 140 -> mp3 falls back to 251
 	m, err := os.ReadFile("testdata/yt_player.json")
@@ -227,8 +227,8 @@ func TestItagPreference(t *testing.T) {
 	defer s2.Close()
 	y2 := f.yt(t)
 	y2.PlayerURL = s2.URL + "/player"
-	if err := openClose(y2, ctx, Result{ID: "c", Extra: map[string]string{"fmt": "mp3"}}, 0); err != nil || y2.Itag("c") != 251 {
-		t.Fatalf("%d %v", y2.Itag("c"), err)
+	if err := openClose(y2, ctx, Result{ID: "c", Extra: map[string]string{"fmt": "mp3"}}, 0); err != nil || y2.info["c|mp3"].itag != 251 {
+		t.Fatalf("%d %v", y2.info["c|mp3"].itag, err)
 	}
 }
 
@@ -304,4 +304,41 @@ func openClose(y *YouTube, ctx context.Context, r Result, from int64) error {
 		st.Body.Close()
 	}
 	return err
+}
+
+func TestOpenRefusesOtherFormats(t *testing.T) {
+	f := newYT(t)
+	y := f.yt(t)
+	for _, ex := range []map[string]string{nil, {}, {"fmt": "flac"}, {"fmt": "aac"}} {
+		if _, err := y.Open(context.Background(), Result{ID: "v", Extra: ex}, 0); err == nil {
+			t.Fatalf("%v accepted", ex)
+		}
+	}
+	if len(f.visitors) != 0 {
+		t.Fatal("refused before any player call")
+	}
+}
+
+func TestRangeAnsweredWithWholeFileIsAnError(t *testing.T) {
+	f := newYT(t)
+	f.ignoreRange = true
+	b, _ := os.ReadFile("testdata/yt_player.json")
+	big := bytes.Replace(b, []byte(`"3531179"`), []byte(`"`+strconv.Itoa(len(f.media))+`"`), 1)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/player", func(w http.ResponseWriter, r *http.Request) {
+		w.Write(bytes.ReplaceAll(big, []byte("@MEDIA@"), []byte(f.srv.URL+"/media")))
+	})
+	s2 := httptest.NewServer(mux)
+	defer s2.Close()
+	y := f.yt(t)
+	y.PlayerURL = s2.URL + "/player"
+	st, err := y.Open(context.Background(), Result{ID: "v", Extra: map[string]string{"fmt": "opus"}}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Body.Close()
+	got, err := io.ReadAll(st.Body)
+	if err == nil || len(got) > 4<<20 {
+		t.Fatalf("%d bytes, err %v: the whole-file answer must not be appended", len(got), err)
+	}
 }
