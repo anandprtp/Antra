@@ -1,0 +1,56 @@
+{
+ "id": 1313621735,
+ "title": "Top USA",
+ "description": "",
+ "nb_tracks": 100,
+ "picture_xl": "https://cdn-images.dzcdn.net/images/playlist/1afd90d72ffbcb336d228e57300a9130/1000x1000-000000-80-0-0.jpg",
+ "picture_big": "https://cdn-images.dzcdn.net/images/playlist/1afd90d72ffbcb336d228e57300a9130/500x500-000000-80-0-0.jpg",
+ "creator": {
+  "id": 637006841,
+  "name": "Deezer Charts",
+  "tracklist": "https://api.deezer.com/user/637006841/flow",
+  "type": "user"
+ },
+ "tracks": {
+  "data": [
+   {
+    "id": 62710442,
+    "readable": false,
+    "title": "All I Want for Christmas Is You",
+    "title_short": "All I Want for Christmas Is You",
+    "title_version": "",
+    "isrc": "USSM19400325",
+    "link": "https://www.deezer.com/track/62710442",
+    "duration": 241,
+    "rank": 986710,
+    "explicit_lyrics": false,
+    "explicit_content_lyrics": 0,
+    "explicit_content_cover": 0,
+    "preview": "",
+    "md5_image": "60d8f7635ead9b3c5e571aec47a8c73e",
+    "time_add": 1795076887,
+    "artist": {
+     "id": 65,
+     "name": "Mariah Carey",
+     "link": "https://www.deezer.com/artist/65",
+     "tracklist": "https://api.deezer.com/artist/65/top?limit=50",
+     "type": "artist"
+    },
+    "album": {
+     "id": 6155526,
+     "title": "Merry Christmas",
+     "upc": "886443100237",
+     "cover": "https://api.deezer.com/album/6155526/image",
+     "cover_small": "https://cdn-images.dzcdn.net/images/cover/60d8f7635ead9b3c5e571aec47a8c73e/56x56-000000-80-0-0.jpg",
+     "cover_medium": "https://cdn-images.dzcdn.net/images/cover/60d8f7635ead9b3c5e571aec47a8c73e/250x250-000000-80-0-0.jpg",
+     "cover_big": "https://cdn-images.dzcdn.net/images/cover/60d8f7635ead9b3c5e571aec47a8c73e/500x500-000000-80-0-0.jpg",
+     "cover_xl": "https://cdn-images.dzcdn.net/images/cover/60d8f7635ead9b3c5e571aec47a8c73e/1000x1000-000000-80-0-0.jpg",
+     "md5_image": "60d8f7635ead9b3c5e571aec47a8c73e",
+     "tracklist": "https://api.deezer.com/album/6155526/tracks",
+     "type": "album"
+    },
+    "type": "track"
+   }
+  ]
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "id": 438748042,
+ "readable": false,
+ "title": "Don't Slow Me Down",
+ "title_short": "Don't Slow Me Down",
+ "title_version": "",
+ "isrc": "USRC11703533",
+ "link": "https://www.deezer.com/track/438748042",
+ "duration": 153,
+ "track_position": 1,
+ "disk_number": 1,
+ "rank": 195539,
+ "explicit_lyrics": true,
+ "explicit_content_lyrics": 1,
+ "explicit_content_cover": 0,
+ "preview": "",
+ "md5_image": "2d0dc2ecefe96bf6331878e8a1be6f92",
+ "artist": {
+  "id": 102,
+  "name": "Chris Brown",
+  "tracklist": "https://api.deezer.com/artist/102/top?limit=50",
+  "type": "artist"
+ },
+ "type": "track"
+}

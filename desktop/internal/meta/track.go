@@ -13,4 +13,8 @@ type Track struct {
 	DurationMs             int
 	DeezerID               string
 	Explicit               *bool // nil = the source did not say
+	ISRCGuessed            bool  // ISRC came from a search guess, not the source
+	RowID                  string
+	PreviewURL, ArtURL     string // https only, may be empty
+	Source                 string // service the link came from
 }

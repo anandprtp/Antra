@@ -1,0 +1,101 @@
+{
+ "id": 53105092,
+ "title": "Heartbreak On A Full Moon Deluxe Edition: Cuffing Season - 12 Days Of Christmas",
+ "upc": "886446902050",
+ "link": "https://www.deezer.com/album/53105092",
+ "share": "https://www.deezer.com/album/53105092?utm_source=deezer&utm_content=album-53105092&utm_term=0_1796482035&utm_medium=web",
+ "cover": "https://api.deezer.com/album/53105092/image",
+ "cover_small": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/56x56-000000-80-0-0.jpg",
+ "cover_medium": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/250x250-000000-80-0-0.jpg",
+ "cover_big": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/500x500-000000-80-0-0.jpg",
+ "cover_xl": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/1000x1000-000000-80-0-0.jpg",
+ "md5_image": "2d0dc2ecefe96bf6331878e8a1be6f92",
+ "genre_id": 165,
+ "label": "RCA Records Label",
+ "nb_tracks": 57,
+ "duration": 5180,
+ "release_date": "2017-12-13",
+ "record_type": "album",
+ "available": true,
+ "tracklist": "https://api.deezer.com/album/53105092/tracks",
+ "explicit_lyrics": true,
+ "explicit_content_lyrics": 4,
+ "explicit_content_cover": 0,
+ "artist": {
+  "id": 102,
+  "name": "Chris Brown"
+ },
+ "type": "album",
+ "tracks": {
+  "data": [
+   {
+    "id": 438748042,
+    "readable": false,
+    "title": "Don't Slow Me Down",
+    "title_short": "Don't Slow Me Down",
+    "title_version": "",
+    "link": "https://www.deezer.com/track/438748042",
+    "duration": 153,
+    "rank": 195539,
+    "explicit_lyrics": true,
+    "explicit_content_lyrics": 1,
+    "explicit_content_cover": 0,
+    "preview": "",
+    "md5_image": "2d0dc2ecefe96bf6331878e8a1be6f92",
+    "artist": {
+     "id": 102,
+     "name": "Chris Brown",
+     "tracklist": "https://api.deezer.com/artist/102/top?limit=50",
+     "type": "artist"
+    },
+    "album": {
+     "id": 53105092,
+     "title": "Heartbreak On A Full Moon Deluxe Edition: Cuffing Season - 12 Days Of Christmas",
+     "cover": "https://api.deezer.com/album/53105092/image",
+     "cover_small": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/56x56-000000-80-0-0.jpg",
+     "cover_medium": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/250x250-000000-80-0-0.jpg",
+     "cover_big": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/500x500-000000-80-0-0.jpg",
+     "cover_xl": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/1000x1000-000000-80-0-0.jpg",
+     "md5_image": "2d0dc2ecefe96bf6331878e8a1be6f92",
+     "tracklist": "https://api.deezer.com/album/53105092/tracks",
+     "type": "album"
+    },
+    "type": "track"
+   },
+   {
+    "id": 438748052,
+    "readable": false,
+    "title": "On Purpose (feat. AGNEZ MO)",
+    "title_short": "On Purpose (feat. AGNEZ MO)",
+    "title_version": "",
+    "link": "https://www.deezer.com/track/438748052",
+    "duration": 167,
+    "rank": 213833,
+    "explicit_lyrics": false,
+    "explicit_content_lyrics": 0,
+    "explicit_content_cover": 0,
+    "preview": "",
+    "md5_image": "2d0dc2ecefe96bf6331878e8a1be6f92",
+    "artist": {
+     "id": 102,
+     "name": "Chris Brown",
+     "tracklist": "https://api.deezer.com/artist/102/top?limit=50",
+     "type": "artist"
+    },
+    "album": {
+     "id": 53105092,
+     "title": "Heartbreak On A Full Moon Deluxe Edition: Cuffing Season - 12 Days Of Christmas",
+     "cover": "https://api.deezer.com/album/53105092/image",
+     "cover_small": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/56x56-000000-80-0-0.jpg",
+     "cover_medium": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/250x250-000000-80-0-0.jpg",
+     "cover_big": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/500x500-000000-80-0-0.jpg",
+     "cover_xl": "https://cdn-images.dzcdn.net/images/cover/2d0dc2ecefe96bf6331878e8a1be6f92/1000x1000-000000-80-0-0.jpg",
+     "md5_image": "2d0dc2ecefe96bf6331878e8a1be6f92",
+     "tracklist": "https://api.deezer.com/album/53105092/tracks",
+     "type": "album"
+    },
+    "type": "track"
+   }
+  ]
+ }
+}

@@ -9,7 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
+
+	"github.com/anandprtp/Antra/desktop/internal/links"
 )
 
 var deezerBase = "https://api.deezer.com"
@@ -40,6 +41,23 @@ type deezerArtist struct {
 	Role string `json:"role"`
 }
 
+type deezerCovers struct {
+	XL, Big, Medium, Small string
+}
+
+func (c deezerCovers) best() string {
+	for _, u := range []string{c.XL, c.Big, c.Medium, c.Small} {
+		if u = httpsOnly(u); u != "" {
+			return u
+		}
+	}
+	return ""
+}
+
+type deezerErr struct {
+	Message string `json:"message"`
+}
+
 type deezerTrack struct {
 	ID            json.Number    `json:"id"`
 	Title         string         `json:"title"`
@@ -50,49 +68,210 @@ type deezerTrack struct {
 	TrackPosition int            `json:"track_position"`
 	DiskNumber    int            `json:"disk_number"`
 	ReleaseDate   string         `json:"release_date"`
+	Preview       string         `json:"preview"`
 	Artist        deezerArtist   `json:"artist"`
 	Contributors  []deezerArtist `json:"contributors"`
 	Album         struct {
 		Title       string       `json:"title"`
 		ReleaseDate string       `json:"release_date"`
 		Artist      deezerArtist `json:"artist"`
+		CoverXL     string       `json:"cover_xl"`
+		CoverBig    string       `json:"cover_big"`
+		CoverMedium string       `json:"cover_medium"`
+		CoverSmall  string       `json:"cover_small"`
 	} `json:"album"`
-	Error *struct {
-		Message string `json:"message"`
-	} `json:"error"`
+	Error *deezerErr `json:"error"`
 }
 
-// FetchDeezerTrack reads a track from Deezer's public API (no key).
-func FetchDeezerTrack(ctx context.Context, id string) (Track, error) {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, deezerBase+"/track/"+url.PathEscape(id), nil)
-	if err != nil {
-		return Track{}, err
+type deezerPage struct {
+	Data  []deezerTrack `json:"data"`
+	Total int           `json:"total"`
+	Error *deezerErr    `json:"error"`
+}
+
+type deezerAlbum struct {
+	Title       string       `json:"title"`
+	ReleaseDate string       `json:"release_date"`
+	NbTracks    int          `json:"nb_tracks"`
+	Artist      deezerArtist `json:"artist"`
+	CoverXL     string       `json:"cover_xl"`
+	CoverBig    string       `json:"cover_big"`
+	CoverMedium string       `json:"cover_medium"`
+	CoverSmall  string       `json:"cover_small"`
+	Tracks      struct {
+		Data []deezerTrack `json:"data"`
+	} `json:"tracks"`
+	Error *deezerErr `json:"error"`
+}
+
+type deezerPlaylist struct {
+	Title      string       `json:"title"`
+	NbTracks   int          `json:"nb_tracks"`
+	Creator    deezerArtist `json:"creator"`
+	PictureXL  string       `json:"picture_xl"`
+	PictureBig string       `json:"picture_big"`
+	PictureMed string       `json:"picture_medium"`
+	PictureSm  string       `json:"picture_small"`
+	Tracks     struct {
+		Data []deezerTrack `json:"data"`
+	} `json:"tracks"`
+	Error *deezerErr `json:"error"`
+}
+
+// Deezer loads tracks, albums and playlists from Deezer's public API (no key).
+type Deezer struct {
+	HTTP *http.Client
+	Base string // empty = the real API
+}
+
+func (d Deezer) get(ctx context.Context, path string, v any) error {
+	c, base := d.HTTP, d.Base
+	if c == nil {
+		c = newClient()
 	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return Track{}, err
+	if base == "" {
+		base = deezerBase
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return Track{}, fmt.Errorf("deezer: HTTP %d", resp.StatusCode)
+	if err := getJSON(ctx, c, base+path, nil, v); err != nil {
+		return fmt.Errorf("deezer: %w", err)
 	}
-	var d deezerTrack
-	if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, 4<<20)).Decode(&d); err != nil {
-		return Track{}, err
+	return nil
+}
+
+func deezerFail(e *deezerErr) error {
+	if e == nil {
+		return nil
 	}
-	if d.Error != nil {
-		return Track{}, fmt.Errorf("deezer: %s", d.Error.Message)
+	return fmt.Errorf("deezer: %s", e.Message)
+}
+
+// Load implements Loader.
+func (d Deezer) Load(ctx context.Context, l links.Link) (Release, error) {
+	id := url.PathEscape(l.ID)
+	switch l.Kind {
+	case links.Track:
+		var t deezerTrack
+		if err := d.get(ctx, "/track/"+id, &t); err != nil {
+			return Release{}, err
+		}
+		if err := deezerFail(t.Error); err != nil {
+			return Release{}, err
+		}
+		if t.Title == "" {
+			return Release{}, fmt.Errorf("deezer: no track in answer")
+		}
+		tr := deezerToTrack(t, deezerAlbumCtx{})
+		return Release{Service: links.Deezer, Kind: links.Track, Title: tr.Title, Artist: tr.Artist,
+			ArtURL: tr.ArtURL, Date: tr.ReleaseDate, Tracks: []Track{tr}}, nil
+	case links.Album:
+		return d.loadAlbum(ctx, id)
+	case links.Playlist:
+		return d.loadPlaylist(ctx, id)
 	}
-	if d.Title == "" {
-		return Track{}, fmt.Errorf("deezer: no track in answer")
+	return Release{}, fmt.Errorf("deezer: unsupported link kind %q", l.Kind)
+}
+
+// deezerAlbumCtx carries what paged album items do not repeat.
+type deezerAlbumCtx struct{ title, artist, date, art string }
+
+func (d Deezer) loadAlbum(ctx context.Context, id string) (Release, error) {
+	var a deezerAlbum
+	if err := d.get(ctx, "/album/"+id, &a); err != nil {
+		return Release{}, err
 	}
+	if err := deezerFail(a.Error); err != nil {
+		return Release{}, err
+	}
+	// The embedded list holds 25 tracks, sets no next link, and lacks ISRC,
+	// position and disc (BUG-DZ-1). The paged endpoint has all three.
+	items, trunc, note := d.walk(ctx, "album", id, a.NbTracks)
+	if len(items) < len(a.Tracks.Data) {
+		items = a.Tracks.Data
+	}
+	ac := deezerAlbumCtx{title: a.Title, artist: a.Artist.Name, date: a.ReleaseDate,
+		art: deezerCovers{a.CoverXL, a.CoverBig, a.CoverMedium, a.CoverSmall}.best()}
+	r := Release{Service: links.Deezer, Kind: links.Album, Title: a.Title, Artist: a.Artist.Name,
+		ArtURL: ac.art, Date: a.ReleaseDate, Truncated: trunc, Note: note}
+	for _, it := range items {
+		r.Tracks = append(r.Tracks, deezerToTrack(it, ac))
+	}
+	return r, nil
+}
+
+func (d Deezer) loadPlaylist(ctx context.Context, id string) (Release, error) {
+	var p deezerPlaylist
+	if err := d.get(ctx, "/playlist/"+id, &p); err != nil {
+		return Release{}, err
+	}
+	if err := deezerFail(p.Error); err != nil {
+		return Release{}, err
+	}
+	items := p.Tracks.Data
+	r := Release{Service: links.Deezer, Kind: links.Playlist, Title: p.Title, Artist: p.Creator.Name,
+		ArtURL: deezerCovers{p.PictureXL, p.PictureBig, p.PictureMed, p.PictureSm}.best()}
+	// A playlist embeds at most 400 tracks and sets no next link: walk it
+	// only when it is known to be longer.
+	if p.NbTracks > len(items) {
+		walked, trunc, note := d.walk(ctx, "playlist", id, p.NbTracks)
+		if len(walked) >= len(items) {
+			items, r.Truncated, r.Note = walked, trunc, note
+		}
+	}
+	if len(items) > maxTracks {
+		items, r.Truncated, r.Note = items[:maxTracks], true, "limited to 5000 tracks"
+	}
+	for _, it := range items {
+		r.Tracks = append(r.Tracks, deezerToTrack(it, deezerAlbumCtx{}))
+	}
+	return r, nil
+}
+
+// walk pages /{kind}/{id}/tracks. It advances by the items received and stops
+// at the reported total, an empty page, a page whose first track repeats the
+// previous page's (a server ignoring index), or a cap.
+func (d Deezer) walk(ctx context.Context, kind, id string, total int) (items []deezerTrack, truncated bool, note string) {
+	var prevFirst string
+	for page := 0; ; page++ {
+		if page == maxPages {
+			return items, true, "stopped at 200 pages"
+		}
+		var p deezerPage
+		err := d.get(ctx, fmt.Sprintf("/%s/%s/tracks?limit=100&index=%d", kind, id, len(items)), &p)
+		if err == nil {
+			err = deezerFail(p.Error)
+		}
+		if err != nil {
+			return items, true, "stopped early: " + err.Error()
+		}
+		if len(p.Data) == 0 {
+			break
+		}
+		if first := p.Data[0].ID.String(); first == prevFirst {
+			break
+		} else {
+			prevFirst = first
+		}
+		items = append(items, p.Data...)
+		if len(items) >= maxTracks {
+			return items[:maxTracks], len(items) > maxTracks || (total > maxTracks), "limited to 5000 tracks"
+		}
+		if p.Total > 0 {
+			total = p.Total
+		}
+		if total > 0 && len(items) >= total {
+			break
+		}
+	}
+	return items, false, ""
+}
+
+func deezerToTrack(d deezerTrack, ac deezerAlbumCtx) Track {
 	t := Track{
 		Title: d.Title, Version: d.TitleVersion, Artist: d.Artist.Name,
 		Album: d.Album.Title, DurationMs: d.Duration * 1000,
 		TrackNumber: d.TrackPosition, DiscNumber: d.DiskNumber,
 		DeezerID: d.ID.String(), Explicit: d.Explicit,
+		PreviewURL: httpsOnly(d.Preview), Source: "deezer",
 	}
 	for _, c := range d.Contributors {
 		if c.Name != "" {
@@ -106,18 +285,33 @@ func FetchDeezerTrack(ctx context.Context, id string) (Track, error) {
 		t.Artist = t.Artists[0]
 	}
 	t.AlbumArtist = d.Album.Artist.Name
+	t.ArtURL = deezerCovers{d.Album.CoverXL, d.Album.CoverBig, d.Album.CoverMedium, d.Album.CoverSmall}.best()
+	t.ReleaseDate = d.Album.ReleaseDate
+	if t.ReleaseDate == "" {
+		t.ReleaseDate = d.ReleaseDate
+	}
+	// Paged album items carry no album object: take it from the album.
+	if ac.title != "" {
+		t.Album, t.AlbumArtist, t.ArtURL = ac.title, ac.artist, ac.art
+		t.ReleaseDate = ac.date
+	}
 	if t.AlbumArtist == "" {
 		t.AlbumArtist = t.Artist
 	}
 	if isrcRe.MatchString(d.ISRC) {
 		t.ISRC = strings.ToUpper(d.ISRC)
 	}
-	t.ReleaseDate = d.Album.ReleaseDate
-	if t.ReleaseDate == "" {
-		t.ReleaseDate = d.ReleaseDate
-	}
 	if len(t.ReleaseDate) >= 4 {
 		t.Year, _ = strconv.Atoi(t.ReleaseDate[:4])
 	}
-	return t, nil
+	return t
+}
+
+// FetchDeezerTrack reads a track from Deezer's public API (no key).
+func FetchDeezerTrack(ctx context.Context, id string) (Track, error) {
+	r, err := Deezer{}.Load(ctx, links.Link{Service: links.Deezer, Kind: links.Track, ID: id})
+	if err != nil {
+		return Track{}, err
+	}
+	return r.Tracks[0], nil
 }
