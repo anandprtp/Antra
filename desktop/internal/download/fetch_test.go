@@ -14,9 +14,13 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/devicekey"
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
 	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
+	"github.com/anandprtp/Antra/desktop/internal/media"
 )
 
 var ctx = context.Background()
+
+func onlyFLAC(k media.Kind) bool { return k == media.FLAC }
+func onlyMP4(k media.Kind) bool  { return k == media.MP4 }
 
 func body(n int) []byte {
 	b := bytes.Repeat([]byte("0123456789abcdef"), n/16+1)[:n]
@@ -85,7 +89,7 @@ func TestCleanDownloadAndProgress(t *testing.T) {
 	p := part(t)
 	var last, prevDone int64
 	var tot int64
-	n, err := Fetch(ctx, f.opener, p, []byte("fLaC"), func(done, total int64) {
+	n, err := Fetch(ctx, f.opener, p, onlyFLAC, func(done, total int64) {
 		if done < prevDone {
 			t.Fatalf("progress went back %d -> %d", prevDone, done)
 		}
@@ -103,7 +107,7 @@ func TestBreakResumes(t *testing.T) {
 	d := body(900 << 10)
 	f := &fake{data: d, breaks: []int{300 << 10}}
 	p := part(t)
-	if _, err := Fetch(ctx, f.opener, p, []byte("fLaC"), nil); err != nil {
+	if _, err := Fetch(ctx, f.opener, p, onlyFLAC, nil); err != nil {
 		t.Fatal(err)
 	}
 	if sum(t, p) != sha256.Sum256(d) || len(f.froms) != 2 || f.froms[1] != 300<<10 {
@@ -118,7 +122,7 @@ func TestIgnoredRangeTruncates(t *testing.T) {
 	d := body(600 << 10)
 	f := &fake{data: d, breaks: []int{200 << 10}, ignoreRange: true}
 	p := part(t)
-	if _, err := Fetch(ctx, f.opener, p, []byte("fLaC"), nil); err != nil {
+	if _, err := Fetch(ctx, f.opener, p, onlyFLAC, nil); err != nil {
 		t.Fatal(err)
 	}
 	if sum(t, p) != sha256.Sum256(d) {
@@ -130,7 +134,7 @@ func TestFourBreaksShort(t *testing.T) {
 	d := body(900 << 10)
 	f := &fake{data: d, breaks: []int{100 << 10, 100 << 10, 100 << 10, 100 << 10}}
 	p := part(t)
-	_, err := Fetch(ctx, f.opener, p, []byte("fLaC"), nil)
+	_, err := Fetch(ctx, f.opener, p, onlyFLAC, nil)
 	if !errors.Is(err, ErrShort) || len(f.froms) != 4 {
 		t.Fatalf("err %v opens %d", err, len(f.froms))
 	}
@@ -140,7 +144,7 @@ func TestFourBreaksShort(t *testing.T) {
 	}
 	// a later call resumes the kept part and finishes
 	f2 := &fake{data: d}
-	if _, err := Fetch(ctx, f2.opener, p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) || f2.froms[0] != 400<<10 {
+	if _, err := Fetch(ctx, f2.opener, p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) || f2.froms[0] != 400<<10 {
 		t.Fatalf("later resume: %v %v", err, f2.froms)
 	}
 }
@@ -149,8 +153,8 @@ func TestNeedsRemux(t *testing.T) {
 	d := append([]byte("\x00\x00\x00\x20ftypiso5"), body(1000)...)
 	f := &fake{data: d}
 	p := part(t)
-	_, err := Fetch(ctx, f.opener, p, []byte("fLaC"), nil)
-	if !errors.Is(err, ErrNeedsRemux) {
+	_, err := Fetch(ctx, f.opener, p, onlyFLAC, nil)
+	if !errors.Is(err, ErrWrongBody) {
 		t.Fatal(err)
 	}
 	if _, e := os.Stat(p); !os.IsNotExist(e) {
@@ -163,13 +167,13 @@ func TestExistingPartResumesAndChecksFileHead(t *testing.T) {
 	p := part(t)
 	os.WriteFile(p, d[:500], 0o600)
 	f := &fake{data: d}
-	if _, err := Fetch(ctx, f.opener, p, []byte("fLaC"), nil); err != nil || f.froms[0] != 500 || sum(t, p) != sha256.Sum256(d) {
+	if _, err := Fetch(ctx, f.opener, p, onlyFLAC, nil); err != nil || f.froms[0] != 500 || sum(t, p) != sha256.Sum256(d) {
 		t.Fatalf("%v %v", err, f.froms)
 	}
 	// a bad head in the old part is refused before any open
 	os.WriteFile(p, bytes.Repeat([]byte("x"), 500), 0o600)
 	f = &fake{data: d}
-	if _, err := Fetch(ctx, f.opener, p, []byte("fLaC"), nil); !errors.Is(err, ErrNeedsRemux) || len(f.froms) != 0 {
+	if _, err := Fetch(ctx, f.opener, p, onlyFLAC, nil); !errors.Is(err, ErrWrongBody) || len(f.froms) != 0 {
 		t.Fatalf("%v %v", err, f.froms)
 	}
 	if _, e := os.Stat(p); !os.IsNotExist(e) {
@@ -182,7 +186,7 @@ func TestPartLargerThanTotalRestarts(t *testing.T) {
 	p := part(t)
 	os.WriteFile(p, bytes.Repeat([]byte("fLaC"), 10<<10), 0o600) // 40 KiB, file is 20 KiB
 	f := &fake{data: d}
-	if _, err := Fetch(ctx, f.opener, p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+	if _, err := Fetch(ctx, f.opener, p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) {
 		t.Fatalf("%v", err)
 	}
 }
@@ -192,7 +196,7 @@ func TestPartEqualsTotalIsDone(t *testing.T) {
 	p := part(t)
 	os.WriteFile(p, d, 0o600)
 	f := &fake{data: d}
-	if n, err := Fetch(ctx, f.opener, p, []byte("fLaC"), nil); err != nil || n != int64(len(d)) || sum(t, p) != sha256.Sum256(d) {
+	if n, err := Fetch(ctx, f.opener, p, onlyFLAC, nil); err != nil || n != int64(len(d)) || sum(t, p) != sha256.Sum256(d) {
 		t.Fatalf("%v %d", err, n)
 	}
 }
@@ -212,7 +216,7 @@ func TestLimitErrorPassesThrough(t *testing.T) {
 		return f.opener(c, from)
 	}
 	p := part(t)
-	_, err := Fetch(ctx, op, p, []byte("fLaC"), nil)
+	_, err := Fetch(ctx, op, p, onlyFLAC, nil)
 	var le *freelane.LimitError
 	if !errors.As(err, &le) || le.Kind != "daily_limit" {
 		t.Fatalf("%v", err)
@@ -249,7 +253,7 @@ func TestGatewayBreakAndResume(t *testing.T) {
 	fk.BreakAfter = len(d) / 3
 	var rl int
 	p := part(t)
-	if _, err := Fetch(ctx, viaClient(c, fk, &rl), p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+	if _, err := Fetch(ctx, viaClient(c, fk, &rl), p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) {
 		t.Fatalf("%v", err)
 	}
 }
@@ -261,7 +265,7 @@ func TestGatewayIgnoredRange(t *testing.T) {
 	fk.IgnoreRange = true
 	var rl int
 	p := part(t)
-	if _, err := Fetch(ctx, viaClient(c, fk, &rl), p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+	if _, err := Fetch(ctx, viaClient(c, fk, &rl), p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) {
 		t.Fatalf("%v", err)
 	}
 }
@@ -271,7 +275,7 @@ func TestGatewayMP4Refused(t *testing.T) {
 	c, fk := gateway(t, d)
 	var rl int
 	p := part(t)
-	if _, err := Fetch(ctx, viaClient(c, fk, &rl), p, []byte("fLaC"), nil); !errors.Is(err, ErrNeedsRemux) {
+	if _, err := Fetch(ctx, viaClient(c, fk, &rl), p, onlyFLAC, nil); !errors.Is(err, ErrWrongBody) {
 		t.Fatal(err)
 	}
 	if _, e := os.Stat(p); !os.IsNotExist(e) {
@@ -307,7 +311,7 @@ func TestRateLimitedOnResumeWaitsThenSucceeds(t *testing.T) {
 	op := scripted(f, nil, &freelane.LimitError{Kind: "rate_limited", RetryAfter: 5 * time.Second},
 		&freelane.LimitError{Kind: "rate_limited"})
 	p := part(t)
-	if _, err := Fetch(ctx, op, p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+	if _, err := Fetch(ctx, op, p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) {
 		t.Fatal(err)
 	}
 	if len(*waits) != 2 || (*waits)[0] != 5*time.Second || (*waits)[1] != time.Second {
@@ -319,7 +323,7 @@ func TestRateLimitedWaitIsCapped(t *testing.T) {
 	waits := fastPause(t)
 	f := &fake{data: body(900 << 10), breaks: []int{100 << 10}}
 	op := scripted(f, nil, &freelane.LimitError{Kind: "rate_limited", RetryAfter: time.Hour})
-	Fetch(ctx, op, part(t), []byte("fLaC"), nil)
+	Fetch(ctx, op, part(t), onlyFLAC, nil)
 	if len(*waits) != 1 || (*waits)[0] != 30*time.Second {
 		t.Fatalf("waits %v", *waits)
 	}
@@ -330,7 +334,7 @@ func TestRateLimitedForeverExhaustsAndKeepsPart(t *testing.T) {
 	f := &fake{data: body(900 << 10), breaks: []int{100 << 10}}
 	rl := &freelane.LimitError{Kind: "rate_limited"}
 	p := part(t)
-	_, err := Fetch(ctx, scripted(f, nil, rl, rl, rl, rl, rl), p, []byte("fLaC"), nil)
+	_, err := Fetch(ctx, scripted(f, nil, rl, rl, rl, rl, rl), p, onlyFLAC, nil)
 	if !errors.Is(err, ErrShort) || len(f.froms) != 4 {
 		t.Fatalf("err %v opens %d", err, len(f.froms))
 	}
@@ -342,7 +346,7 @@ func TestRateLimitedForeverExhaustsAndKeepsPart(t *testing.T) {
 func TestRateLimitedOnFirstOpenPassesThrough(t *testing.T) {
 	waits := fastPause(t)
 	f := &fake{data: body(1000)}
-	_, err := Fetch(ctx, scripted(f, &freelane.LimitError{Kind: "rate_limited"}), part(t), []byte("fLaC"), nil)
+	_, err := Fetch(ctx, scripted(f, &freelane.LimitError{Kind: "rate_limited"}), part(t), onlyFLAC, nil)
 	var le *freelane.LimitError
 	if !errors.As(err, &le) || len(*waits) != 0 {
 		t.Fatalf("%v %v", err, *waits)
@@ -352,7 +356,7 @@ func TestRateLimitedOnFirstOpenPassesThrough(t *testing.T) {
 func TestDailyLimitOnResumePassesThrough(t *testing.T) {
 	waits := fastPause(t)
 	f := &fake{data: body(900 << 10), breaks: []int{100 << 10}}
-	_, err := Fetch(ctx, scripted(f, nil, &freelane.LimitError{Kind: "daily_limit"}), part(t), []byte("fLaC"), nil)
+	_, err := Fetch(ctx, scripted(f, nil, &freelane.LimitError{Kind: "daily_limit"}), part(t), onlyFLAC, nil)
 	var le *freelane.LimitError
 	if !errors.As(err, &le) || le.Kind != "daily_limit" || len(*waits) != 0 {
 		t.Fatalf("%v", err)
@@ -364,12 +368,12 @@ func TestDialFailureOnResumeRetries(t *testing.T) {
 	d := body(900 << 10)
 	f := &fake{data: d, breaks: []int{100 << 10}}
 	p := part(t)
-	if _, err := Fetch(ctx, scripted(f, nil, errors.New("dial tcp: refused")), p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+	if _, err := Fetch(ctx, scripted(f, nil, errors.New("dial tcp: refused")), p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) {
 		t.Fatal(err)
 	}
 	// but the first open's failure passes through
 	boom := errors.New("dial tcp: refused")
-	if _, err := Fetch(ctx, scripted(f, boom), part(t), []byte("fLaC"), nil); !errors.Is(err, boom) {
+	if _, err := Fetch(ctx, scripted(f, boom), part(t), onlyFLAC, nil); !errors.Is(err, boom) {
 		t.Fatal(err)
 	}
 }
@@ -387,7 +391,7 @@ func TestOddStartIsNeverWritten(t *testing.T) {
 		return st, err
 	}
 	p := part(t)
-	if _, err := Fetch(ctx, op, p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) || !odd {
+	if _, err := Fetch(ctx, op, p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) || !odd {
 		t.Fatalf("%v", err)
 	}
 	if f.open != 0 {
@@ -407,7 +411,32 @@ func TestOversizedAtEOFRestarts(t *testing.T) {
 		return &freelane.Stream{Body: io.NopCloser(bytes.NewReader(data[from:])), Status: 200, Total: int64(len(d)), Start: from}, nil
 	}
 	p := part(t)
-	if _, err := Fetch(ctx, op, p, []byte("fLaC"), nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+	if _, err := Fetch(ctx, op, p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestAcceptByKind(t *testing.T) {
+	mp4 := append([]byte("\x00\x00\x00\x20ftypiso5"), body(1000)...)
+	p := part(t)
+	if _, err := Fetch(ctx, (&fake{data: mp4}).opener, p, onlyMP4, nil); err != nil || sum(t, p) != sha256.Sum256(mp4) {
+		t.Fatalf("mp4 refused: %v", err)
+	}
+	flac := append([]byte("fLaC"), body(1000)...)
+	p = part(t)
+	_, err := Fetch(ctx, (&fake{data: flac}).opener, p, onlyMP4, nil)
+	var wb *WrongBodyError
+	if !errors.Is(err, ErrWrongBody) || !errors.As(err, &wb) || wb.Kind != media.FLAC {
+		t.Fatalf("flac body: %v", err)
+	}
+}
+
+func TestResumeChecksFileHeadNotResumedBody(t *testing.T) {
+	d := append([]byte("fLaC"), body(50<<10)...)
+	p := part(t)
+	os.WriteFile(p, d[:500], 0o600)
+	// the resumed body starts mid-file (not a header); the accepted head is the file's own
+	if _, err := Fetch(ctx, (&fake{data: d}).opener, p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) {
+		t.Fatal(err)
 	}
 }

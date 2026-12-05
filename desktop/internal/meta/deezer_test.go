@@ -51,11 +51,12 @@ func TestFetchDeezerTrackFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	no := false
 	want := Track{
 		Title: "Harder, Better, Faster, Stronger", Artist: "Daft Punk",
 		Artists: []string{"Daft Punk"}, Album: "Discovery", AlbumArtist: "Daft Punk",
 		ISRC: "GBDUW0000059", ReleaseDate: "2001-03-07", Year: 2001,
-		TrackNumber: 4, DiscNumber: 1, DurationMs: 226000, DeezerID: "3135556",
+		TrackNumber: 4, DiscNumber: 1, DurationMs: 226000, DeezerID: "3135556", Explicit: &no,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
@@ -78,5 +79,18 @@ func TestBadISRCCleared(t *testing.T) {
 	got, err := FetchDeezerTrack(context.Background(), "1")
 	if err != nil || got.ISRC != "" {
 		t.Errorf("got %q %v", got.ISRC, err)
+	}
+}
+
+func TestExplicitFlag(t *testing.T) {
+	serve(t, 200, `{"id":1,"title":"x","explicit_lyrics":true,"artist":{"name":"a"}}`)
+	got, _ := FetchDeezerTrack(context.Background(), "1")
+	if got.Explicit == nil || !*got.Explicit {
+		t.Errorf("true: %v", got.Explicit)
+	}
+	serve(t, 200, `{"id":1,"title":"x","artist":{"name":"a"}}`)
+	got, _ = FetchDeezerTrack(context.Background(), "1")
+	if got.Explicit != nil {
+		t.Errorf("missing field gave %v", *got.Explicit)
 	}
 }

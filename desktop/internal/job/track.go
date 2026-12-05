@@ -13,6 +13,7 @@ import (
 
 	"github.com/anandprtp/Antra/desktop/internal/download"
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
+	"github.com/anandprtp/Antra/desktop/internal/media"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -57,7 +58,7 @@ type Result struct {
 // sources is the order and quality asked per service; every one is expected to be FLAC.
 var sources = []struct{ service, quality string }{{"deezer", "lossless"}, {"tidal", "lossless"}}
 
-var flacMagic = []byte("fLaC")
+func onlyFLAC(k media.Kind) bool { return k == media.FLAC }
 
 // pause waits out a held stream slot (a var so tests stay fast).
 var pause = func(ctx context.Context, d time.Duration) error {
@@ -88,7 +89,7 @@ func short(err error) string {
 	switch {
 	case errors.Is(err, freelane.ErrNotAvailable):
 		return "not available"
-	case errors.Is(err, download.ErrNeedsRemux):
+	case errors.Is(err, download.ErrWrongBody):
 		return "needs conversion (coming soon)"
 	case errors.Is(err, freelane.ErrNoISRC):
 		return "no ISRC"
@@ -145,7 +146,7 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			idsErr = freelane.ErrNoISRC
 			return idsErr
 		}
-		ids, idsErr = c.IDs(ctx, t)
+		ids, idsErr = c.IDs(ctx, t, false)
 		return idsErr
 	}
 	for _, s := range sources {
@@ -195,7 +196,7 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			first = false
 			return st, err
 		}
-		_, err := download.Fetch(ctx, open, part, flacMagic, progress)
+		_, err := download.Fetch(ctx, open, part, onlyFLAC, progress)
 		if err == nil {
 			final, perr := p.Place(ctx, t, part)
 			if perr != nil && final == "" {

@@ -45,6 +45,7 @@ type deezerTrack struct {
 	Title         string         `json:"title"`
 	TitleVersion  string         `json:"title_version"`
 	ISRC          string         `json:"isrc"`
+	Explicit      *bool          `json:"explicit_lyrics"`
 	Duration      int            `json:"duration"`
 	TrackPosition int            `json:"track_position"`
 	DiskNumber    int            `json:"disk_number"`
@@ -91,7 +92,7 @@ func FetchDeezerTrack(ctx context.Context, id string) (Track, error) {
 		Title: d.Title, Version: d.TitleVersion, Artist: d.Artist.Name,
 		Album: d.Album.Title, DurationMs: d.Duration * 1000,
 		TrackNumber: d.TrackPosition, DiscNumber: d.DiskNumber,
-		DeezerID: d.ID.String(),
+		DeezerID: d.ID.String(), Explicit: d.Explicit,
 	}
 	for _, c := range d.Contributors {
 		if c.Name != "" {

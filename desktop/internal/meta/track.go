@@ -12,4 +12,5 @@ type Track struct {
 	DiscNumber             int
 	DurationMs             int
 	DeezerID               string
+	Explicit               *bool // nil = the source did not say
 }

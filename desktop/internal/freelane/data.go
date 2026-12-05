@@ -32,7 +32,7 @@ func (e *BadRangeError) Error() string        { return fmt.Sprintf("%v (size %d)
 func (e *BadRangeError) Is(target error) bool { return target == ErrBadRange }
 
 // IDs are the per-source ids of one track; empty means the source does not have it.
-type IDs struct{ Deezer, Tidal, ASIN string }
+type IDs struct{ Deezer, Tidal, ASIN, Apple string }
 
 // qualities and id shapes the free gateway accepts per service (go_free.FREE_MIRRORS, _ID_RE).
 var (
@@ -60,7 +60,7 @@ func cut200(v string) string {
 }
 
 // IDs asks the gateway which sources have the track (matched by ISRC, then title/artist).
-func (c *Client) IDs(ctx context.Context, t meta.Track) (IDs, error) {
+func (c *Client) IDs(ctx context.Context, t meta.Track, withApple bool) (IDs, error) {
 	isrc := strings.ToUpper(strings.TrimSpace(t.ISRC))
 	if !isrcRe.MatchString(isrc) {
 		return IDs{}, ErrNoISRC
@@ -70,6 +70,9 @@ func (c *Client) IDs(ctx context.Context, t meta.Track) (IDs, error) {
 	q.Set("title", cut200(t.Title))
 	q.Set("artist", cut200(t.Artist))
 	q.Set("duration_ms", strconv.Itoa(t.DurationMs))
+	if withApple {
+		q.Set("with", "apple")
+	}
 	resp, err := c.Do(ctx, "GET", "/go/v1/free/ids?"+q.Encode(), nil, nil)
 	if err != nil {
 		return IDs{}, err
@@ -78,7 +81,7 @@ func (c *Client) IDs(ctx context.Context, t meta.Track) (IDs, error) {
 		return IDs{}, statusErr(resp)
 	}
 	defer resp.Body.Close()
-	var v struct{ Deezer, Tidal, ASIN *string }
+	var v struct{ Deezer, Tidal, ASIN, Apple *string }
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&v); err != nil {
 		return IDs{}, err
 	}
@@ -88,7 +91,7 @@ func (c *Client) IDs(ctx context.Context, t meta.Track) (IDs, error) {
 		}
 		return *p
 	}
-	return IDs{s(v.Deezer), s(v.Tidal), s(v.ASIN)}, nil
+	return IDs{s(v.Deezer), s(v.Tidal), s(v.ASIN), s(v.Apple)}, nil
 }
 
 // Stream is an open audio response. The caller closes Body, which frees the account's one stream slot.

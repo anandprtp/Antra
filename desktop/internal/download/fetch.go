@@ -2,20 +2,30 @@
 package download
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
 	"os"
 	"time"
 
+	"fmt"
+
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
+	"github.com/anandprtp/Antra/desktop/internal/media"
 )
 
 var (
-	ErrNeedsRemux = errors.New("download: body is not the wanted format (needs conversion)")
-	ErrShort      = errors.New("download: fewer bytes than announced after 3 resumes")
+	ErrWrongBody = errors.New("download: body is not the wanted format")
+	ErrShort     = errors.New("download: fewer bytes than announced after 3 resumes")
 )
+
+// WrongBodyError says what the body turned out to be; errors.Is(err, ErrWrongBody) matches.
+type WrongBodyError struct{ Kind media.Kind }
+
+func (e *WrongBodyError) Error() string        { return fmt.Sprintf("%v (got %v)", ErrWrongBody, e.Kind) }
+func (e *WrongBodyError) Is(target error) bool { return target == ErrWrongBody }
+
+const headLen = 12
 
 // pause waits between a failed resume open and the next try (a var so tests stay fast).
 var pause = func(ctx context.Context, d time.Duration) error {
@@ -36,9 +46,9 @@ const (
 )
 
 // Fetch downloads into partPath, resuming from what is already there. It never renames; the
-// caller does after success. A wrong first-bytes magic deletes the part and returns ErrNeedsRemux;
+// caller does after success. A body whose sniffed kind accept refuses deletes the part and returns a *WrongBodyError;
 // ErrShort leaves it for a later resume. Returns the final size.
-func Fetch(ctx context.Context, open Opener, partPath string, wantMagic []byte, progress func(done, total int64)) (int64, error) {
+func Fetch(ctx context.Context, open Opener, partPath string, accept func(media.Kind) bool, progress func(done, total int64)) (int64, error) {
 	f, err := os.OpenFile(partPath, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return 0, err
@@ -53,23 +63,25 @@ func Fetch(ctx context.Context, open Opener, partPath string, wantMagic []byte, 
 	if err != nil {
 		return 0, err
 	}
+	var kind media.Kind
 	bad := func() (int64, error) { // wrong format: no part file stays
 		f.Close()
 		closed = true
 		os.Remove(partPath)
-		return 0, ErrNeedsRemux
+		return 0, &WrongBodyError{Kind: kind}
 	}
 	checked := false
 	check := func() (bool, error) { // true = magic wrong
-		if checked || size < int64(len(wantMagic)) {
+		if checked || size < headLen {
 			return false, nil
 		}
-		head := make([]byte, len(wantMagic))
+		head := make([]byte, headLen)
 		if _, err := f.ReadAt(head, 0); err != nil {
 			return false, err
 		}
 		checked = true
-		return !bytes.Equal(head, wantMagic), nil
+		kind = media.Sniff(head)
+		return !accept(kind), nil
 	}
 	restart := func() error {
 		size, checked = 0, false

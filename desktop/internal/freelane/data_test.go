@@ -16,7 +16,7 @@ import (
 func TestIDsQueryAndNulls(t *testing.T) {
 	c, fk, _ := activated(t)
 	fk.IDsBody = map[string]any{"deezer": "123", "tidal": nil, "asin": "B0ABCDEFGH"}
-	got, err := c.IDs(ctx, meta.Track{ISRC: "usum72401994", Title: "Birds & Feather?", Artist: "Billie Eilish", DurationMs: 210000})
+	got, err := c.IDs(ctx, meta.Track{ISRC: "usum72401994", Title: "Birds & Feather?", Artist: "Billie Eilish", DurationMs: 210000}, false)
 	if err != nil || got != (IDs{Deezer: "123", ASIN: "B0ABCDEFGH"}) {
 		t.Fatalf("got %+v %v", got, err)
 	}
@@ -26,7 +26,7 @@ func TestIDsQueryAndNulls(t *testing.T) {
 	}
 	// long title/artist are cut to 200 bytes on a rune boundary (the fake 400s anything longer)
 	long := strings.Repeat("\u00e9", 150) // 300 bytes
-	if _, err = c.IDs(ctx, meta.Track{ISRC: "USUM72401994", Title: long, Artist: long}); err != nil ||
+	if _, err = c.IDs(ctx, meta.Track{ISRC: "USUM72401994", Title: long, Artist: long}, false); err != nil ||
 		len(fk.LastIDs["title"]) != 200 || !utf8.ValidString(fk.LastIDs["artist"]) {
 		t.Fatalf("cut: %v %d", err, len(fk.LastIDs["title"]))
 	}
@@ -36,7 +36,7 @@ func TestIDsNoISRC(t *testing.T) {
 	c, fk, _ := activated(t)
 	for _, isrc := range []string{"", "short", "USUM7240199!"} {
 		before := fk.Hits["/go/v1/free/ids"]
-		if _, err := c.IDs(ctx, meta.Track{ISRC: isrc, Title: "x", Artist: "y"}); !errors.Is(err, ErrNoISRC) {
+		if _, err := c.IDs(ctx, meta.Track{ISRC: isrc, Title: "x", Artist: "y"}, false); !errors.Is(err, ErrNoISRC) {
 			t.Fatalf("%q: %v", isrc, err)
 		}
 		if fk.Hits["/go/v1/free/ids"] != before {
@@ -226,5 +226,19 @@ func TestStreamArgsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 	if len(fk.Hits) != hits {
 		t.Fatal("a request was sent")
+	}
+}
+
+func TestIDsWithApple(t *testing.T) {
+	c, fk, _ := activated(t)
+	fk.IDsBody = map[string]any{"deezer": "1", "apple": "1739659142"}
+	tr := meta.Track{ISRC: "USUM72401994", Title: "x", Artist: "y"}
+	got, err := c.IDs(ctx, tr, true)
+	if err != nil || got.Apple != "1739659142" || fk.LastIDs["with"] != "apple" {
+		t.Fatalf("with: %+v %v %q", got, err, fk.LastIDs["with"])
+	}
+	got, err = c.IDs(ctx, tr, false)
+	if err != nil || got.Apple != "" || fk.LastIDs["with"] != "" {
+		t.Fatalf("without: %+v %v %q", got, err, fk.LastIDs["with"])
 	}
 }

@@ -273,7 +273,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]bool{"ok": true})
 	case path == "/go/v1/free/ids":
 		q := r.URL.Query()
-		for _, k := range []string{"isrc", "title", "artist", "duration_ms"} {
+		for _, k := range []string{"isrc", "title", "artist", "duration_ms", "with"} {
 			s.LastIDs[k] = q.Get(k)
 		}
 		// same checks as go_free.free_ids
@@ -286,7 +286,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			errReply(w, 400, "bad_request", 0)
 			return
 		}
-		reply(w, 200, s.IDsBody)
+		if w2 := q.Get("with"); w2 != "" && w2 != "apple" {
+			errReply(w, 400, "bad_request", 0)
+			return
+		}
+		body := map[string]any{}
+		for k, v := range s.IDsBody {
+			if k != "apple" || q.Get("with") == "apple" {
+				body[k] = v
+			}
+		}
+		reply(w, 200, body)
 	case strings.HasPrefix(path, "/go/v1/free/stream/"):
 		s.stream(w, r, strings.TrimPrefix(path, "/go/v1/free/stream/"), release)
 	default:
