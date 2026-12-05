@@ -1,0 +1,51 @@
+[
+ {
+  "id": 266121791,
+  "kind": "track",
+  "title": "Flume - Lose It (feat. Vic Mensa)",
+  "duration": 225953,
+  "artwork_url": "https://i1.sndcdn.com/artworks-000164655766-idsgzv-large.jpg",
+  "permalink_url": "https://soundcloud.com/flume/flume-lose-it-feat-vic-mensa",
+  "release_date": null,
+  "genre": "SKIN",
+  "publisher_metadata": {},
+  "user": {
+   "username": "Flume"
+  },
+  "streamable": true
+ },
+ {
+  "id": 260217789,
+  "kind": "track",
+  "title": "Say It feat. Tove Lo",
+  "duration": 262629,
+  "artwork_url": "https://i1.sndcdn.com/artworks-000159259986-mmawjp-large.jpg",
+  "permalink_url": "https://soundcloud.com/flume/flume-say-it-feat-tove-lo",
+  "release_date": "2016-04-16T00:00:00Z",
+  "genre": "SKIN",
+  "publisher_metadata": {
+   "artist": "Flume",
+   "isrc": "AUFF01600799",
+   "explicit": true
+  },
+  "user": {
+   "username": "Flume"
+  },
+  "streamable": true
+ },
+ {
+  "id": 244255359,
+  "kind": "track",
+  "title": "Smoke And Retribution feat. Vince Staples & Ku\u010dka",
+  "duration": 241391,
+  "artwork_url": "https://i1.sndcdn.com/artworks-000144960640-uux2wb-large.jpg",
+  "permalink_url": "https://soundcloud.com/flume/smoke-and-retribution-feat-vince-staples-kucka",
+  "release_date": "2016-01-26T00:00:00Z",
+  "genre": "SKIN",
+  "publisher_metadata": {},
+  "user": {
+   "username": "Flume"
+  },
+  "streamable": true
+ }
+]

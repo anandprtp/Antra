@@ -17,4 +17,5 @@ type Track struct {
 	RowID                  string
 	PreviewURL, ArtURL     string // https only, may be empty
 	Source                 string // service the link came from
+	YouTubeID              string // YouTube Music videoId; the only identity such a track has
 }

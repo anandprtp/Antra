@@ -1,0 +1,47 @@
+{
+ "id": 228665330,
+ "kind": "playlist",
+ "title": "SKIN",
+ "artwork_url": "https://i1.sndcdn.com/artworks-000164665941-v5xnqs-large.jpg",
+ "track_count": 5,
+ "permalink_url": "https://soundcloud.com/flume/sets/skin",
+ "release_date": "2016-05-27T00:00:00Z",
+ "set_type": "album",
+ "is_album": true,
+ "user": {
+  "username": "Flume"
+ },
+ "tracks": [
+  {
+   "id": 242136202,
+   "kind": "track",
+   "title": "Never Be Like You feat. Kai",
+   "duration": 235017,
+   "artwork_url": "https://i1.sndcdn.com/artworks-000143264206-mtz96c-large.jpg",
+   "permalink_url": "https://soundcloud.com/flume/never-be-like-you-feat-kai",
+   "release_date": "2016-01-12T00:00:00Z",
+   "genre": "SKIN",
+   "publisher_metadata": {},
+   "user": {
+    "username": "Flume"
+   },
+   "streamable": true
+  },
+  {
+   "id": 266121791,
+   "kind": "track"
+  },
+  {
+   "id": 260217789,
+   "kind": "track"
+  },
+  {
+   "id": 999000111,
+   "kind": "track"
+  },
+  {
+   "id": 244255359,
+   "kind": "track"
+  }
+ ]
+}
