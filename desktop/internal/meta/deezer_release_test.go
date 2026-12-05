@@ -209,3 +209,75 @@ func TestPreviewHTTPSOnly(t *testing.T) {
 		t.Error("https preview dropped")
 	}
 }
+
+func TestDeezerPlaylistWalkFailureIsTruncated(t *testing.T) {
+	pl := readJSON(t, "playlist.json")
+	pl["nb_tracks"] = 450
+	pl["tracks"] = map[string]any{"data": []any{item(t, 1), item(t, 2)}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/playlist/7/tracks", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "boom", 500) })
+	mux.HandleFunc("/playlist/7", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, pl) })
+	r, err := deezerFor(t, mux).Load(context.Background(), links.Link{Service: links.Deezer, Kind: links.Playlist, ID: "7"})
+	if err != nil || len(r.Tracks) != 2 || !r.Truncated || !strings.Contains(r.Note, "500") {
+		t.Fatalf("%v %d %v %q", err, len(r.Tracks), r.Truncated, r.Note)
+	}
+}
+
+func TestDeezerWalkEndsShortIsTruncated(t *testing.T) {
+	head := readJSON(t, "album.json")
+	head["nb_tracks"] = 60
+	mux := http.NewServeMux()
+	mux.HandleFunc("/album/1/tracks", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("index") == "0" {
+			var data []any
+			for i := 1; i <= 30; i++ {
+				data = append(data, item(t, i))
+			}
+			writeJSON(w, map[string]any{"data": data, "total": 60})
+			return
+		}
+		writeJSON(w, map[string]any{"data": []any{}})
+	})
+	mux.HandleFunc("/album/1", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, head) })
+	r, _ := deezerFor(t, mux).Load(context.Background(), links.Link{Service: links.Deezer, Kind: links.Album, ID: "1"})
+	if len(r.Tracks) != 30 || !r.Truncated || r.Note == "" {
+		t.Fatalf("%d %v %q", len(r.Tracks), r.Truncated, r.Note)
+	}
+}
+
+func TestDeezerExactly5000NotTruncated(t *testing.T) {
+	head := readJSON(t, "album.json")
+	head["nb_tracks"] = 5000
+	mux := http.NewServeMux()
+	mux.HandleFunc("/album/1/tracks", pager(t, 5000, 100, false))
+	mux.HandleFunc("/album/1", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, head) })
+	r, _ := deezerFor(t, mux).Load(context.Background(), links.Link{Service: links.Deezer, Kind: links.Album, ID: "1"})
+	if len(r.Tracks) != 5000 || r.Truncated || r.Note != "" {
+		t.Fatalf("%d %v %q", len(r.Tracks), r.Truncated, r.Note)
+	}
+}
+
+func TestItemFieldsSurviveEmptyAlbumCtx(t *testing.T) {
+	d := deezerTrack{ReleaseDate: "2020-01-02"}
+	d.Album.Artist.Name = "AA"
+	d.Album.CoverXL = "https://x/c.jpg"
+	got := deezerToTrack(d, deezerAlbumCtx{title: "T"})
+	if got.ReleaseDate != "2020-01-02" || got.AlbumArtist != "AA" || got.ArtURL != "https://x/c.jpg" {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestGetJSONNotJSON(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("<html>")) }))
+	defer s.Close()
+	var v map[string]any
+	if err := getJSON(context.Background(), s.Client(), s.URL, nil, &v); err == nil {
+		t.Error("non-JSON 2xx accepted")
+	}
+}
+
+func TestNewClientShared(t *testing.T) {
+	if newClient() != newClient() {
+		t.Error("newClient built a second client")
+	}
+}

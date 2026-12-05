@@ -187,6 +187,9 @@ func (d Deezer) loadAlbum(ctx context.Context, id string) (Release, error) {
 	items, trunc, note := d.walk(ctx, "album", id, a.NbTracks)
 	if len(items) < len(a.Tracks.Data) {
 		items = a.Tracks.Data
+		if !trunc {
+			trunc, note = true, "track list could not be read in full"
+		}
 	}
 	ac := deezerAlbumCtx{title: a.Title, artist: a.Artist.Name, date: a.ReleaseDate,
 		art: deezerCovers{a.CoverXL, a.CoverBig, a.CoverMedium, a.CoverSmall}.best()}
@@ -215,6 +218,11 @@ func (d Deezer) loadPlaylist(ctx context.Context, id string) (Release, error) {
 		walked, trunc, note := d.walk(ctx, "playlist", id, p.NbTracks)
 		if len(walked) >= len(items) {
 			items, r.Truncated, r.Note = walked, trunc, note
+		} else if trunc {
+			r.Truncated, r.Note = true, note // walk failed; embedded list kept
+		}
+		if len(items) < p.NbTracks && !r.Truncated {
+			r.Truncated, r.Note = true, fmt.Sprintf("got %d of %d tracks", len(items), p.NbTracks)
 		}
 	}
 	if len(items) > maxTracks {
@@ -246,14 +254,17 @@ func (d Deezer) walk(ctx context.Context, kind, id string, total int) (items []d
 		if len(p.Data) == 0 {
 			break
 		}
-		if first := p.Data[0].ID.String(); first == prevFirst {
+		first := p.Data[0].ID.String()
+		if first == prevFirst {
 			break
-		} else {
-			prevFirst = first
 		}
+		prevFirst = first
 		items = append(items, p.Data...)
 		if len(items) >= maxTracks {
-			return items[:maxTracks], len(items) > maxTracks || (total > maxTracks), "limited to 5000 tracks"
+			if len(items) > maxTracks || total > maxTracks || total == 0 {
+				return items[:maxTracks], true, "limited to 5000 tracks"
+			}
+			return items, false, ""
 		}
 		if p.Total > 0 {
 			total = p.Total
@@ -261,6 +272,9 @@ func (d Deezer) walk(ctx context.Context, kind, id string, total int) (items []d
 		if total > 0 && len(items) >= total {
 			break
 		}
+	}
+	if total > 0 && len(items) < total {
+		return items, true, fmt.Sprintf("got %d of %d tracks", len(items), total)
 	}
 	return items, false, ""
 }
@@ -292,8 +306,16 @@ func deezerToTrack(d deezerTrack, ac deezerAlbumCtx) Track {
 	}
 	// Paged album items carry no album object: take it from the album.
 	if ac.title != "" {
-		t.Album, t.AlbumArtist, t.ArtURL = ac.title, ac.artist, ac.art
-		t.ReleaseDate = ac.date
+		t.Album = ac.title
+		if ac.artist != "" {
+			t.AlbumArtist = ac.artist
+		}
+		if ac.art != "" {
+			t.ArtURL = ac.art
+		}
+		if ac.date != "" {
+			t.ReleaseDate = ac.date
+		}
 	}
 	if t.AlbumArtist == "" {
 		t.AlbumArtist = t.Artist
