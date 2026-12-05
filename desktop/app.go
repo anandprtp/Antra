@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/account"
+	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -19,12 +20,17 @@ type App struct {
 	dlMu     sync.Mutex
 	dlCancel context.CancelFunc
 
+	prevMu   sync.Mutex
+	previews map[string]*meta.Release // the last preview only, keyed by opaque id
+	loaders  map[links.Service]meta.Loader
+
 	// Test seams; nil means the real thing.
 	startLogin func(context.Context) (account.Code, error)
 	pollLogin  func(context.Context, string) (string, error)
 	now        func() time.Time
 	fetchTrack func(context.Context, string) (meta.Track, error)
 	emit       func(name string, data any)
+	dz         *meta.Deezer // Deezer used by enrich
 }
 
 func NewApp() *App { return &App{} }

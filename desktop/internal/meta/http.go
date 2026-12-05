@@ -89,3 +89,6 @@ func httpsOnly(s string) string {
 	}
 	return ""
 }
+
+// Client is the shared loader client, for callers outside meta (short-link resolve).
+func Client() *http.Client { return newClient() }

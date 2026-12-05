@@ -28,7 +28,8 @@ export const downloadLink = (raw: string) => DownloadLink(raw)
 export const cancelDownload = () => CancelDownload()
 export const onDownload = (name: 'progress' | 'done' | 'error', fn: (d: any) => void) => EventsOn('download:' + name, fn)
 
-export type Prefs = { Library: string; Format: string; PreferExplicit: boolean; StrictMatching: boolean; Allow16: boolean }
+// keys match Settings' JSON tags in Go
+export type Prefs = { library: string; format: string; prefer_explicit: boolean; strict_matching: boolean; allow_16bit_fallback: boolean }
 export const getSettings = (): Promise<Prefs> => Settings()
 export const saveSettings = (p: Prefs) => SetSettings(p as any)
 export const ffmpegFound = (): Promise<boolean> => FFmpegFound()
@@ -36,3 +37,22 @@ export const FORMATS: [string, string][] = [
   ['flac', 'FLAC (best available)'], ['flac24', 'FLAC 24-bit'], ['flac16', 'FLAC 16-bit'],
   ['alac', 'ALAC'], ['aac', 'AAC'], ['opus', 'Opus'], ['mp3', 'MP3'],
 ]
+
+import { PreviewLinks, PickPlaylistFile, DownloadSelection } from '../../wailsjs/go/main/App'
+
+export type TrackView = { RowID: string; Title: string; Artist: string; Album: string; DurationMs: number; Explicit: boolean | null; PreviewURL: string; HasISRC: boolean; Guessed: boolean }
+export type ReleaseView = { ID: string; Service: string; Kind: string; Title: string; Artist: string; ArtURL: string; Date: string; Truncated: boolean; Note: string; Tracks: TrackView[] }
+export type PreviewResult = { Releases: ReleaseView[] | null; Junk: string[] | null; Errors: { Link: string; Message: string }[] | null }
+export type RowEvent = { RowID: string; State: string; Result: { Path: string; Source: string; Format: string; Skipped: boolean; DailyLimit: boolean; Reasons: string[] | null } | null; Err: string; Done: number; Total: number }
+export type Summary = { Done: number; Skipped: number; Failed: number; DailyLimit: number; Cancelled: boolean }
+
+export const previewLinks = (text: string): Promise<PreviewResult> => PreviewLinks(text) as any
+export const pickPlaylistFile = (): Promise<PreviewResult> => PickPlaylistFile() as any
+export const downloadSelection = (releaseId: string, rowIds: string[]) => DownloadSelection(releaseId, rowIds)
+export const onRow = (fn: (e: RowEvent) => void) => EventsOn('download:row', fn)
+export const onSummary = (fn: (s: Summary) => void) => EventsOn('download:summary', fn)
+
+export function clock(ms: number): string {
+  const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`
+}

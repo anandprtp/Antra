@@ -148,26 +148,12 @@ func (a *App) DownloadLink(raw string) error {
 		a.fail("other", err.Error())
 		return nil
 	}
-	a.dlMu.Lock()
-	if a.dlCancel != nil {
-		a.dlMu.Unlock()
-		return errors.New("a download is already running")
+	ctx, release, err := a.claim()
+	if err != nil {
+		return err
 	}
-	ctx, cancel := context.WithCancel(a.context())
-	a.dlCancel = cancel
-	a.dlMu.Unlock()
 
 	go func() {
-		var once sync.Once
-		// release frees the slot; it runs before the final event so a new link right after it is not refused.
-		release := func() {
-			once.Do(func() {
-				cancel()
-				a.dlMu.Lock()
-				a.dlCancel = nil
-				a.dlMu.Unlock()
-			})
-		}
 		defer release()
 		fetch := a.fetchTrack
 		if fetch == nil {
@@ -186,10 +172,7 @@ func (a *App) DownloadLink(raw string) error {
 		}
 		var last time.Time
 		var ld, lt int64
-		ff, _ := ffmpeg.Find() // "" when missing: steps that need it say so
-		st := a.Settings()
-		cfg := job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff,
-			Direct: map[string]direct.Source{"youtube": direct.NewYouTube(), "jiosaavn": direct.NewJioSaavn(), "netease": direct.NewNetEase()}}
+		cfg, ff := a.jobConfig()
 		res, err := job.DownloadTrack(ctx, s.lane, library.New(lib), t, cfg, func(done, total int64) {
 			ld, lt = done, total
 			if time.Since(last) < 100*time.Millisecond && !(total > 0 && done == total) {
@@ -229,6 +212,35 @@ func (a *App) DownloadLink(raw string) error {
 		}
 	}()
 	return nil
+}
+
+// claim takes the one job slot; release frees it (once) and is called before the final event
+// so a new job right after it is not refused.
+func (a *App) claim() (context.Context, func(), error) {
+	a.dlMu.Lock()
+	defer a.dlMu.Unlock()
+	if a.dlCancel != nil {
+		return nil, nil, errors.New("a download is already running")
+	}
+	ctx, cancel := context.WithCancel(a.context())
+	a.dlCancel = cancel
+	var once sync.Once
+	return ctx, func() {
+		once.Do(func() {
+			cancel()
+			a.dlMu.Lock()
+			a.dlCancel = nil
+			a.dlMu.Unlock()
+		})
+	}, nil
+}
+
+// jobConfig builds the job settings; ff is "" when FFmpeg is missing (steps that need it say so).
+func (a *App) jobConfig() (job.Config, string) {
+	ff, _ := ffmpeg.Find()
+	st := a.Settings()
+	return job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff,
+		Direct: map[string]direct.Source{"youtube": direct.NewYouTube(), "jiosaavn": direct.NewJioSaavn(), "netease": direct.NewNetEase()}}, ff
 }
 
 func (a *App) CancelDownload() {
