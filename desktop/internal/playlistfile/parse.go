@@ -27,6 +27,7 @@ const (
 	maxBytes    = 16 << 20
 	maxField    = 500
 	maxDuration = 86_400_000
+	maxSkipped  = 100
 )
 
 type Row struct {
@@ -42,7 +43,7 @@ type Skipped struct {
 var (
 	isrcRe      = regexp.MustCompile(`^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$`)
 	spotifyRe   = regexp.MustCompile(`[A-Za-z0-9]{22}$`)
-	artistSep   = regexp.MustCompile(`\s*[;,]\s*|\s+/\s+`)
+	artistSep   = regexp.MustCompile(`\s*;\s*|\s+/\s+`)
 	extinfRe    = regexp.MustCompile(`(?i)^#EXTINF:\s*(-?\d+)[^,]*,\s*(.*)$`)
 	hmsRe       = regexp.MustCompile(`^(\d+):(\d{1,2})(?::(\d{1,2}))?$`)
 	underscores = strings.NewReplacer("_", " ")
@@ -52,10 +53,14 @@ var (
 type collector struct {
 	rows    []Row
 	skipped []Skipped
-	capped  bool
+	more    int // skipped rows past maxSkipped
 }
 
 func (c *collector) skip(line int, reason string) {
+	if len(c.skipped) >= maxSkipped {
+		c.more++
+		return
+	}
 	c.skipped = append(c.skipped, Skipped{line, reason})
 }
 
@@ -71,8 +76,7 @@ func (c *collector) add(line int, r Row) bool {
 		return true
 	}
 	if len(c.rows) >= MaxRows {
-		c.capped = true
-		c.skip(line, fmt.Sprintf("more than %d rows; the rest were ignored", MaxRows))
+		c.skipped = append(c.skipped, Skipped{line, fmt.Sprintf("more than %d rows; the rest were ignored", MaxRows)}) // never dropped by the skip cap
 		return false
 	}
 	r.ISRC = normISRC(r.ISRC)
@@ -162,6 +166,9 @@ func Parse(name string, data []byte) ([]Row, []Skipped, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if c.more > 0 {
+		c.skipped = append(c.skipped, Skipped{0, fmt.Sprintf("and %d more skipped rows", c.more)})
+	}
 	return c.rows, c.skipped, nil
 }
 
@@ -242,7 +249,6 @@ func parseCSV(data []byte, c *collector) error {
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
-		line, _ := r.FieldPos(0)
 		if err != nil {
 			var pe *csv.ParseError
 			if errors.As(err, &pe) {
@@ -251,6 +257,7 @@ func parseCSV(data []byte, c *collector) error {
 			}
 			return err
 		}
+		line, _ := r.FieldPos(0)
 		get := func(k string) string {
 			if i, ok := col[k]; ok && i < len(rec) {
 				return rec[i]
@@ -345,7 +352,7 @@ func parseJSPF(data []byte, c *collector) error {
 					names = append(names, s)
 				}
 			}
-			artist = strings.Join(names, ", ")
+			artist = strings.Join(names, "; ") // an explicit array is kept as given
 		}
 		row := Row{Title: str(t["title"]), Artist: artist, Album: str(t["album"]), ISRC: str(t["isrc"])}
 		if n, ok := t["duration_ms"].(float64); ok {

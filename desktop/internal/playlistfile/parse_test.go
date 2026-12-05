@@ -80,7 +80,7 @@ func TestJSPFAndOwnJSON(t *testing.T) {
 	}
 	own := `{"playlist":"Mine","tracks":[{"title":"S","artists":["A","B"],"isrc":"USABC1234567"}]}`
 	rows, _ = parseOK(t, "own.json", own)
-	if len(rows) != 1 || rows[0].Artist != "A, B" {
+	if len(rows) != 1 || rows[0].Artist != "A; B" {
 		t.Fatalf("own %+v", rows)
 	}
 }
@@ -144,10 +144,11 @@ func TestToRelease(t *testing.T) {
 	rows := []Row{
 		{Title: "Known", Artist: "Band", ISRC: "USABC1234567"},
 		{Title: "Guessable", Artist: "Band", DurationMs: 180000},
-		{Title: "Nowhere", Artist: "A; B"}, // no duration: guess refused, stays text-only
+		{Title: "Guessable", Artist: "Band"}, // same hit as above but no duration: guess refused
+		{Title: "X", Artist: "Tyler, The Creator; Earth, Wind & Fire / B"},
 	}
 	r := ToRelease(context.Background(), deezerFake(t), "My List.csv", rows)
-	if r.Title != "My List" || r.Kind != links.Playlist || len(r.Tracks) != 3 {
+	if r.Title != "My List" || r.Kind != links.Playlist || len(r.Tracks) != 4 {
 		t.Fatalf("release %+v", r)
 	}
 	k, g, n := r.Tracks[0], r.Tracks[1], r.Tracks[2]
@@ -157,8 +158,11 @@ func TestToRelease(t *testing.T) {
 	if g.ISRC != "GBAYE0601498" || !g.ISRCGuessed {
 		t.Fatalf("guessed %+v", g)
 	}
-	if n.ISRC != "" || len(n.Artists) != 2 || n.Artists[1] != "B" {
+	if n.ISRC != "" || n.ISRCGuessed {
 		t.Fatalf("text-only %+v", n)
+	}
+	if a := r.Tracks[3].Artists; len(a) != 3 || a[0] != "Tyler, The Creator" || a[1] != "Earth, Wind & Fire" || a[2] != "B" {
+		t.Fatalf("artists %q", a)
 	}
 	ids := map[string]bool{}
 	for _, tr := range r.Tracks {
@@ -173,7 +177,19 @@ func TestToReleaseCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	r := ToRelease(ctx, deezerFake(t), "x.csv", []Row{{Title: "Known", Artist: "Band", DurationMs: 1000}})
-	if len(r.Tracks) != 1 || r.Tracks[0].ISRC != "" {
+	if len(r.Tracks) != 1 || r.Tracks[0].ISRC != "" || r.Tracks[0].RowID == "" {
 		t.Fatalf("%+v", r.Tracks)
+	}
+}
+
+func TestSkippedListIsCapped(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("Track Name,Artist Name(s)\n")
+	for i := 0; i < 250; i++ {
+		b.WriteString(",B\n")
+	}
+	_, sk := parseOK(t, "bad.csv", b.String())
+	if len(sk) != 101 || !strings.Contains(sk[100].Reason, "150 more") {
+		t.Fatalf("len=%d last=%+v", len(sk), sk[len(sk)-1])
 	}
 }
