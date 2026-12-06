@@ -3,11 +3,15 @@ package tag
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
+	"image/jpeg"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -454,4 +458,59 @@ func seedLowerCaseRG(p string) error {
 	return editMP4(p, func(l *ilst) {
 		*l = append(*l, item{"----:com.apple.iTunes:REPLAYGAIN_TRACK_GAIN", freeformItem(itunes, "REPLAYGAIN_TRACK_GAIN", "+9.00 dB")})
 	})
+}
+
+func TestCoverDecodeBomb(t *testing.T) {
+	png, _ := os.ReadFile(filepath.Join("testdata", "alpha.png"))
+	b := bytes.Clone(png)
+	// IHDR width/height at bytes 16..24; claim 40000x40000 and fix the CRC.
+	binary.BigEndian.PutUint32(b[16:], 40000)
+	binary.BigEndian.PutUint32(b[20:], 40000)
+	binary.BigEndian.PutUint32(b[29:], crc32.ChecksumIEEE(b[12:29]))
+	var m0, m1 runtime.MemStats
+	runtime.ReadMemStats(&m0)
+	if _, err := ProcessCover(b, 1000, false, 90); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("bomb accepted: %v", err)
+	}
+	runtime.ReadMemStats(&m1)
+	if m1.TotalAlloc-m0.TotalAlloc > 64<<20 {
+		t.Fatalf("allocated %d bytes", m1.TotalAlloc-m0.TotalAlloc)
+	}
+	binary.BigEndian.PutUint32(b[16:], 13000) // one side over 12000
+	binary.BigEndian.PutUint32(b[20:], 10)
+	binary.BigEndian.PutUint32(b[29:], crc32.ChecksumIEEE(b[12:29]))
+	if _, err := ProcessCover(b, 1000, false, 90); err == nil {
+		t.Fatal("13000 px side accepted")
+	}
+}
+
+func TestJPEGFlattensOnWhite(t *testing.T) {
+	png, _ := os.ReadFile(filepath.Join("testdata", "alpha.png")) // red at 50% alpha
+	c, err := ProcessCover(png, 0, false, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(c.Data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, g, bl, _ := img.At(10, 10).RGBA()
+	if r>>8 < 240 || g>>8 < 100 || bl>>8 < 100 { // red over white ≈ (255,128,128); over black would be (128,0,0)
+		t.Fatalf("pixel %d,%d,%d", r>>8, g>>8, bl>>8)
+	}
+}
+
+func TestMP3BadHeaderSize(t *testing.T) {
+	p := copyFixture(t, "t.mp3")
+	b, _ := os.ReadFile(p)
+	hdr := []byte{'I', 'D', '3', 3, 0, 0, 0x7f, 0x7f, 0x7f, 0x7f} // ~256 MB claimed
+	bad := append(hdr, b...)
+	os.WriteFile(p, bad, 0o644)
+	if err := Write(p, Fields{Title: "x"}, Options{}); err == nil {
+		t.Fatal("bad header accepted")
+	}
+	after, _ := os.ReadFile(p)
+	if !bytes.Equal(after, bad) {
+		t.Fatal("file changed")
+	}
 }

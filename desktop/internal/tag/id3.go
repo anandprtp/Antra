@@ -3,6 +3,7 @@ package tag
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"io"
 	"os"
 	"strconv"
@@ -34,7 +35,7 @@ func scanMP3(f *os.File) (mp3Layout, error) {
 			l.tagEnd += 10
 		}
 		if l.tagEnd > l.size {
-			l.tagEnd = l.size
+			return mp3Layout{}, errors.New("tag: ID3v2 header claims a size past the end of the file")
 		}
 	}
 	if l.size-l.tagEnd >= 128 {

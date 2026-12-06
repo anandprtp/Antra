@@ -3,6 +3,7 @@ package tag
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -12,7 +13,11 @@ import (
 	_ "golang.org/x/image/webp" // covers from some services are WebP
 )
 
-const defaultJPEGQuality = 90
+const (
+	defaultJPEGQuality = 90
+	maxCoverSide       = 12000
+	maxCoverPixels     = 64_000_000
+)
 
 // ProcessCover prepares artwork for embedding: capped to maxEdge on the
 // longest side (0 = no cap), as PNG when png is set else JPEG at quality.
@@ -28,6 +33,10 @@ func ProcessCover(raw []byte, maxEdge int, png bool, quality int) (Cover, error)
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 {
 		return Cover{}, errors.New("tag: cover has no size")
+	}
+	// A small file can declare a huge canvas; refuse before decoding allocates it.
+	if cfg.Width > maxCoverSide || cfg.Height > maxCoverSide || int64(cfg.Width)*int64(cfg.Height) > maxCoverPixels {
+		return Cover{}, fmt.Errorf("tag: cover too large (%dx%d)", cfg.Width, cfg.Height)
 	}
 	if quality < 1 || quality > 100 {
 		quality = defaultJPEGQuality
@@ -67,6 +76,12 @@ func ProcessCover(raw []byte, maxEdge int, png bool, quality int) (Cover, error)
 			d = 32
 		}
 		return Cover{Data: out.Bytes(), MIME: "image/png", W: b.Dx(), H: b.Dy(), Depth: d}, nil
+	}
+	if hasAlpha(img) { // JPEG has no alpha: flatten onto white, not black
+		flat := image.NewRGBA(b)
+		draw.Draw(flat, b, image.White, image.Point{}, draw.Src)
+		draw.Draw(flat, b, img, b.Min, draw.Over)
+		img = flat
 	}
 	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality}); err != nil {
 		return Cover{}, err
