@@ -185,7 +185,10 @@ func (a *App) AccountStatus() AccountStatus {
 	if _, err := s.store.Load(); err != nil {
 		return st
 	}
+	t0 := time.Now()
 	me, err := s.lane.Me(a.context())
+	// The gateway answered unless this was a transport/server failure (a revoked session is an answer).
+	gw.record(a.clock(), int(time.Since(t0).Milliseconds()), err == nil || errors.Is(err, freelane.ErrSignedOut))
 	if errors.Is(err, freelane.ErrSignedOut) {
 		os.Remove(filepath.Join(s.dir, "at.json")) // revoked: session already cleared by the client; no retry
 		return st
