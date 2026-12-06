@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -240,5 +241,43 @@ func TestIDsWithApple(t *testing.T) {
 	got, err = c.IDs(ctx, tr, false)
 	if err != nil || got.Apple != "" || fk.LastIDs["with"] != "" {
 		t.Fatalf("without: %+v %v %q", got, err, fk.LastIDs["with"])
+	}
+}
+
+func TestGatewayLyricsClient(t *testing.T) {
+	c, fk, _ := activated(t)
+	fk.LyricsBody = map[string]any{"lines": []map[string]any{{"t": 5000, "text": "b", "agent": "v2"}, {"t": 1230, "text": "a"}}, "plain": "A\nB"}
+	tr := meta.Track{ISRC: "usum72401994", DeezerID: "123", Title: "Birds", Artist: "Billie", Album: "Hit Me", DurationMs: 210000}
+	plain, synced, err := c.Lyrics(ctx, tr)
+	if err != nil || plain != "A\nB" || synced != "[00:01.23]a\n[00:05.00]b" {
+		t.Fatalf("%q %q %v", plain, synced, err)
+	}
+	q := fk.LastLyrics
+	if q["isrc"] != "USUM72401994" || q["deezer_id"] != "123" || q["album"] != "Hit Me" || q["duration_ms"] != "210000" {
+		t.Fatalf("query %v", q)
+	}
+	if fk.Calls["/go/v1/free/lyrics"] != 1 { // the fake only counts correctly signed calls
+		t.Fatalf("calls %v", fk.Calls)
+	}
+	// plain missing -> derived from the lines
+	fk.LyricsBody = map[string]any{"lines": []map[string]any{{"t": 1000, "text": "x"}}}
+	if plain, _, _ = c.Lyrics(ctx, tr); plain != "x" {
+		t.Fatalf("%q", plain)
+	}
+	// 404 -> empty, no error
+	fk.LyricsBody = nil
+	if plain, synced, err = c.Lyrics(ctx, tr); err != nil || plain != "" || synced != "" {
+		t.Fatalf("404: %q %q %v", plain, synced, err)
+	}
+	// 500 -> error
+	fk.Force["/go/v1/free/lyrics"] = &freelanetest.Forced{Status: 500, Kind: "boom"}
+	if _, _, err = c.Lyrics(ctx, tr); err == nil {
+		t.Fatal("500 must be an error")
+	}
+	// no valid ISRC -> empty, no call
+	delete(fk.Force, "/go/v1/free/lyrics")
+	before := fk.Hits["/go/v1/free/lyrics"]
+	if p, s, err := c.Lyrics(ctx, meta.Track{Title: "x"}); err != nil || p != "" || s != "" || fk.Hits["/go/v1/free/lyrics"] != before {
+		t.Fatal("a request was sent without an ISRC")
 	}
 }

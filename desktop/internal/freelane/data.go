@@ -16,6 +16,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/anandprtp/Antra/desktop/internal/lyrics"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -92,6 +93,56 @@ func (c *Client) IDs(ctx context.Context, t meta.Track, withApple bool) (IDs, er
 		return *p
 	}
 	return IDs{s(v.Deezer), s(v.Tidal), s(v.ASIN), s(v.Apple)}, nil
+}
+
+// Lyrics asks the gateway for Apple/Deezer lyrics. A track without a valid ISRC gets empty
+// with no call (the gateway answers 400), and a 400/404 is empty, not an error.
+func (c *Client) Lyrics(ctx context.Context, t meta.Track) (plain, synced string, err error) {
+	isrc := strings.ToUpper(strings.TrimSpace(t.ISRC))
+	if !isrcRe.MatchString(isrc) {
+		return "", "", nil
+	}
+	q := url.Values{}
+	q.Set("isrc", isrc)
+	if numID.MatchString(t.DeezerID) {
+		q.Set("deezer_id", t.DeezerID)
+	}
+	q.Set("title", cut200(t.Title))
+	q.Set("artist", cut200(t.Artist))
+	q.Set("album", cut200(t.Album))
+	q.Set("duration_ms", strconv.Itoa(t.DurationMs))
+	resp, err := c.Do(ctx, "GET", "/go/v1/free/lyrics?"+q.Encode(), nil, nil)
+	if err != nil {
+		return "", "", err
+	}
+	switch resp.StatusCode {
+	case 200:
+	case 400, 404:
+		resp.Body.Close()
+		return "", "", nil
+	default:
+		return "", "", statusErr(resp)
+	}
+	defer resp.Body.Close()
+	var v struct {
+		Lines []struct {
+			T    float64
+			Text string
+		}
+		Plain string
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&v); err != nil {
+		return "", "", err
+	}
+	ls := make([]lyrics.Line, 0, len(v.Lines))
+	for _, l := range v.Lines {
+		ls = append(ls, lyrics.Line{Ms: int(l.T), Text: l.Text})
+	}
+	derived, synced := lyrics.LinesToLRC(ls)
+	if plain = strings.TrimSpace(v.Plain); plain == "" {
+		plain = derived
+	}
+	return plain, synced, nil
 }
 
 // Stream is an open audio response. The caller closes Body, which frees the account's one stream slot.
