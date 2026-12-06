@@ -1,0 +1,4788 @@
+[
+ {
+  "name": "ctx_default",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_playlist",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "track",
+   "playlist_name": "Road Trip",
+   "playlist_position": 7,
+   "playlist_owner": "Anand"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "Road Trip",
+   "position": "07",
+   "owner": "Anand",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "playlist",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_explicit_false",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": false,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Clean",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_explicit_unknown",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": null,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_date_year_only",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_date_timestamp",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27T07:00:00Z",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_track_id_deezer",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "deezer",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "DZID"
+  }
+ },
+ {
+  "name": "ctx_no_source_id",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": null,
+   "deezer_id": "DZID",
+   "source": "",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "DZID"
+  }
+ },
+ {
+  "name": "ctx_codec_mp3",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "mp3",
+   "bits": 0,
+   "rate": 0,
+   "kbps": 320,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "MP3",
+   "bitrate": "320 kbps",
+   "quality": "320 kbps",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_codec_dot_ext",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": ".m4a",
+   "bits": 16,
+   "rate": 44100,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "M4A",
+   "bitrate": "16-bit / 44 kHz",
+   "quality": "16-bit / 44 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_no_quality",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "",
+   "bits": 0,
+   "rate": 0,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "",
+   "quality": "",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_many_artists",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "A One",
+   "artists": [
+    "A One",
+    "B Two",
+    "C Three",
+    "D Four",
+    "E Five",
+    "F Six"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "A One, B Two, C Three, D Four, E Five, F Six",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "A One, B Two, C Three, D Four, E Five, F Six",
+   "feat_artists": "",
+   "all_artists": "A One, B Two, C Three, D Four, E Five, F Six",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_no_album_artist",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony, Ty Dolla $ign",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_various_off",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Various Artists",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "album_various_artists": false
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_various_on",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Various Artists",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Various Artists",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_title_feat_roles",
+  "op": "context",
+  "track": {
+   "title": "Song (feat. Zed & Yan)",
+   "artist": "Main",
+   "artists": [
+    "Main",
+    "Zed",
+    "Yan"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song (feat. Zed & Yan)",
+   "artist": "Main, Zed, Yan",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Main",
+   "feat_artists": "Zed, Yan",
+   "all_artists": "Main, Zed, Yan",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "ctx_padding3",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "track_number_padding": 3
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony, Ty Dolla $ign",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "003",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony, Ty Dolla $ign",
+   "feat_artists": "",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "transform_casing_lower",
+  "op": "transform",
+  "track": {
+   "title": "don't STOP me NOW (live-at O'Brien)",
+   "artist": "the weeknd",
+   "artists": [
+    "the weeknd",
+    "KYGO & more"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "the weeknd",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "title_casing": "lower",
+   "artist_casing": "lower"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "don't stop me now (live-at o'brien)",
+   "artists": [
+    "the weeknd",
+    "kygo & more"
+   ],
+   "album_artists": [
+    "the weeknd"
+   ]
+  }
+ },
+ {
+  "name": "transform_casing_upper",
+  "op": "transform",
+  "track": {
+   "title": "don't STOP me NOW (live-at O'Brien)",
+   "artist": "the weeknd",
+   "artists": [
+    "the weeknd",
+    "KYGO & more"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "the weeknd",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "title_casing": "upper",
+   "artist_casing": "upper"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "DON'T STOP ME NOW (LIVE-AT O'BRIEN)",
+   "artists": [
+    "THE WEEKND",
+    "KYGO & MORE"
+   ],
+   "album_artists": [
+    "THE WEEKND"
+   ]
+  }
+ },
+ {
+  "name": "transform_casing_start",
+  "op": "transform",
+  "track": {
+   "title": "don't STOP me NOW (live-at O'Brien)",
+   "artist": "the weeknd",
+   "artists": [
+    "the weeknd",
+    "KYGO & more"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "the weeknd",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "title_casing": "start",
+   "artist_casing": "start"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Don't Stop Me Now (Live-At O'brien)",
+   "artists": [
+    "The Weeknd",
+    "Kygo & More"
+   ],
+   "album_artists": [
+    "The Weeknd"
+   ]
+  }
+ },
+ {
+  "name": "transform_casing_sentence",
+  "op": "transform",
+  "track": {
+   "title": "don't STOP me NOW (live-at O'Brien)",
+   "artist": "the weeknd",
+   "artists": [
+    "the weeknd",
+    "KYGO & more"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "the weeknd",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "title_casing": "sentence",
+   "artist_casing": "sentence"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Don't stop me now (live-at o'brien)",
+   "artists": [
+    "The weeknd",
+    "Kygo & more"
+   ],
+   "album_artists": [
+    "The weeknd"
+   ]
+  }
+ },
+ {
+  "name": "transform_sentence_digit",
+  "op": "transform",
+  "track": {
+   "title": "2 OF AMERIKAZ MOST WANTED",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "title_casing": "sentence"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "2 of amerikaz most wanted",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "transform_start_unicode",
+  "op": "transform",
+  "track": {
+   "title": "ÉCOUTEZ la mer – bleue/rouge",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "bjÖrk"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "title_casing": "start",
+   "artist_casing": "start"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Écoutez La Mer – Bleue/Rouge",
+   "artists": [
+    "Björk"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_remove_bracket",
+  "op": "transform",
+  "track": {
+   "title": "Work from Home (feat. Ty Dolla $ign)",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "remove"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_remove_square_ft",
+  "op": "transform",
+  "track": {
+   "title": "Song [ft. A, B & C]",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "remove"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_remove_trailing",
+  "op": "transform",
+  "track": {
+   "title": "Song feat. Someone Else",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "remove"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_remove_with",
+  "op": "transform",
+  "track": {
+   "title": "Song (with Zed)",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "remove"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_move_from_artists",
+  "op": "transform",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "move"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home (feat. Ty Dolla $ign)",
+   "artists": [
+    "Fifth Harmony"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_move_three",
+  "op": "transform",
+  "track": {
+   "title": "Song",
+   "artist": "Main",
+   "artists": [
+    "Main",
+    "A",
+    "B",
+    "C"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "move"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song (feat. A, B & C)",
+   "artists": [
+    "Main"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_move_merge_title",
+  "op": "transform",
+  "track": {
+   "title": "Song (feat. A)",
+   "artist": "Main",
+   "artists": [
+    "Main",
+    "A",
+    "B"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "move"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song (feat. A & B)",
+   "artists": [
+    "Main"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_move_none",
+  "op": "transform",
+  "track": {
+   "title": "Song",
+   "artist": "Solo",
+   "artists": [
+    "Solo"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "move"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song",
+   "artists": [
+    "Solo"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_nothing",
+  "op": "transform",
+  "track": {
+   "title": "Song (feat. A)",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "nothing"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song (feat. A)",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "feat_move_context",
+  "op": "context",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "move"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home (feat. Ty Dolla $ign)",
+   "artist": "Fifth Harmony",
+   "album_artist": "Fifth Harmony",
+   "album": "7/27 (Deluxe)",
+   "year": "2016",
+   "track": "03",
+   "disc": "1",
+   "genre": "Pop, R&B",
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "codec": "FLAC",
+   "bitrate": "24-bit / 96 kHz",
+   "quality": "24-bit / 96 kHz",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": "Explicit",
+   "track_total": "13",
+   "disc_total": "1",
+   "date": "2016-05-27",
+   "playlist": "",
+   "position": "",
+   "owner": "",
+   "main_artists": "Fifth Harmony",
+   "feat_artists": "Ty Dolla $ign",
+   "all_artists": "Fifth Harmony, Ty Dolla $ign",
+   "today": "2026-12-06",
+   "type": "album",
+   "album_id": "ALB1",
+   "track_id": "SPID"
+  }
+ },
+ {
+  "name": "dup_artists_on",
+  "op": "transform",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Drake",
+   "artists": [
+    "Drake",
+    "drake ",
+    " DRAKE",
+    "Future"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artists": [
+    "Drake",
+    "Future"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "dup_artists_off",
+  "op": "transform",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Drake",
+   "artists": [
+    "Drake",
+    "Drake"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "remove_duplicate_artists": false
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artists": [
+    "Drake",
+    "Drake"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "dup_not_substring",
+  "op": "transform",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Drake",
+   "artists": [
+    "Drake",
+    "Drake & Future"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Work from Home",
+   "artists": [
+    "Drake",
+    "Drake & Future"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "album_version_paren",
+  "op": "transform",
+  "track": {
+   "title": "Song (Album Version)",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "remove_album_version": true
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "album_version_dash",
+  "op": "transform",
+  "track": {
+   "title": "Song - Album Ver.",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "remove_album_version": true
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "album_version_off",
+  "op": "transform",
+  "track": {
+   "title": "Song (Album Version)",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "Song (Album Version)",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "album_version_only",
+  "op": "transform",
+  "track": {
+   "title": "(Album Version)",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "remove_album_version": true
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": {
+   "title": "(Album Version)",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album_artists": [
+    "Fifth Harmony"
+   ]
+  }
+ },
+ {
+  "name": "dup_artist_stem",
+  "op": "single_stem",
+  "track": {
+   "title": "Nonstop",
+   "artist": "Drake",
+   "artists": [
+    "Drake",
+    "Drake"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Drake - Nonstop"
+ },
+ {
+  "name": "disc_prefix_pad1",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "prefix",
+   "track_number_padding": 1
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "2-5 - Work from Home"
+ },
+ {
+  "name": "disc_prefix_pad3",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "prefix",
+   "track_number_padding": 3
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "2-005 - Work from Home"
+ },
+ {
+  "name": "disc_dash_pad1",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "dash",
+   "track_number_padding": 1
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "2-5 - Work from Home"
+ },
+ {
+  "name": "disc_dash_pad3",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "dash",
+   "track_number_padding": 3
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "2-005 - Work from Home"
+ },
+ {
+  "name": "disc_track_only_pad1",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "track_only",
+   "track_number_padding": 1
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "5 - Work from Home"
+ },
+ {
+  "name": "disc_track_only_pad3",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "track_only",
+   "track_number_padding": 3
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "005 - Work from Home"
+ },
+ {
+  "name": "disc_offset_pad1",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "offset",
+   "track_number_padding": 1
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "25 - Work from Home"
+ },
+ {
+  "name": "disc_offset_pad3",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "offset",
+   "track_number_padding": 3
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "2005 - Work from Home"
+ },
+ {
+  "name": "disc_folder_pad1",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "folder",
+   "track_number_padding": 1
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "5 - Work from Home"
+ },
+ {
+  "name": "disc_folder_pad3",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 5,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "folder",
+   "track_number_padding": 3
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "005 - Work from Home"
+ },
+ {
+  "name": "disc_prefix_single_disc",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03 - Work from Home"
+ },
+ {
+  "name": "disc_offset_no_disc",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 0,
+   "disc_total": 0,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "offset"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "103 - Work from Home"
+ },
+ {
+  "name": "disc_no_track",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 0,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Work from Home"
+ },
+ {
+  "name": "discfolder_folder_multi",
+  "op": "disc",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "folder"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "CD2"
+ },
+ {
+  "name": "discfolder_folder_single",
+  "op": "disc",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "folder"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": ""
+ },
+ {
+  "name": "discfolder_folder_unknown_total_d2",
+  "op": "disc",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 2,
+   "disc_total": 0,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "multi_disc_handling": "folder"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "CD2"
+ },
+ {
+  "name": "discfolder_prefix",
+  "op": "disc",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 2,
+   "disc_total": 2,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": ""
+ },
+ {
+  "name": "folder_default",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth Harmony",
+   "2016 - 7_27 (Deluxe)"
+  ]
+ },
+ {
+  "name": "folder_slash_in_album",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "The United States Of Mind / Phase 2",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth Harmony",
+   "2016 - The United States Of Mind _ Phase 2"
+  ]
+ },
+ {
+  "name": "folder_backslash_in_album",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "A\\B",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth Harmony",
+   "2016 - A_B"
+  ]
+ },
+ {
+  "name": "folder_slash_strip",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "AC/DC Live",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "illegal_character_replacement": ""
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth Harmony",
+   "2016 - ACDC Live"
+  ]
+ },
+ {
+  "name": "folder_flat_empty",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "folder_structure_template": ""
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [],
+  "note": "Python substitutes its default for an empty template; flat (FEAT-11) is handled by the organizer there. Go returns nil: expectation is hand-set."
+ },
+ {
+  "name": "folder_three_levels",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "folder_structure_template": "{genre}/{album_artist}/{album} ({year})"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Pop, R&B",
+   "Fifth Harmony",
+   "7_27 (Deluxe) (2016)"
+  ]
+ },
+ {
+  "name": "folder_missing_year",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 0,
+   "release_date": "",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth Harmony",
+   "- 7_27 (Deluxe)"
+  ]
+ },
+ {
+  "name": "folder_backslash_template",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "folder_structure_template": "{album_artist}\\{album}"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth Harmony",
+   "7_27 (Deluxe)"
+  ]
+ },
+ {
+  "name": "folder_space_underscore",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "whitespace_handling": "underscore"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth_Harmony",
+   "2016_-_7_27_(Deluxe)"
+  ]
+ },
+ {
+  "name": "folder_space_dash",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "whitespace_handling": "dash"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth-Harmony",
+   "2016---7_27-(Deluxe)"
+  ]
+ },
+ {
+  "name": "folder_hyphen_alias",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "whitespace_handling": "hyphen"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth-Harmony",
+   "2016---7_27-(Deluxe)"
+  ]
+ },
+ {
+  "name": "folder_illegal_chars",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "What? Why: Who*",
+   "album_artist": "A<B>",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "A_B_",
+   "2016 - What_ Why_ Who_"
+  ]
+ },
+ {
+  "name": "folder_long_album",
+  "op": "folder",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": [
+   "Fifth Harmony",
+   "2016 - xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+ },
+ {
+  "name": "stem_orphan_no_track",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 0,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "album_track_filename_template": "{track} - {title}"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Work from Home"
+ },
+ {
+  "name": "stem_orphan_empty_brackets",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "album_track_filename_template": "{title} ({label})"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Work from Home"
+ },
+ {
+  "name": "stem_orphan_double_dash",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "album_track_filename_template": "{track} - {genre} - {title}"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03 - Work from Home"
+ },
+ {
+  "name": "stem_all_tokens",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "album_track_filename_template": "{track}|{disc}|{title}|{artist}|{album}|{year}|{isrc}|{codec}|{quality}"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03_1_Work from Home_Fifth Harmony, Ty Dolla $ign_7_27 (Deluxe)_2016_USSM11600001_FLAC_24-bit _ 96 kHz"
+ },
+ {
+  "name": "stem_unknown_token",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "album_track_filename_template": "{nope} {title}"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Work from Home"
+ },
+ {
+  "name": "stem_upper_token",
+  "op": "track_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "album_track_filename_template": "{TITLE}"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Work from Home"
+ },
+ {
+  "name": "stem_illegal_replace",
+  "op": "track_stem",
+  "track": {
+   "title": "A:B?C",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "illegal_character_replacement": "-"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03 - A-B-C"
+ },
+ {
+  "name": "stem_illegal_strip",
+  "op": "track_stem",
+  "track": {
+   "title": "A:B?C",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "illegal_character_replacement": ""
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03 - ABC"
+ },
+ {
+  "name": "stem_whitespace_underscore",
+  "op": "track_stem",
+  "track": {
+   "title": "a b  c",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "whitespace_handling": "underscore"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03_-_a_b_c"
+ },
+ {
+  "name": "stem_trailing_dots",
+  "op": "track_stem",
+  "track": {
+   "title": "Ends with dots...",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03 - Ends with dots"
+ },
+ {
+  "name": "stem_only_illegal",
+  "op": "track_stem",
+  "track": {
+   "title": "???",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "illegal_character_replacement": ""
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03 -"
+ },
+ {
+  "name": "stem_long_title",
+  "op": "track_stem",
+  "track": {
+   "title": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "03 - yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+ },
+ {
+  "name": "single_default",
+  "op": "single_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Fifth Harmony, Ty Dolla $ign - Work from Home"
+ },
+ {
+  "name": "single_feat_move",
+  "op": "single_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "featured_artists_mode": "move"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Fifth Harmony - Work from Home (feat. Ty Dolla $ign)"
+ },
+ {
+  "name": "single_custom",
+  "op": "single_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "album"
+  },
+  "prefs": {
+   "single_track_filename_template": "{title} [{year}] {explicit}"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "Work from Home [2016] Explicit"
+ },
+ {
+  "name": "playlist_stem",
+  "op": "playlist_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "playlist",
+   "playlist_name": "Road Trip",
+   "playlist_position": 7
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "07 - Work from Home"
+ },
+ {
+  "name": "playlist_stem_no_position",
+  "op": "playlist_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 9,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "playlist",
+   "playlist_name": "Road Trip",
+   "playlist_position": 0
+  },
+  "prefs": {},
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "09 - Work from Home"
+ },
+ {
+  "name": "playlist_stem_pad3",
+  "op": "playlist_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "playlist",
+   "playlist_name": "R",
+   "playlist_position": 7
+  },
+  "prefs": {
+   "track_number_padding": 3
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "007 - Work from Home"
+ },
+ {
+  "name": "playlist_stem_position_token",
+  "op": "playlist_stem",
+  "track": {
+   "title": "Work from Home",
+   "artist": "Fifth Harmony",
+   "artists": [
+    "Fifth Harmony",
+    "Ty Dolla $ign"
+   ],
+   "album": "7/27 (Deluxe)",
+   "album_artist": "Fifth Harmony",
+   "year": 2016,
+   "release_date": "2016-05-27",
+   "track_number": 3,
+   "disc_number": 1,
+   "disc_total": 1,
+   "track_total": 13,
+   "genres": [
+    "Pop",
+    "R&B"
+   ],
+   "composer": "Brian Kennedy",
+   "isrc": "USSM11600001",
+   "upc": "0888751",
+   "label": "Epic",
+   "explicit": true,
+   "album_id": "ALB1",
+   "spotify_id": "SPID",
+   "deezer_id": "DZID",
+   "source": "spotify",
+   "kind": "playlist",
+   "playlist_name": "R",
+   "playlist_position": 7
+  },
+  "prefs": {
+   "album_track_filename_template": "{position} {title}"
+  },
+  "out": {
+   "ext": "flac",
+   "bits": 24,
+   "rate": 96000,
+   "kbps": 0,
+   "source": "qobuz"
+  },
+  "expect": "07 Work from Home"
+ }
+]
