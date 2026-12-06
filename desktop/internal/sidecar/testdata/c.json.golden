@@ -1,0 +1,34 @@
+{
+  "generator": "Antra",
+  "generated_at": "2026-01-02T03:04:05Z",
+  "requested_format": null,
+  "release": {
+    "title": "",
+    "kind": null,
+    "album_artists": [],
+    "year": null,
+    "release_date": null,
+    "label": null,
+    "upc": null,
+    "total_tracks": null,
+    "total_discs": null,
+    "genres": [],
+    "track_count": 1
+  },
+  "tracks": [
+    {
+      "file": "c.flac",
+      "title": "",
+      "artists": [],
+      "album": "",
+      "track_number": null,
+      "disc_number": null,
+      "playlist_position": null,
+      "duration_ms": null,
+      "isrc": null,
+      "composer": null,
+      "explicit": null,
+      "release_date": null
+    }
+  ]
+}

@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +35,27 @@ const (
 )
 
 var runLock sync.Mutex // one hook at a time across the whole app
+
+// capped keeps the first maxOutput bytes and discards the rest.
+type capped struct {
+	mu sync.Mutex
+	b  []byte
+}
+
+func (c *capped) Write(p []byte) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if room := maxOutput - len(c.b); room > 0 {
+		c.b = append(c.b, p[:min(room, len(p))]...)
+	}
+	return len(p), nil
+}
+
+func (c *capped) String() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return string(c.b)
+}
 
 func timeout(d time.Duration) time.Duration {
 	if d <= 0 {
@@ -79,6 +99,13 @@ func run(ctx context.Context, cfg Config, want string, vals map[string]string, l
 	if len(argv) == 0 {
 		return "post command not run: it resolved to nothing"
 	}
+	// Resolve first: an extension-less name runs foo.bat through PATHEXT, so the
+	// check must look at what will really run, and that is what we execute.
+	exe, err := exec.LookPath(argv[0])
+	if err != nil {
+		return "post command not found: " + argv[0]
+	}
+	argv[0] = exe
 	if batchRisk(argv, runtime.GOOS == "windows") {
 		return "post command not run: a .bat/.cmd file would re-read a value as syntax; point it at an .exe or an interpreter"
 	}
@@ -184,7 +211,11 @@ func batchRisk(argv []string, windows bool) bool {
 	switch strings.ToLower(filepath.Ext(argv[0])) {
 	case ".bat", ".cmd":
 	default:
-		return false
+		// cmd itself (cmd /c x.bat ...) re-parses its arguments the same way.
+		base := strings.ToLower(filepath.Base(strings.ReplaceAll(argv[0], `\`, "/")))
+		if base != "cmd" && base != "cmd.exe" {
+			return false
+		}
 	}
 	for _, a := range argv[1:] {
 		if strings.ContainsAny(a, "\"&|<>^%\r\n") {
@@ -195,26 +226,13 @@ func batchRisk(argv []string, windows bool) bool {
 }
 
 func execute(ctx context.Context, argv []string, dir string, limit time.Duration) string {
-	// Output goes to files, not pipes: a background process that inherited a
-	// pipe would otherwise hold Wait open past the timeout.
-	fout, err := os.CreateTemp("", "antra-hook-*")
-	if err != nil {
-		return "post command not run: " + err.Error()
-	}
-	ferr, err := os.CreateTemp("", "antra-hook-*")
-	if err != nil {
-		fout.Close()
-		os.Remove(fout.Name())
-		return "post command not run: " + err.Error()
-	}
-	defer func() {
-		for _, f := range []*os.File{fout, ferr} {
-			f.Close()
-			os.Remove(f.Name())
-		}
-	}()
+	// Output is drained into capped buffers (the child never blocks, memory is
+	// bounded). WaitDelay stops a background process that inherited a pipe from
+	// holding Wait open past the timeout.
+	var ferr capped
 	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, fout, ferr
+	cmd.Dir, cmd.Stderr = dir, &ferr // stdout is not used: nil means the null device
+	cmd.WaitDelay = 500 * time.Millisecond
 	setupProc(cmd)
 	if err := cmd.Start(); err != nil {
 		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
@@ -226,6 +244,7 @@ func execute(ctx context.Context, argv []string, dir string, limit time.Duration
 	go func() { done <- cmd.Wait() }()
 	timer := time.NewTimer(limit)
 	defer timer.Stop()
+	var err error
 	select {
 	case err = <-done:
 	case <-timer.C:
@@ -245,9 +264,7 @@ func execute(ctx context.Context, argv []string, dir string, limit time.Duration
 		return "post command failed: " + err.Error()
 	}
 	note := fmt.Sprintf("post command exited with status %d", ee.ExitCode())
-	ferr.Seek(0, io.SeekStart)
-	b, _ := io.ReadAll(io.LimitReader(ferr, maxOutput))
-	for _, ln := range strings.Split(string(b), "\n") {
+	for _, ln := range strings.Split(ferr.String(), "\n") {
 		if ln = strings.TrimSpace(ln); ln != "" {
 			if r := []rune(ln); len(r) > 120 {
 				ln = string(r[:120])

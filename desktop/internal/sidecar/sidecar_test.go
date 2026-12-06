@@ -100,6 +100,17 @@ func TestCueNfoJsonBytes(t *testing.T) {
 	golden(t, "b.disc2.cue", cues[1].Data)
 }
 
+func TestEmptyFieldsGolden(t *testing.T) {
+	d := touch(t, "C Dir", "c.flac")
+	files := Plan([]Entry{{meta.Track{}, filepath.Join(d, "c.flac"), 0}}, true, true, true, "", when)
+	if len(files) != 3 {
+		t.Fatalf("got %d files", len(files))
+	}
+	golden(t, "c.cue", byExt(files, ".cue")[0].Data)
+	golden(t, "c.nfo", byExt(files, ".nfo")[0].Data)
+	golden(t, "c.json", byExt(files, ".json")[0].Data)
+}
+
 func cueOf(t *testing.T, nos []int, albumTracks bool) string {
 	t.Helper()
 	names := make([]string, len(nos))

@@ -40,6 +40,9 @@ func TestMain(m *testing.M) {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
+	case "noisy":
+		os.Stderr.WriteString(strings.Repeat("y", 1<<20) + "\n")
+		os.Exit(4)
 	case "fail":
 		fmt.Fprintln(os.Stderr, "\nbad thing happened")
 		os.Exit(3)
@@ -191,5 +194,49 @@ func TestPostcmdBatRefused(t *testing.T) {
 	}
 	if _, err := os.Stat(out); err == nil {
 		t.Fatal("ran")
+	}
+}
+
+func writeCmd(t *testing.T, out string) string {
+	t.Helper()
+	dir := t.TempDir()
+	body := "@echo off" + "\r\n" + "echo %1> " + `"` + out + `"` + "\r\n"
+	os.WriteFile(filepath.Join(dir, "hook.cmd"), []byte(body), 0o644)
+	return dir
+}
+
+// An extension-less name runs hook.cmd through PATHEXT; the check must see that.
+func TestPostcmdExtensionlessBatRefused(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("windows only")
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	dir := writeCmd(t, out)
+	hostile := map[string]string{"title": `x" & echo PWNED > ` + out + ` & "`}
+	for _, tmpl := range []string{`"` + filepath.Join(dir, "hook") + `" {title}`, `cmd /c "` + filepath.Join(dir, "hook.cmd") + `" {title}`} {
+		if n := RunTrack(context.Background(), cfg(tmpl), hostile, ""); !strings.Contains(n, ".bat/.cmd") {
+			t.Errorf("%s: note %q", tmpl, n)
+		}
+		if _, err := os.Stat(out); err == nil {
+			t.Fatalf("%s: ran a command", tmpl)
+		}
+	}
+	if n := RunTrack(context.Background(), cfg(`"`+filepath.Join(dir, "hook")+`" {title}`), map[string]string{"title": "plain"}, ""); n != "" {
+		t.Fatalf("safe title: %q", n)
+	}
+	if b, _ := os.ReadFile(out); !strings.Contains(string(b), "plain") {
+		t.Fatalf("safe run did not happen: %q", b)
+	}
+}
+
+func TestPostcmdOutputIsCapped(t *testing.T) {
+	helper(t, "noisy")
+	n := RunTrack(context.Background(), cfg(quoteExe()), nil, "")
+	if !strings.Contains(n, "status 4") || len(n) > 300 {
+		t.Fatalf("note %d bytes: %.80q", len(n), n)
+	}
+	var c capped
+	if k, _ := c.Write(make([]byte, 100<<10)); k != 100<<10 || len(c.String()) != maxOutput {
+		t.Fatalf("capped kept %d", len(c.String()))
 	}
 }

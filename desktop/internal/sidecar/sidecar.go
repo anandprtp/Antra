@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -156,7 +157,10 @@ func group(entries []Entry) map[string][]item {
 			continue
 		}
 		p = filepath.Clean(p)
-		key := strings.ToLower(p) // path case is not significant on the platforms we target
+		key := p
+		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+			key = strings.ToLower(p) // these file systems ignore case
+		}
 		if seen[key] {
 			continue
 		}
@@ -358,9 +362,9 @@ func list(v []string) []string {
 
 type jsonTrack struct {
 	File             string   `json:"file"`
-	Title            *string  `json:"title"`
+	Title            string   `json:"title"`
 	Artists          []string `json:"artists"`
-	Album            *string  `json:"album"`
+	Album            string   `json:"album"`
 	TrackNumber      *int     `json:"track_number"`
 	DiscNumber       *int     `json:"disc_number"`
 	PlaylistPosition *int     `json:"playlist_position"`
@@ -372,7 +376,7 @@ type jsonTrack struct {
 }
 
 type jsonRelease struct {
-	Title        *string  `json:"title"`
+	Title        string   `json:"title"`
 	Kind         *string  `json:"kind"`
 	AlbumArtists []string `json:"album_artists"`
 	Year         *int     `json:"year"`
@@ -409,7 +413,7 @@ func buildJSON(its []item, format string, when time.Time) string {
 		Release         jsonRelease `json:"release"`
 		Tracks          []jsonTrack `json:"tracks"`
 	}{"Antra", ts + "Z", str(format), jsonRelease{
-		Title: str(title), Kind: str(first.Kind), AlbumArtists: aa, Year: num(first.Year),
+		Title: title, Kind: str(first.Kind), AlbumArtists: aa, Year: num(first.Year),
 		ReleaseDate: str(first.ReleaseDate), Label: str(first.Label), UPC: str(first.UPC),
 		TotalTracks: num(first.TrackTotal), TotalDiscs: num(first.DiscTotal),
 		Genres: list(first.Genres), TrackCount: len(its),
@@ -418,7 +422,7 @@ func buildJSON(its []item, format string, when time.Time) string {
 	for _, it := range its {
 		t := it.t
 		out.Tracks = append(out.Tracks, jsonTrack{
-			File: it.name(), Title: str(t.Title), Artists: list(t.Artists), Album: str(t.Album),
+			File: it.name(), Title: t.Title, Artists: list(t.Artists), Album: t.Album,
 			TrackNumber: num(t.TrackNumber), DiscNumber: num(t.DiscNumber), PlaylistPosition: num(t.PlaylistPosition),
 			DurationMs: num(it.ms), ISRC: str(cleanISRC(t)), Composer: str(t.Composer),
 			Explicit: t.Explicit, ReleaseDate: str(t.ReleaseDate),
