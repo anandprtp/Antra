@@ -1,8 +1,8 @@
 // Pure helpers for the Settings screen's saving (tested by test_settings_save.cjs).
 
-// number ranges normalize() enforces; Go only requires track_number_padding >= 1, so it has no upper bound
+// number ranges normalize() enforces; padding is capped at 9 in the UI because Go's pad() is O(w^2) and only needs >= 1
 export const RANGE: Record<string, [number, number, number]> = {
-  track_number_padding: [1, Infinity, 1], embedded_artwork_size: [0, 10000, 100], local_artwork_size: [0, 10000, 100],
+  track_number_padding: [1, 9, 1], embedded_artwork_size: [0, 10000, 100], local_artwork_size: [0, 10000, 100],
   jpeg_image_quality: [50, 100, 1], post_command_timeout: [1, 600, 1], verify_audio_threshold: [0.2, 0.45, 0.01],
 };
 

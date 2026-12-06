@@ -37,8 +37,12 @@
   }
   // keys typed into since the last change event: a reload from Go must not overwrite them
   const dirty = new Set<string>();
-  async function reconcile() {
-    try { prefs = mergeStored(prefs ?? {}, { ...(await getSettings()) }, dirty); } catch { /* keep what is shown */ }
+  async function reconcile(more: () => boolean) {
+    try {
+      const stored = { ...(await getSettings()) };
+      if (more()) return; // a change was made while we waited: the queued save carries it, stale values must not overwrite it
+      prefs = mergeStored(prefs ?? {}, stored, dirty);
+    } catch { /* keep what is shown */ }
   }
   // one save in flight at a time; a change made meanwhile runs after it with the latest values
   const save = serialSaver(async (keys, more) => {
@@ -46,10 +50,10 @@
     try {
       await SetSettings($state.snapshot(prefs) as never);
       saved = { ...saved, ...Object.fromEntries(keys.map((k) => [k, (saved[k] ?? 0) + 1])) };
-      if (!more()) await reconcile(); // Go normalizes some values (blank cover name -> "cover"): show what is stored
+      if (!more()) await reconcile(more); // Go normalizes some values (blank cover name -> "cover"): show what is stored
     } catch {
       toast(t('settings.save_failed'), { tone: 'error' });
-      await reconcile(); // show what is really stored, keep what is being typed
+      await reconcile(more); // show what is really stored, keep what is being typed
     }
   });
   function set(key: string, v: unknown) { if (prefs) { prefs[key] = v; dirty.delete(key); void save(key); if (cur.id === 'files') schedulePreview(); } }
@@ -218,7 +222,7 @@
                       {#each r.values ?? [] as v (v)}<option value={v}>{choiceLabel(r, v)}</option>{/each}
                     </select>
                   {:else if r.kind === 'number'}
-                    <input class="num t-14" type="number" aria-label={r.label} min={RANGE[r.key]?.[0]} max={Number.isFinite(RANGE[r.key]?.[1]) ? RANGE[r.key]?.[1] : undefined} step={RANGE[r.key]?.[2]}
+                    <input class="num t-14" type="number" aria-label={r.label} min={RANGE[r.key]?.[0]} max={RANGE[r.key]?.[1]} step={RANGE[r.key]?.[2]}
                       value={prefs[r.key]} onchange={(e) => setNumber(r, e.currentTarget)} />
                   {:else if r.kind === 'path'}
                     <div class="pathrow">

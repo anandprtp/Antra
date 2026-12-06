@@ -15,7 +15,7 @@ const ok = (l, c, d) => { n++; if (!c) { fail++; console.log('FAIL', l, d === un
   ok('empty is not a number', S.parseNumber('track_number_padding', '') === null && S.parseNumber('post_command_timeout', '  ') === null);
   ok('garbage is not a number', S.parseNumber('jpeg_image_quality', 'abc') === null);
   ok('clamps to the range', S.parseNumber('jpeg_image_quality', '10') === 50 && S.parseNumber('jpeg_image_quality', '500') === 100);
-  ok('padding has no upper bound (Go only needs >= 1)', S.parseNumber('track_number_padding', '8') === 8 && S.parseNumber('track_number_padding', '0') === 1);
+  ok('padding is 1..9', S.parseNumber('track_number_padding', '8') === 8 && S.parseNumber('track_number_padding', '0') === 1 && S.parseNumber('track_number_padding', '100000') === 9);
   ok('threshold keeps decimals', S.parseNumber('verify_audio_threshold', '0.3') === 0.3);
 
   // reconcile after a save
@@ -60,6 +60,8 @@ const ok = (l, c, d) => { n++; if (!c) { fail++; console.log('FAIL', l, d === un
   ok('empty number reloads instead of saving the minimum', /parseNumber\(/.test(view));
   ok('failed save keeps keystrokes (no wholesale load in the catch)', !/catch \{[^}]*await load\(\)/.test(view));
 
+  ok('reconcile drops stale stored values when a change is queued', /await getSettings\(\)[\s\S]{0,200}?if \(more\(\)\) return;[\s\S]{0,120}?prefs = mergeStored/.test(view));
+  ok('both reconcile calls pass more', (view.match(/reconcile\(more\)/g) || []).length === 2);
   console.log(fail ? `settings save: ${fail} of ${n} FAILED` : `settings save: ${n}/${n} ok`);
   process.exit(fail ? 1 : 0);
 })();
