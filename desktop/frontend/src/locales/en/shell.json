@@ -1,0 +1,14 @@
+{
+  "name": "Antra",
+  "back": "Back",
+  "forward": "Forward",
+  "history": "History",
+  "palette": "Paste a link or type a command",
+  "nav": { "main": "Main", "download": "Download", "settings": "Settings", "start": "Get started", "fold": "Show icons only", "unfold": "Show the full sidebar" },
+  "running_one": "{count} downloading",
+  "running_other": "{count} downloading",
+  "win": { "minimise": "Minimise", "maximise": "Maximise", "restore": "Restore", "close": "Close" },
+  "loading": "Loading",
+  "signout": "Sign out",
+  "signout_failed": "You are signed out on this computer, but the server could not be reached, so this device may still count toward your device limit."
+}

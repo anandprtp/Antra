@@ -10,7 +10,9 @@ ALWAYS_SKIP = {"node_modules", ".git"}
 # Antra-Go side only: generated dirs, and from-antra (archive of this repo's own public code).
 GO_SKIP = ALWAYS_SKIP | {"dist", "build", "wailsjs", "from-antra"}
 # Repo side: generated output only at these exact paths, so private code can't hide in a dir that is merely named "build".
-REPO_SKIP_PATHS = ("desktop/frontend/dist", "desktop/build/bin", "desktop/frontend/wailsjs")
+REPO_SKIP_PATHS = ("desktop/frontend/dist", "desktop/build/bin", "desktop/frontend/wailsjs",
+                   # UI copied from Antra-GO with the owner's OK (2026-12-06); Go stays guarded
+                   "desktop/frontend/src", "desktop/frontend/public/fonts")
 SKIP_NAMES = {"go.sum", "package-lock.json"}
 WINDOW = 8
 # Public pre-rewrite trees the private repo was itself derived from; porting from them is allowed.
