@@ -1,0 +1,65 @@
+<script lang="ts">
+  // First run (Antra-GO's FirstRun layout, free app): wordmark disc, one line, then two steps.
+  // 1 sign in, 2 choose the music folder. Skip exists only at step 2, once signed in.
+  import { onMount } from 'svelte';
+  import SignInStep from '../../components/firstrun/SignInStep.svelte';
+  import Icon from '../../components/ui/Icon.svelte';
+  import { accountStatus, getLibrary, pickLibrary } from '../../lib/account';
+  import { go } from '../../lib/route';
+  import { t } from '../../lib/i18n';
+  import { stepFor, canSkip, finishFirstRun } from '../../components/firstrun/firstrun';
+
+  let signedIn = $state<boolean | null>(null);
+  let library = $state('');
+  let failed = $state(false);
+  const step = $derived(signedIn === null ? 'signin' : stepFor(signedIn, library));
+  const name = $derived(library.split(/[\\/]/).filter(Boolean).pop() ?? '');
+
+  async function load() { signedIn = (await accountStatus()).signedIn; library = await getLibrary(); }
+  onMount(() => void load());
+
+  async function choose() {
+    failed = false;
+    try { const d = await pickLibrary(); if (d) library = d; } catch { failed = true; }
+  }
+  function done() { finishFirstRun(); go('download'); }
+</script>
+
+<main class="fr" aria-labelledby="fr-title">
+  <div class="inner">
+    <div class="disc" aria-hidden="true"></div>
+    <h1 id="fr-title" class="t-display">{t('start.title')}</h1>
+    <p class="t-16 ink-2 line">{t('start.line')}</p>
+
+    {#if signedIn !== null}
+      <section class="panel" aria-labelledby="fr-step">
+        <p class="t-12 ink-3">{t('start.step', { n: step === 'signin' ? 1 : 2 })}</p>
+        {#if step === 'signin'}
+          <h2 id="fr-step" class="t-20">{t('start.signin_title')}</h2>
+          <SignInStep onsignedin={load} />
+        {:else}
+          <h2 id="fr-step" class="t-20">{t('start.folder_title')}</h2>
+          <p class="t-14 ink-2">{t('start.folder_text')}</p>
+          {#if library}<p class="t-14 ink-2" role="status"><Icon name="check" size={16} /> {t('start.folder_chosen', { name })}</p>{/if}
+          {#if failed}<p class="t-14 err" role="alert">{t('start.folder_failed')}</p>{/if}
+          <div class="row">
+            <button class="btn" class:primary={!library} onclick={choose}><Icon name="folder" size={16} />{library ? t('start.folder_change') : t('start.folder_button')}</button>
+            {#if library}<button class="btn primary" onclick={done}>{t('start.finish')}</button>{/if}
+            {#if canSkip(step, !!signedIn) && !library}<button class="btn quiet" onclick={done}>{t('start.skip')}</button>{/if}
+          </div>
+        {/if}
+      </section>
+    {/if}
+  </div>
+</main>
+
+<style>
+  .fr { display: grid; place-items: center; padding: 32px 0; }
+  .inner { width: min(640px, 100%); display: flex; flex-direction: column; align-items: flex-start; container-type: inline-size; }
+  .disc { width: 56px; height: 56px; border-radius: 50%; background: var(--light); box-shadow: inset 0 0 0 16px var(--ground), inset 0 0 0 19px var(--light); margin-bottom: 28px; }
+  h1 { font-size: clamp(40px, 9cqi, 72px); }
+  .line { margin-top: 14px; }
+  .panel { width: 100%; margin-top: 40px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .err { color: var(--negative); }
+</style>
