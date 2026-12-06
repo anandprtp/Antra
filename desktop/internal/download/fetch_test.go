@@ -440,3 +440,22 @@ func TestResumeChecksFileHeadNotResumedBody(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A chunked body (no Content-Length) whose source still reported the size: ending early is an error, the .part stays.
+func TestFetchShortChunkedBody(t *testing.T) {
+	data := body(2000)
+	p := part(t)
+	open := func(_ context.Context, from int64) (*freelane.Stream, error) {
+		return &freelane.Stream{Body: io.NopCloser(bytes.NewReader(data[from:1200])), Status: 200, Total: int64(len(data)), Start: from}, nil
+	}
+	old := pause
+	pause = func(context.Context, time.Duration) error { return nil }
+	defer func() { pause = old }()
+	_, err := Fetch(ctx, open, p, onlyFLAC, nil)
+	if !errors.Is(err, ErrShort) {
+		t.Fatalf("err = %v, want ErrShort", err)
+	}
+	if st, e := os.Stat(p); e != nil || st.Size() != 1200 {
+		t.Fatalf("part not kept at 1200: %v %v", st, e)
+	}
+}

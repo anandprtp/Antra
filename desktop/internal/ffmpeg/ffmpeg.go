@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
@@ -170,4 +171,57 @@ func TagsFor(t meta.Track) map[string]string {
 		}
 	}
 	return m
+}
+
+// Caps lists what one FFmpeg build can encode, mux and demux.
+type Caps struct{ Encoders, Muxers, Demuxers map[string]bool }
+
+// Can reports whether the build has the encoder codec and the muxer.
+func (c Caps) Can(codec, muxer string) bool { return c.Encoders[codec] && c.Muxers[muxer] }
+
+// parseList reads `ffmpeg -encoders|-muxers|-demuxers`: names follow the dashed separator line, after a flags column.
+func parseList(txt string) map[string]bool {
+	m := map[string]bool{}
+	past := false
+	for _, l := range strings.Split(txt, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 1 && strings.Trim(f[0], "-") == "" {
+			past = true
+			continue
+		}
+		if !past || len(f) < 2 {
+			continue
+		}
+		for _, n := range strings.Split(f[1], ",") { // demuxers list aliases: mov,mp4,m4a
+			m[n] = true
+		}
+	}
+	return m
+}
+
+var (
+	capsMu    sync.Mutex
+	capsCache = map[string]Caps{}
+)
+
+// Capabilities asks the FFmpeg at path once and remembers the answer per path.
+func Capabilities(ctx context.Context, path string) (Caps, error) {
+	capsMu.Lock()
+	defer capsMu.Unlock()
+	if c, ok := capsCache[path]; ok {
+		return c, nil
+	}
+	var lists [3]map[string]bool
+	for i, flag := range []string{"-encoders", "-muxers", "-demuxers"} {
+		cmd := exec.CommandContext(ctx, path, "-hide_banner", flag)
+		hide(cmd)
+		out, err := cmd.Output()
+		if err != nil {
+			return Caps{}, fmt.Errorf("ffmpeg %s: %w", flag, err)
+		}
+		lists[i] = parseList(string(out))
+	}
+	c := Caps{lists[0], lists[1], lists[2]}
+	capsCache[path] = c
+	return c, nil
 }

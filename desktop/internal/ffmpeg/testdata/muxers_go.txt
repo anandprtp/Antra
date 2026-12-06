@@ -1,0 +1,10 @@
+Formats:
+ D.. = Demuxing supported
+ .E. = Muxing supported
+ ..d = Is a device
+ ---
+  E  ipod            iPod H.264 MP4 (MPEG-4 Part 14)
+  E  mp3             MP3 (MPEG audio layer 3)
+  E  ogg             Ogg
+  E  opus            Ogg Opus
+  E  wav             WAV / WAVE (Waveform Audio)
