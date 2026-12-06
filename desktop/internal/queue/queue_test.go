@@ -53,7 +53,9 @@ func (s *stub) run(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summa
 
 func open(t *testing.T, s *stub) (*Queue, string) {
 	p := filepath.Join(t.TempDir(), "queue.json")
-	return Open(p, s.run), p
+	q := Open(p, s.run)
+	t.Cleanup(q.Close) // the writer must finish before the temp dir goes
+	return q, p
 }
 
 func TestJobsRunInOrderOneAtATime(t *testing.T) {
@@ -122,7 +124,8 @@ func TestRestoreMidJob(t *testing.T) {
 	for i := 0; i < 200 && q.Snapshot().Jobs[0].Rows[4].State != "running"; i++ {
 		time.Sleep(5 * time.Millisecond)
 	}
-	// "quit": read the file as it is now, the old queue never finishes
+	// "quit": the app shutdown flush, then reopen; the old queue never finishes
+	q.Close()
 	var got Work
 	s2 := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary { got = w; return job.Summary{} }}
 	q2 := Open(p, s2.run)
@@ -330,5 +333,106 @@ func TestOrphanHook(t *testing.T) {
 	q.Wait()
 	if q.Snapshot().Jobs[0].OrphanSet != "set1" || len(got) != 1 {
 		t.Fatal("hook not used")
+	}
+}
+
+// countWriter counts saves and keeps the last bytes; block, when set, holds every write.
+type countWriter struct {
+	mu    sync.Mutex
+	n     int
+	last  []byte
+	block chan struct{}
+}
+
+func (c *countWriter) write(_ string, b []byte) error {
+	if c.block != nil {
+		<-c.block
+	}
+	c.mu.Lock()
+	c.n++
+	c.last = append([]byte(nil), b...)
+	c.mu.Unlock()
+	return nil
+}
+
+func TestRowBurstDebounced(t *testing.T) {
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		for _, tr := range w.Tracks {
+			ev(job.RowEvent{RowID: tr.RowID, State: "downloading"})
+			ev(job.RowEvent{RowID: tr.RowID, State: "done", Result: &job.Result{Path: "x"}})
+		}
+		return job.Summary{Done: len(w.Tracks)}
+	}}
+	q, _ := open(t, s)
+	cw := &countWriter{}
+	q.write = cw.write
+	q.Add("A", "", "playlist", tracks("a", 500), true, nil)
+	q.Wait()
+	q.Close()
+	if cw.n > 6 {
+		t.Fatalf("%d writes for 1,000 row events", cw.n)
+	}
+	var f file
+	json.Unmarshal(cw.last, &f)
+	if f.Jobs[0].State != "done" || f.Jobs[0].Rows[499].State != "done" {
+		t.Fatal("final state not saved")
+	}
+}
+
+func TestSnapshotNotBlockedBySlowWrite(t *testing.T) {
+	q, _ := open(t, &stub{})
+	cw := &countWriter{block: make(chan struct{})}
+	q.write = cw.write
+	go q.Pause() // an immediate save that hangs in the writer
+	time.Sleep(20 * time.Millisecond)
+	done := make(chan struct{})
+	go func() { q.Snapshot(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("Snapshot blocked behind a write")
+	}
+	close(cw.block)
+}
+
+func TestCloseFlushesPendingRows(t *testing.T) {
+	hold := make(chan struct{})
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		ev(job.RowEvent{RowID: w.Tracks[0].RowID, State: "done", Result: &job.Result{Path: "x"}})
+		<-hold
+		return job.Summary{}
+	}}
+	q, p := open(t, s)
+	q.saveDelay = time.Hour
+	q.Add("A", "", "album", tracks("a", 2), true, nil)
+	for i := 0; i < 200 && q.Snapshot().Jobs[0].Rows[0].State != "done"; i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	q.Close()
+	b, _ := os.ReadFile(p)
+	var f file
+	json.Unmarshal(b, &f)
+	if f.Jobs[0].Rows[0].State != "done" {
+		t.Fatalf("row state lost: %s", b)
+	}
+	close(hold)
+	q.Wait()
+}
+
+func TestUnreadableFileNeverOverwritten(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "queue.json")
+	os.Mkdir(p, 0o755) // reading a directory fails with an error that is not "not exist"
+	q := Open(p, (&stub{}).run)
+	sn := q.Snapshot()
+	if !sn.Paused || sn.Reason != ReasonUnreadable {
+		t.Fatalf("%+v", sn)
+	}
+	if _, err := q.Add("A", "", "album", tracks("a", 1), true, nil); err == nil {
+		t.Fatal("Add accepted on an unreadable queue")
+	}
+	q.Resume()
+	q.Close()
+	if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
+		t.Fatal("unreadable queue.json was replaced")
 	}
 }

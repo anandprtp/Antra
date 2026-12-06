@@ -164,6 +164,7 @@ func (r *rig) drain() {
 	if q != nil {
 		q.CancelAll()
 		q.Wait()
+		q.Close()
 	}
 }
 

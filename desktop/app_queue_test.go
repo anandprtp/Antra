@@ -100,3 +100,18 @@ func TestPauseHoldsNextJob(t *testing.T) {
 		t.Fatalf("%+v", j)
 	}
 }
+
+func TestShowInFolderOnlyInsideLibrary(t *testing.T) {
+	r := newRig(t)
+	r.setLib(t)
+	r.run(t, 0)
+	waitQueue(t, r)
+	opened := false
+	old := openFolder
+	openFolder = func(string) error { opened = true; return nil }
+	defer func() { openFolder = old }()
+	r.setLib(t) // another library: the row's file is now outside it
+	if err := r.a.ShowInFolder(r.a.DownloadStatus().Jobs[0].Rows[0].ID); err == nil || opened {
+		t.Fatal("opened a folder outside the current library")
+	}
+}

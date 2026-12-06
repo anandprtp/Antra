@@ -25,6 +25,7 @@ const (
 	ReasonUser       = "user"
 	ReasonSignIn     = "sign_in"
 	ReasonDailyLimit = "daily_limit"
+	ReasonUnreadable = "unreadable"
 )
 
 // SnapshotRows is how many rows a job that is not running carries in a snapshot.
@@ -127,15 +128,27 @@ type Queue struct {
 	// NewSettings gives the current Settings for a retry job; nil reuses the original job's.
 	NewSettings func() json.RawMessage
 
-	path string
-	run  Runner
+	path      string
+	run       Runner
+	write     func(path string, b []byte) error
+	saveDelay time.Duration
 
-	mu      sync.Mutex
-	f       file
-	running string // job id
-	cancel  context.CancelFunc
-	pumping bool
-	idle    *sync.Cond
+	mu sync.Mutex
+	f  file
+	// Saving: row events only mark dirty (saved at most every saveDelay); state changes marshal
+	// at once. One writer goroutine does the fsynced write outside mu, always the newest bytes.
+	readOnly bool // queue.json could not be read: never write over it
+	dirty    bool
+	timer    *time.Timer
+	pending  []byte
+	pseq     uint64 // newest marshalled
+	wseq     uint64 // newest written
+	wsig     chan struct{}
+	wdone    *sync.Cond
+	running  string // job id
+	cancel   context.CancelFunc
+	pumping  bool
+	idle     *sync.Cond
 }
 
 // orphanPaths reads the playlist orphan paths of a summary.
@@ -145,9 +158,18 @@ var orphanPaths = func(job.Summary) []string { return nil }
 // Open loads path (a corrupt file is kept as path+".corrupt" and the queue starts empty).
 // A restored queue with work left is paused with reason "restored" (C6-R2).
 func Open(path string, run Runner) *Queue {
-	q := &Queue{path: path, run: run}
+	q := &Queue{path: path, run: run, write: fsutil.WriteAtomic, saveDelay: time.Second}
 	q.idle = sync.NewCond(&q.mu)
+	q.wdone = sync.NewCond(&q.mu)
+	q.wsig = make(chan struct{}, 1)
+	go q.writer()
 	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) { // locked or unreadable: keep it, never replace it
+		log.Printf("queue.json could not be read, downloads are off until restart: %v", err)
+		q.readOnly = true
+		q.f.Paused, q.f.Reason = true, ReasonUnreadable
+		return q
+	}
 	if err == nil {
 		if err := json.Unmarshal(b, &q.f); err != nil {
 			log.Printf("queue.json unreadable, starting empty: %v", err)
@@ -182,13 +204,71 @@ func newID() string {
 	return hex.EncodeToString(b[:])
 }
 
+// saveLocked marshals now and hands the bytes to the writer (state changes).
 func (q *Queue) saveLocked() {
-	b, err := json.Marshal(q.f)
-	if err == nil {
-		err = fsutil.WriteAtomic(q.path, b)
+	if q.readOnly {
+		return
 	}
+	q.dirty = false
+	if q.timer != nil {
+		q.timer.Stop()
+		q.timer = nil
+	}
+	b, err := json.Marshal(q.f)
 	if err != nil {
 		log.Printf("queue.json not saved: %v", err)
+		return
+	}
+	q.pending, q.pseq = b, q.pseq+1
+	select {
+	case q.wsig <- struct{}{}:
+	default:
+	}
+}
+
+// dirtyLocked schedules a save within saveDelay (row events).
+func (q *Queue) dirtyLocked() {
+	if q.readOnly || q.dirty {
+		return
+	}
+	q.dirty = true
+	q.timer = time.AfterFunc(q.saveDelay, func() {
+		q.mu.Lock()
+		if q.dirty {
+			q.saveLocked()
+		}
+		q.mu.Unlock()
+	})
+}
+
+func (q *Queue) writer() {
+	for range q.wsig {
+		q.mu.Lock()
+		b, seq := q.pending, q.pseq
+		q.pending = nil
+		q.mu.Unlock()
+		if b == nil {
+			continue
+		}
+		if err := q.write(q.path, b); err != nil {
+			log.Printf("queue.json not saved: %v", err)
+		}
+		q.mu.Lock()
+		q.wseq = max(q.wseq, seq)
+		q.wdone.Broadcast()
+		q.mu.Unlock()
+	}
+}
+
+// Close saves anything pending and waits until it is on disk (app shutdown).
+func (q *Queue) Close() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.dirty {
+		q.saveLocked()
+	}
+	for q.wseq < q.pseq {
+		q.wdone.Wait()
 	}
 }
 
@@ -196,6 +276,12 @@ func (q *Queue) saveLocked() {
 func (q *Queue) Add(name, art, kind string, tracks []meta.Track, complete bool, settings json.RawMessage) (string, error) {
 	if len(tracks) == 0 {
 		return "", errors.New("no tracks selected")
+	}
+	q.mu.Lock()
+	ro := q.readOnly
+	q.mu.Unlock()
+	if ro {
+		return "", errors.New("the download list could not be read. Restart Antra and try again")
 	}
 	j := &jobRec{ID: newID(), Name: name, Art: art, Kind: kind, State: "queued", Complete: complete, Settings: settings}
 	for _, t := range tracks {
@@ -312,7 +398,7 @@ func (q *Queue) event(j *jobRec, e job.RowEvent) {
 			changed = true
 		}
 		if changed { // byte progress is not saved
-			q.saveLocked()
+			q.dirtyLocked()
 		}
 		return
 	}
@@ -378,6 +464,10 @@ func (q *Queue) findLocked(id string) (*jobRec, int) {
 // Pause stops the next job from starting; a running job finishes.
 func (q *Queue) Pause() {
 	q.mu.Lock()
+	if q.readOnly {
+		q.mu.Unlock()
+		return
+	}
 	q.f.Paused, q.f.Reason, q.f.ResetAt = true, ReasonUser, nil
 	q.saveLocked()
 	q.mu.Unlock()
@@ -385,6 +475,10 @@ func (q *Queue) Pause() {
 
 func (q *Queue) Resume() {
 	q.mu.Lock()
+	if q.readOnly {
+		q.mu.Unlock()
+		return
+	}
 	q.f.Paused, q.f.Reason, q.f.ResetAt = false, "", nil
 	q.saveLocked()
 	q.mu.Unlock()
@@ -508,7 +602,7 @@ func (q *Queue) Path(rowID string) string {
 	return ""
 }
 
-// Busy says whether a job is queued or running and the queue is not paused.
+// Busy says whether the run loop is active (a job is running or about to start).
 func (q *Queue) Busy() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -59,7 +60,7 @@ func (a *App) runJob(qctx context.Context, w queue.Work, qev func(job.RowEvent))
 	}
 	acc, err := a.acct()
 	if err != nil {
-		return fail("not signed in")
+		return fail("the app data folder could not be opened")
 	}
 	ctx, release, err := a.claim(qctx)
 	if err != nil {
@@ -126,6 +127,17 @@ func (a *App) DownloadRetryFailed(jobID string) error {
 	return a.withQueue(func(q *queue.Queue) error { return q.RetryFailed(jobID) })
 }
 
+// closeQueue saves anything pending; call it on app shutdown.
+// shortcut: main.go (Task 2's) does not call it yet; Task 9 wires it into OnShutdown.
+func (a *App) closeQueue() {
+	queuesMu.Lock()
+	q := queues[a]
+	queuesMu.Unlock()
+	if q != nil {
+		q.Close()
+	}
+}
+
 // CancelDownload is the old view's Stop button until Task 6.
 func (a *App) CancelDownload() { a.DownloadCancelAll() }
 
@@ -153,6 +165,10 @@ func (a *App) ShowInFolder(rowID string) error {
 		p := q.Path(rowID)
 		if p == "" {
 			return errors.New("that download has no file")
+		}
+		lib := a.Library()
+		if rel, err := filepath.Rel(lib, p); lib == "" || err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+			return errors.New("that file is not in your music folder")
 		}
 		dir := filepath.Dir(p)
 		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
