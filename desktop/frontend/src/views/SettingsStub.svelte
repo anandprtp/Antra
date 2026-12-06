@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Placeholder for the Settings view (Task 7 replaces it in place); the area is the route id.
-  import { t } from '../lib/i18n';
-  let { onsignout = () => {} }: { onsignout?: () => void } = $props();
+  // PF1: the lazy settings chunk renders the real view (Task 9 may drop this indirection); the area is the route id.
+  import Settings from './Settings/Settings.svelte';
+  let { area = undefined, onsignout = () => {} }: { area?: string; onsignout?: () => void } = $props();
 </script>
 
-<p class="t-14 ink-3">Settings arrive here. <button class="btn quiet" onclick={onsignout}>{t('shell.signout')}</button></p>
+<Settings {area} {onsignout} />
