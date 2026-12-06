@@ -41,6 +41,8 @@ type Files struct {
 	LocalArtSize    int          // local_artwork_size
 	LocalArtFormat  string       // local_artwork_format: jpg, png, both
 	CoverTemplate   string       // cover_image_template
+	ArtistImage     bool         // save_artist_image
+	ArtistTemplate  string       // artist_image_template
 	Lyrics          bool         // fetch_lyrics
 	ReplayGain      bool         // replaygain
 	Verify          bool         // verify_audio
@@ -274,6 +276,11 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 			notes = append(notes, n)
 		}
 	}
+	if f.ArtistImage && t.ArtistImageURL != "" && !(t.PlaylistName != "" && f.PlaylistMode != "library") {
+		if n := artistImageFile(ctx, cfg, t.ArtistImageURL, path); n != "" {
+			notes = append(notes, n)
+		}
+	}
 	if !embeds(path) && (lyr.Synced != "" || lyr.Plain != "") {
 		p, body := stem(path)+".lrc", lyr.Synced
 		if body == "" {
@@ -332,6 +339,49 @@ func coverFiles(dir string, raw []byte, f Files) string {
 		if err != nil || writeFile(p, c.Data) != nil {
 			return "Cover file could not be written"
 		}
+	}
+	return ""
+}
+
+// artistImageFile writes the artist picture once into the artist folder (the folder above the
+// release folder) as <artist_image_template>.jpg, never overwriting. shortcut: the artist
+// folder is assumed to be the parent of the file's folder; a flat layout (parent is the
+// library root or outside it) writes nothing; revisit when folder templates are inspected.
+func artistImageFile(ctx context.Context, cfg Config, url, path string) string {
+	dir := filepath.Dir(filepath.Dir(path))
+	root, err1 := filepath.Abs(cfg.Root)
+	abs, err2 := filepath.Abs(dir)
+	if err1 != nil || err2 != nil {
+		return ""
+	}
+	if rel, err := filepath.Rel(root, abs); err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ""
+	}
+	f := cfg.Files
+	name := naming.SanitizeSegment(f.ArtistTemplate, naming.Normalize(f.Naming).IllegalCharacterReplacement, 80)
+	if strings.TrimSpace(f.ArtistTemplate) == "" {
+		name = "folder"
+	}
+	for _, e := range []string{".jpg", ".jpeg", ".png"} {
+		if existsFile(filepath.Join(dir, name+e)) {
+			return ""
+		}
+	}
+	raw, err := cfg.memo.cover(ctx, cfg.HTTP, url)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ""
+		}
+		return "Artist image could not be downloaded"
+	}
+	png := f.LocalArtFormat == "png"
+	ext := ".jpg"
+	if png {
+		ext = ".png"
+	}
+	c, err := tag.ProcessCover(raw, f.LocalArtSize, png, f.JPEGQuality)
+	if err != nil || writeFile(filepath.Join(dir, name+ext), c.Data) != nil {
+		return "Artist image could not be written"
 	}
 	return ""
 }

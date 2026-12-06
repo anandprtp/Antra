@@ -16,6 +16,7 @@ type Track struct {
 	ISRCGuessed            bool  // ISRC came from a search guess, not the source
 	RowID                  string
 	PreviewURL, ArtURL     string // https only, may be empty
+	ArtistImageURL         string // the main artist's picture (Deezer picture_xl), https only, may be empty
 	Source                 string // service the link came from
 	YouTubeID              string // YouTube Music videoId; the only identity such a track has
 

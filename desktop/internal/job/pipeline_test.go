@@ -280,6 +280,9 @@ func TestPartialPlaylistDoesNotPruneOrRenumber(t *testing.T) {
 	if !reflect.DeepEqual(s.Orphans, []string{"gone.flac"}) || s.Pruned != nil {
 		t.Fatalf("orphans %v pruned %v", s.Orphans, s.Pruned)
 	}
+	if len(s.OrphanPaths) != 1 || filepath.Base(s.OrphanPaths[0]) != "gone.flac" {
+		t.Fatalf("orphan paths %v", s.OrphanPaths)
+	}
 	p, s = playlistRun(t, true, "auto")
 	want = []string{"copy", "copy", "orphans", "prune", "renumber", "manifest"}
 	if !reflect.DeepEqual(p.calls, want) {

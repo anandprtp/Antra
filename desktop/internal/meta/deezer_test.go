@@ -57,7 +57,8 @@ func TestFetchDeezerTrackFixture(t *testing.T) {
 		Artists: []string{"Daft Punk"}, Album: "Discovery", AlbumArtist: "Daft Punk",
 		ISRC: "GBDUW0000059", ReleaseDate: "2001-03-07", Year: 2001,
 		TrackNumber: 4, DiscNumber: 1, DurationMs: 226000, DeezerID: "3135556", Explicit: &no,
-		ArtURL: "https://cdn-images.dzcdn.net/images/cover/5718f7c81c27e0b2417e2a4c45224f8a/1000x1000-000000-80-0-0.jpg", Source: "deezer", Kind: "track", AlbumID: "302127",
+		ArtURL: "https://cdn-images.dzcdn.net/images/cover/5718f7c81c27e0b2417e2a4c45224f8a/1000x1000-000000-80-0-0.jpg", ArtistImageURL: "https://cdn-images.dzcdn.net/images/artist/638e69b9caaf9f9f3f8826febea7b543/1000x1000-000000-80-0-0.jpg",
+		Source: "deezer", Kind: "track", AlbumID: "302127",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)
