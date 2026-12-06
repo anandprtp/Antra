@@ -62,13 +62,16 @@ export const FAIL_KINDS = ['daily_limit', 'signed_out', 'no_ffmpeg', 'no_source'
 export const failCopy = (kind?: string): string =>
   t(kind && (FAIL_KINDS as readonly string[]).includes(kind) ? `downloads.fail.${kind}` : 'downloads.fail.unknown');
 
-export function rowState(r: Row): string {
+export function rowState(r: Row, jobState = ''): string {
+  if (r.state === 'queued' && jobState === 'stopped') return t('downloads.row.stopped');
   if (r.state === 'running') { const p = rowShare(r); return p !== undefined ? t('downloads.row.running_pct', { pct: Math.round(p * 100) }) : t('downloads.row.running'); }
   return t(`downloads.row.${['queued', 'done', 'skipped', 'failed'].includes(r.state) ? r.state : 'queued'}`);
 }
 
 export const SOURCE_NAME: Record<string, string> = { deezer: 'Deezer', tidal: 'TIDAL', amazon: 'Amazon Music', qobuz: 'Qobuz', apple: 'Apple Music',
-  youtube: 'YouTube Music', jiosaavn: 'JioSaavn', netease: 'NetEase' };
+  youtube: 'YouTube Music', jiosaavn: 'JioSaavn', netease: 'NetEase', spotify: 'Spotify', soundcloud: 'SoundCloud' };
+/** A service id as a name, or '' for an unknown id (never shown raw). */
+export const serviceName = (id: string): string => (Object.hasOwn(SOURCE_NAME, id) ? SOURCE_NAME[id] : '');
 /** The row's second line: why it failed (kind copy only), or the artist plus what served it and any after-save notes. */
 export function rowSub(r: Row): string {
   if (r.state === 'failed') return failCopy(r.kind);
@@ -198,16 +201,34 @@ export function endWatcher() {
   };
 }
 
+/** The summary to show: the opened job if it has one, else the first unseen job with a summary (gone or summary-less ids never block). */
+export function nextSummary(jobs: Job[], opened: string, unseen: string[]): Job | null {
+  for (const id of [opened, ...unseen]) { const j = id && jobs.find((x) => x.id === id && x.summary); if (j) return j; }
+  return null;
+}
+/** Unseen ids whose job still exists and has a summary. */
+export const pruneUnseen = (unseen: string[], jobs: Job[]) => unseen.filter((id) => jobs.some((j) => j.id === id && j.summary));
+
+/** Toast for a DeleteOrphans result. Go rejects a partial delete with "N file(s) could not be removed" and drops its count, so the
+ *  deleted count is the set size minus N. Never shows the raw error. */
+export function deleteOutcome(total: number, deleted: number, err: unknown): { text: string; error: boolean } {
+  if (!err) return { text: t('downloads.summary.deleted', { count: deleted }), error: false };
+  const m = /^(\d+) file\(s\) could not be removed/.exec(String((err as Error)?.message ?? err));
+  if (!m) return { text: t('downloads.summary.delete_failed'), error: true };
+  const failed = Math.min(Number(m[1]), total);
+  return { text: t('downloads.summary.delete_partial', { done: total - failed, failed }), error: true };
+}
+
 export interface DownloadDeps {
   status(): Promise<unknown>;
-  sleep(ms: number): Promise<void>;
+  sleep(ms: number, signal: AbortSignal): Promise<void>;
   pause(): Promise<void>; resume(): Promise<void>; cancel(jobID: string): Promise<void>; cancelAll(): Promise<void>;
   clearFinished(): Promise<void>; retry(rowID: string): Promise<void>; retryFailed(jobID: string): Promise<void>; dismiss(rowID: string): Promise<void>;
 }
 
 export function createDownloads(deps: DownloadDeps) {
   const queue = writable<Snapshot>(EMPTY);
-  const listeners = new Set<(j: Job) => void>();
+  const listeners = new Set<(jobs: Job[]) => void>();
   const watch = endWatcher();
   let last = '', running = false, wake: (() => void) | null = null;
 
@@ -217,10 +238,16 @@ export function createDownloads(deps: DownloadDeps) {
     try { raw = await deps.status(); } catch { return get(queue); }
     const s = snapshotOf(raw), key = JSON.stringify(s);
     if (key !== last) { last = key; queue.set(s); }
-    for (const j of watch(s.jobs)) for (const f of listeners) f(j);
+    // only jobs that carry a summary end (a waiting job cancelled before it started has none); one batch per poll = one sound
+    const ended = watch(s.jobs).filter((j) => j.summary);
+    if (ended.length) for (const f of listeners) f(ended);
     return s;
   }
-  const nap = (ms: number) => new Promise<void>((r) => { wake = r; void deps.sleep(ms).then(r); });
+  const nap = (ms: number) => new Promise<void>((r) => {
+    const c = new AbortController();
+    wake = () => { c.abort(); r(); };
+    void deps.sleep(ms, c.signal).then(r);
+  });
 
   async function loop() {
     for (;;) { const s = await refresh(); await nap(pollDelay(s)); }
@@ -237,7 +264,8 @@ export function createDownloads(deps: DownloadDeps) {
     /** Starts the one poll loop (later calls do nothing). */
     start() { if (!running) { running = true; void loop(); } },
     refresh: act(async () => {}),
-    onEnd(f: (j: Job) => void) { listeners.add(f); return () => { listeners.delete(f); }; },
+    /** Called once per poll with the jobs that ended in it (each with a summary). */
+    onEnd(f: (jobs: Job[]) => void) { listeners.add(f); return () => { listeners.delete(f); }; },
     pause: act(() => deps.pause()), resume: act(() => deps.resume()), cancel: act((id: string) => deps.cancel(id)),
     cancelAll: act(() => deps.cancelAll()), clearFinished: act(() => deps.clearFinished()), retry: act((id: string) => deps.retry(id)),
     retryFailed: act((id: string) => deps.retryFailed(id)), dismiss: act((id: string) => deps.dismiss(id)),

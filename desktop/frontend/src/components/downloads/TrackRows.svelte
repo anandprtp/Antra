@@ -7,11 +7,11 @@
   import { rowState, rowSub, rowShare, transferText, type Row } from '../../lib/downloads';
   import { t } from '../../lib/i18n';
 
-  let { rows, only, speeds = {}, onretry, ondismiss, onshow }: {
-    rows: Row[]; only?: (r: Row) => boolean; speeds?: Record<string, number>;
+  let { rows, jobState = '', only, speeds = {}, onretry, ondismiss, onshow }: {
+    rows: Row[]; jobState?: string; only?: (r: Row) => boolean; speeds?: Record<string, number>;
     onretry: (id: string) => void; ondismiss: (id: string) => void; onshow: (id: string) => void;
   } = $props();
-  const st = (r: Row) => (r.state === 'running' && transferText(r, speeds[r.id])) || rowState(r);
+  const st = (r: Row) => (r.state === 'running' && transferText(r, speeds[r.id])) || rowState(r, jobState);
 
   // A long job mounts its rows a slice per frame, so opening 2,000 tracks never stalls one frame past 100 ms.
   const STEP = 250;

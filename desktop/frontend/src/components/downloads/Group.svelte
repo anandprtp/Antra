@@ -57,7 +57,7 @@
         </button>{/if}
         {#if !over}<button class="btn quiet" aria-label={t('downloads.job.cancel_label', { name: job.name })} onclick={() => oncancel(job.id)}>{t('downloads.job.cancel')}</button>{/if}
         {#if over && c.failed}<button class="btn quiet" onclick={() => onretryfailed(job.id)}><Icon name="retry" size={16} />{t('downloads.job.retry_failed')}</button>{/if}
-        {#if over}<button class="btn quiet" onclick={() => onsummary(job.id)}>{t('downloads.job.summary')}</button>
+        {#if over && job.summary}<button class="btn quiet" onclick={() => onsummary(job.id)}>{t('downloads.job.summary')}</button>
           <button class="btn quiet" aria-haspopup="menu" aria-expanded={!!anchor} onclick={(e) => (anchor = anchor ? null : (e.currentTarget as HTMLElement))}>{t('downloads.summary.export')}<Icon name="chevron-down" size={16} /></button>{/if}
       </div>
     </div>
@@ -65,7 +65,7 @@
   {#if anchor}<Kebab items={exportItems()} {anchor} align="start" label={t('downloads.summary.export')} onclose={() => (anchor = null)} />{/if}
   {#if open || c.failed}
     <div id="r-{job.id}">
-      <TrackRows rows={job.rows} only={open ? undefined : (r) => r.state === 'failed'} {speeds} {onretry} {ondismiss} {onshow} />
+      <TrackRows rows={job.rows} jobState={job.state} only={open ? undefined : (r) => r.state === 'failed'} {speeds} {onretry} {ondismiss} {onshow} />
       {#if open && job.more_rows > 0}<p class="t-12 ink-3 more">{t('downloads.job.more_rows', { count: job.more_rows })}</p>{/if}
     </div>
   {/if}

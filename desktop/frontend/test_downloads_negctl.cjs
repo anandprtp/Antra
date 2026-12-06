@@ -1,8 +1,9 @@
-/* Negative control for test_downloads.cjs, test_applog.cjs and test_nohtml.cjs: each sabotage mutates a source file in
+/* Negative control for test_downloads.cjs, test_downloads_store.cjs, test_applog.cjs and test_nohtml.cjs: each sabotage mutates a source file in
    place, the named suite must fail, and the file is restored byte-identically (md5). Run: node test_downloads_negctl.cjs */
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 const md5 = (p) => crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex');
 const D = 'src/lib/downloads.ts', A = 'src/lib/applog.ts', X = 'src/lib/sfx.ts', TR = 'src/components/downloads/TrackRows.svelte';
+const ST = 'src/views/Downloads/store.ts', TS = 'test_downloads_store.cjs';
 const T = 'test_downloads.cjs', TA = 'test_applog.cjs', TN = 'test_nohtml.cjs';
 const SAB = [
   [T, D, "j.state === 'running' || (j.state === 'queued' && !s.paused)", "j.state === 'running' || j.state === 'queued'", 'a paused queue polls at 500 ms'],
@@ -22,6 +23,14 @@ const SAB = [
   [T, D, "if (!running || at === null || count < seen) {", "if (at === null || count < seen) {", 'pause time counted in the pace'],
   [T, D, "if (!(ms > 0)) return '';", '', 'ETA without a pace'],
   [T, D, 'else if (open.delete(j.id)) ended.push(j);', 'else ended.push(j);', 'restored done jobs end again'],
+  [T, D, "const ended = watch(s.jobs).filter((j) => j.summary);", "const ended = watch(s.jobs);", 'a summary-less stopped job ends (jams unseen)'],
+  [T, D, "if (ended.length) for (const f of listeners) f(ended);", "for (const j of ended) for (const f of listeners) f([j]);", 'one sound per job on cancel all'],
+  [T, D, "const j = id && jobs.find((x) => x.id === id && x.summary);", "const j = id && jobs.find((x) => x.id === id);", 'summary-less id blocks the summary'],
+  [T, D, "return { text: t('downloads.summary.delete_partial', { done: total - failed, failed }), error: true };", "return { text: t('downloads.summary.delete_failed'), error: true };", 'partial delete loses the count'],
+  [T, D, "wake = () => { c.abort(); r(); };", "wake = () => { r(); };", 'woken sleep keeps its timer'],
+  [T, D, "if (r.state === 'queued' && jobState === 'stopped') return t('downloads.row.stopped');", '', 'cancelled job rows read queued'],
+  [TS, ST, 'playJobEnd(); //', 'jobs.forEach(() => playJobEnd()); //', 'store plays one sound per job'],
+  [TS, ST, 'jobs.map((j) => j.id)', 'jobs.map((j) => j.id).slice(0, 1)', 'store drops an unseen summary'],
   [T, D, 'if (key !== last) { last = key; queue.set(s); }', 'queue.set(s);', 'every poll replaces the snapshot'],
   [T, D, 'try { raw = await deps.status(); } catch { return get(queue); }', 'raw = await deps.status().catch(() => null);', 'a failed poll empties the queue'],
   [T, D, 'const w = wake; wake = null; w?.();', '', 'an action leaves the idle nap running'],

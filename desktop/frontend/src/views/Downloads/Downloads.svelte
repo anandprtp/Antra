@@ -11,7 +11,7 @@
   import LogPanel from '../../components/downloads/LogPanel.svelte';
   import SummaryDialog from '../../components/downloads/SummaryDialog.svelte';
   import { downloads, unseen } from './store';
-  import { banner, finished, linkErrorCopy, createPace, createRates } from '../../lib/downloads';
+  import { banner, finished, linkErrorCopy, createPace, createRates, nextSummary, pruneUnseen, deleteOutcome } from '../../lib/downloads';
   import { previewLinks, pickPlaylistFile, cancelPreview, onPreviewProgress, downloadSelection, type PreviewResult, type ReleaseView } from '../../lib/account';
   import { stopPreview } from '../../lib/player.svelte';
   import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans } from '../../lib/api';
@@ -94,16 +94,22 @@
     try { name = await ExportTracklist(jobID, format); } catch { toast(t('downloads.summary.export_failed'), { tone: 'error' }); return; }
     if (name) toast(t('downloads.summary.exported', { name: name.split(/[\\/]/).pop() || name }));
   }
-  async function deleteOrphans(set: string) {
-    try { const n = await DeleteOrphans(set); toast(t('downloads.summary.deleted', { count: n })); } catch { toast(t('downloads.summary.delete_failed'), { tone: 'error' }); }
+  async function deleteOrphans(set: string, total: number) {
+    let n = 0, err: unknown = null;
+    try { n = await DeleteOrphans(set); } catch (e) { err = e || 'failed'; }
+    const o = deleteOutcome(total, n, err);
+    toast(o.text, o.error ? { tone: 'error' } : undefined);
   }
   async function dismissOrphans(set: string) { await DismissOrphans(set).catch(() => {}); }
 
   // ── summary: opens by itself for a job that just ended, or from the job's Summary button ──
   let opened = $state('');
-  const summaryId = $derived(opened || $unseen[0] || '');
-  const summaryJob = $derived($queue.jobs.find((j) => j.id === summaryId && j.summary) ?? null);
-  function closeSummary() { const id = summaryId; opened = ''; unseen.update((l) => l.filter((x) => x !== id)); }
+  const summaryJob = $derived(nextSummary($queue.jobs, opened, $unseen));
+  function closeSummary() {
+    const id = summaryJob?.id;
+    opened = '';
+    unseen.update((l) => pruneUnseen(l.filter((x) => x !== id), $queue.jobs));
+  }
 </script>
 
 <div class="dl">

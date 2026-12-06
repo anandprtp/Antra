@@ -9,7 +9,8 @@ import {
 } from '../../lib/api';
 
 export const downloads = createDownloads({
-  status: () => DownloadStatus(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  status: () => DownloadStatus(),
+  sleep: (ms, signal) => new Promise((r) => { const id = setTimeout(r, ms); signal.addEventListener('abort', () => clearTimeout(id)); }),
   pause: () => DownloadPause(), resume: () => DownloadResume(), cancel: (id) => DownloadCancel(id), cancelAll: () => DownloadCancelAll(),
   clearFinished: () => DownloadClearFinished(), retry: (id) => DownloadRetry(id), retryFailed: (id) => DownloadRetryFailed(id),
   dismiss: (id) => DownloadDismiss(id),
@@ -18,7 +19,7 @@ export const downloads = createDownloads({
 /** Ended jobs whose summary has not been seen yet, oldest first (the view shows the first). */
 export const unseen = writable<string[]>([]);
 
-downloads.onEnd((j: Job) => {
-  playJobEnd(); // C6-R9: once per job, never per track
-  unseen.update((l) => (l.includes(j.id) ? l : [...l, j.id]));
+downloads.onEnd((jobs: Job[]) => {
+  playJobEnd(); // C6-R9: once when jobs end (Cancel all ending several in one poll is still one sound), never per track
+  unseen.update((l) => [...l, ...jobs.map((j) => j.id).filter((id) => !l.includes(id))]);
 });

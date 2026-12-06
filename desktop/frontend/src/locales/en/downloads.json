@@ -1,5 +1,4 @@
 {
-  "title": "Download",
   "paste": {
     "label": "Links",
     "placeholder": "Paste album, playlist or track links, one or more per line",
@@ -61,7 +60,6 @@
     "unreadable": "The saved queue could not be read. It was left as it is and nothing will be overwritten."
   },
   "job": {
-    "count": "{done} of {total}",
     "waiting": "Waiting its turn",
     "paused": "Paused",
     "running": "Downloading “{title}”",
@@ -93,7 +91,8 @@
     "folder": "Show in folder",
     "folder_label": "Show {title} in its folder",
     "folder_failed": "Couldn't open the folder.",
-    "saved_note": "Saved, but: {notes}"
+    "saved_note": "Saved, but: {notes}",
+    "stopped": "Stopped"
   },
   "fail": {
     "daily_limit": "Today's free limit is reached.",
@@ -134,7 +133,8 @@
     "export": "Export tracklist",
     "exported": "Saved {name}.",
     "export_failed": "Couldn't export the tracklist.",
-    "close": "Close"
+    "close": "Close",
+    "delete_partial": "Deleted {done}, but {failed} couldn't be deleted."
   },
   "export": {
     "csv": "CSV",

@@ -7,7 +7,7 @@ const dir = path.join(__dirname, 'src/locales/en');
 const files = Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => ['../locales/en/' + f, JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))]));
 const out = esbuild.buildSync({ entryPoints: [path.join(__dirname, 'src/lib/downloads.ts')], bundle: true, format: 'cjs', platform: 'node', write: false,
   absWorkingDir: __dirname, logLevel: 'silent', define: { 'import.meta.glob': '__glob' } });
-const g = { module: { exports: {} }, console, Math, Object, Array, Set, Map, Promise, JSON, Number, String, Date, Intl, setTimeout, clearTimeout, __glob: () => files };
+const g = { module: { exports: {} }, console, Math, Object, Array, Set, Map, Promise, JSON, Number, String, Date, Intl, setTimeout, clearTimeout, AbortController, __glob: () => files };
 g.exports = g.module.exports;
 vm.runInNewContext(out.outputFiles[0].text, g, {});
 const D = g.module.exports;
@@ -124,21 +124,39 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   w([J('c', 'running', [])]); w([]);
   ok('a cleared job never ends late', w([J('c', 'done', [])]).length === 0);
 
+  // which summary shows: the opened job, else the first unseen one that has a summary; summary-less ids never block
+  const jobsS = [J('s0', 'stopped', []), J('s1', 'done', [], { summary: { Done: 1 } }), J('s2', 'done', [], { summary: { Done: 2 } })];
+  ok('summary-less unseen id skipped', D.nextSummary(jobsS, '', ['s0', 's1'])?.id === 's1');
+  ok('gone id skipped', D.nextSummary(jobsS, '', ['zz', 's2'])?.id === 's2');
+  ok('opened wins', D.nextSummary(jobsS, 's2', ['s1'])?.id === 's2');
+  ok('opened without summary falls back', D.nextSummary(jobsS, 's0', ['s1'])?.id === 's1');
+  ok('nothing to show', D.nextSummary(jobsS, '', ['s0']) === null);
+  ok('pruneUnseen keeps only summaries', D.pruneUnseen(['s0', 'zz', 's1'], jobsS).join() === 's1');
+  // orphan delete outcome: honest counts on partial failure, never the raw error
+  ok('delete all ok', D.deleteOutcome(3, 3, null).text === 'Deleted 3 files.' && !D.deleteOutcome(3, 3, null).error);
+  const part = D.deleteOutcome(5, 0, new Error('2 file(s) could not be removed'));
+  ok('partial delete counts', part.error && /3/.test(part.text) && /2/.test(part.text) && !/file\(s\)/.test(part.text), part);
+  ok('other delete failure', D.deleteOutcome(5, 0, 'no music folder is chosen').text === "Couldn't delete those files.");
+  // a cancelled job's waiting rows read stopped
+  ok('stopped job queued row', D.rowState(R('a', 'queued'), 'stopped') === 'Stopped' && D.rowState(R('a', 'queued')) === 'Queued');
+  ok('service names', D.serviceName('spotify') === 'Spotify' && D.serviceName('deezer') === 'Deezer' && D.serviceName('constructor') === '' && D.serviceName('x') === '');
+
   // the store: cadence, one snapshot per change, actions refresh, job end hook
-  const sleeps = [];
+  const sleeps = [], signals = [];
   let snap = S([j]);
   const calls = [];
   let wake = null;
   const deps = {
     status: async () => snap,
-    sleep: (ms) => { sleeps.push(ms); return new Promise((r) => (wake = r)); },
+    sleep: (ms, signal) => { sleeps.push(ms); signals.push(signal); return new Promise((r) => (wake = r)); },
     pause: async () => calls.push('pause'), resume: async () => calls.push('resume'), cancel: async (id) => calls.push('cancel ' + id),
     cancelAll: async () => calls.push('cancelAll'), clearFinished: async () => calls.push('clear'), retry: async (id) => calls.push('retry ' + id),
     retryFailed: async (id) => calls.push('retryFailed ' + id), dismiss: async (id) => calls.push('dismiss ' + id),
   };
   const st = D.createDownloads(deps);
   const ends = [];
-  st.onEnd((x) => ends.push(x.id));
+  const batches = [];
+  st.onEnd((xs) => { batches.push(xs.length); for (const x of xs) ends.push(x.id); });
   let sets = 0;
   st.queue.subscribe(() => sets++);
   st.start();
@@ -146,7 +164,7 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   ok('first sleep 500 with work', sleeps[0] === 500, sleeps);
   wake(); await new Promise((r) => setTimeout(r, 5));
   ok('same answer -> no new snapshot', sets === 2, sets);
-  snap = S([J('j1', 'done', rows)]);
+  snap = S([J('j1', 'done', rows, { summary: { Done: 1 } })]);
   wake(); await new Promise((r) => setTimeout(r, 5));
   ok('job end hook fires', ends.join() === 'j1', ends);
   ok('idle -> 5 s', sleeps[sleeps.length - 1] === 5000, sleeps);
@@ -154,6 +172,15 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   await st.retry('j1:e');
   await new Promise((r) => setTimeout(r, 5));
   ok('action wakes the idle sleep and polls at 500', calls.includes('retry j1:e') && sleeps[sleeps.length - 1] === 500, sleeps);
+  ok('the woken sleep is cancelled (no stray timer)', signals[signals.length - 2] && signals[signals.length - 2].aborted === true, signals.map((x) => x && x.aborted));
+  // a cancelled queued job (stopped, no summary) is not an end; two jobs ending in one poll are one batch (one sound)
+  snap = S([J('q1', 'queued', []), J('q2', 'running', []), J('q3', 'running', [])]);
+  await st.refresh();
+  ends.length = 0; batches.length = 0;
+  snap = S([J('q1', 'stopped', []), J('q2', 'done', [], { summary: { Done: 1 } }), J('q3', 'stopped', [], { summary: { Cancelled: 1 } })]);
+  await st.cancelAll();
+  ok('summary-less stopped job is not reported', !ends.includes('q1'), ends);
+  ok('jobs ending together come as one batch', batches.length === 1 && batches[0] === 2 && ends.join() === 'q2,q3', [batches, ends]);
   st.start(); // a second start does not run a second loop
   await new Promise((r) => setTimeout(r, 5));
   const before = sleeps.length;

@@ -10,23 +10,28 @@
 
   let { job, onclose, onexport, ondeleteorphans, ondismissorphans }: {
     job: Job | null; onclose: () => void; onexport: (id: string, format: string) => void;
-    ondeleteorphans: (set: string) => Promise<void> | void; ondismissorphans: (set: string) => Promise<void> | void;
+    ondeleteorphans: (set: string, total: number) => Promise<void> | void; ondismissorphans: (set: string) => Promise<void> | void;
   } = $props();
   let open = $state(false);
   let anchor = $state<HTMLElement | null>(null);
-  let handled = $state(false);
-  $effect(() => { open = !!job; handled = false; });
+  // orphan sets already answered (Delete or Keep): keyed by set id, so a poll that hands over a new job object never re-offers them
+  let handled = $state<string[]>([]);
+  const pending = $derived(job?.orphan_set && !handled.includes(job.orphan_set) ? job.orphan_set : '');
+  $effect(() => { open = !!job; });
   const s = $derived(summaryLines(job?.summary ?? null));
   const title = $derived(job ? t(job.state === 'stopped' ? 'downloads.summary.title_stopped' : 'downloads.summary.title', { name: job.name }) : '');
   const exportItems = (): MenuItem[] => EXPORT_FORMATS.map((f) => ({ label: t(`downloads.export.${f}`), run: () => job && onexport(job.id, f) }));
   async function orphans(del: boolean) {
-    if (!job?.orphan_set) return;
-    handled = true;
-    await (del ? ondeleteorphans(job.orphan_set) : ondismissorphans(job.orphan_set));
+    const set = pending;
+    if (!set) return;
+    handled = [...handled, set];
+    await (del ? ondeleteorphans(set, job?.summary?.Orphans?.length ?? 0) : ondismissorphans(set));
   }
+  // closing without choosing keeps the files and lets Go forget the set
+  function close() { if (pending) void orphans(false); onclose(); }
 </script>
 
-<Dialog bind:open {title} wide onclose={onclose}>
+<Dialog bind:open {title} wide onclose={close}>
   <dl class="counts num">
     <div><dt class="t-12 ink-3">{t('downloads.summary.saved')}</dt><dd class="t-22">{s.counts.saved}</dd></div>
     <div><dt class="t-12 ink-3">{t('downloads.summary.skipped')}</dt><dd class="t-22">{s.counts.skipped}</dd></div>
@@ -40,7 +45,7 @@
   {#if s.orphans.length}
     <h3 class="t-14 sub">{t('downloads.summary.orphans')}</h3>
     <ul class="t-14 list">{#each s.orphans as n, i (i)}<li><bdi>{n}</bdi></li>{/each}</ul>
-    {#if job?.orphan_set && !handled}
+    {#if pending}
       <div class="row">
         <button class="btn quiet" onclick={() => void orphans(false)}>{t('downloads.summary.dismiss')}</button>
         <button class="btn" onclick={() => void orphans(true)}><Icon name="trash" size={16} />{t('downloads.summary.delete')}</button>

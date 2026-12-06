@@ -14,7 +14,7 @@
 
   $effect(() => {
     if (!open) return;
-    let next = 0, live = true;
+    let next = 0, live = true, timer = 0;
     lines = [];
     async function tick() {
       const r = parseTail(await LogTail(next).catch(() => null));
@@ -25,10 +25,10 @@
         next = r.next;
         if (stick && r.lines.length) requestAnimationFrame(() => { if (box) box.scrollTop = box.scrollHeight; });
       }
-      if (live) setTimeout(tick, LOG_POLL_MS);
+      if (live) timer = window.setTimeout(tick, LOG_POLL_MS);
     }
     void tick();
-    return () => { live = false; };
+    return () => { live = false; clearTimeout(timer); };
   });
 
   async function save() {

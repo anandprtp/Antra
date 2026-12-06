@@ -5,6 +5,7 @@
   import Icon from '../ui/Icon.svelte';
   import Cover from '../cover/Cover.svelte';
   import { clock, type ReleaseView } from '../../lib/account';
+  import { serviceName } from '../../lib/downloads';
   import { player, togglePreview } from '../../lib/player.svelte';
   import { t } from '../../lib/i18n';
 
@@ -17,7 +18,8 @@
   const count = $derived(release.Tracks.filter((x) => picked[x.RowID]).length);
   const total = $derived(release.Tracks.reduce((s, x) => s + (x.DurationMs || 0), 0));
   const kind = $derived(['album', 'playlist', 'track'].includes(release.Kind) ? t(`downloads.preview.kind.${release.Kind}`) : release.Kind);
-  const head = $derived(release.Service && release.Service !== 'file' ? t('downloads.preview.from', { kind, service: release.Service }) : kind);
+  const service = $derived(serviceName(release.Service));
+  const head = $derived(service ? t('downloads.preview.from', { kind, service }) : kind);
 
   function all(on: boolean) { for (const x of release.Tracks) picked[x.RowID] = on; }
   async function go() {
