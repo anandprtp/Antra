@@ -310,17 +310,19 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 	if err != nil {
 		return err
 	}
-	lb, err := library.Open(a.libraryOptions(a.Settings()))
-	if err != nil {
-		return err
-	}
 	ctx, release, err := a.claim()
 	if err != nil {
 		return err
 	}
+	st := a.Settings() // one value for both the library and the job
+	lb, err := library.Open(a.libraryOptions(st))
+	if err != nil {
+		release()
+		return err
+	}
 	go func() {
 		defer release()
-		cfg, _ := a.jobConfig()
+		cfg, _ := a.jobConfigFor(st)
 		cfg.Complete = complete
 		var last time.Time
 		sum := job.DownloadRelease(ctx, s.lane, lb, tracks, cfg, func(e job.RowEvent) {

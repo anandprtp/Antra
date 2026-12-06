@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -272,11 +273,53 @@ func TestPartialPlaylistDoesNotPruneOrRenumber(t *testing.T) {
 		}
 	}
 	p, s := playlistRun(t, true, "ask")
-	want := []string{"copy", "copy", "orphans", "prune", "renumber", "manifest"}
+	want := []string{"copy", "copy", "orphans", "renumber", "manifest"} // ask never asks the library to prune
 	if !reflect.DeepEqual(p.calls, want) {
-		t.Fatalf("complete run %v, want %v", p.calls, want)
+		t.Fatalf("complete ask run %v, want %v", p.calls, want)
 	}
-	if !reflect.DeepEqual(s.Orphans, []string{"gone.flac"}) {
-		t.Fatalf("orphans %v", s.Orphans)
+	if !reflect.DeepEqual(s.Orphans, []string{"gone.flac"}) || s.Pruned != nil {
+		t.Fatalf("orphans %v pruned %v", s.Orphans, s.Pruned)
+	}
+	p, s = playlistRun(t, true, "auto")
+	want = []string{"copy", "copy", "orphans", "prune", "renumber", "manifest"}
+	if !reflect.DeepEqual(p.calls, want) {
+		t.Fatalf("complete auto run %v, want %v", p.calls, want)
+	}
+	if !reflect.DeepEqual(s.Pruned, []string{"gone.flac"}) || s.Orphans != nil {
+		t.Fatalf("auto: pruned %v orphans %v", s.Pruned, s.Orphans)
+	}
+	p, _ = playlistRun(t, true, "off")
+	if contains(p.calls, "orphans") || contains(p.calls, "prune") {
+		t.Fatalf("off run %v", p.calls)
+	}
+}
+
+func TestArtRefusesNonHTTPSRedirect(t *testing.T) {
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write(pngBytes()) }))
+	defer plain.Close()
+	tls := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, plain.URL+"/c.png", http.StatusFound)
+	}))
+	defer tls.Close()
+	hc := tls.Client()
+	if _, err := getArt(ctx, hc, tls.URL+"/c.png"); err == nil {
+		t.Fatal("followed a redirect to http")
+	}
+	if hc.CheckRedirect != nil {
+		t.Fatal("the shared client was changed")
+	}
+}
+
+func TestFinishAfterCancelIsQuiet(t *testing.T) {
+	var rec []string
+	hooks(t, &rec)
+	fetchArt = func(context.Context, *http.Client, string) ([]byte, error) { return nil, errors.New("cancelled") }
+	c, cancel := context.WithCancel(ctx)
+	cancel()
+	tr := track
+	tr.ArtURL = "https://x/y.png"
+	notes, _, _ := finish(c, Config{FFmpeg: "ff", Files: fullFiles()}, tr, filepath.Join(t.TempDir(), "a.flac"), "deezer", "", false)
+	if len(notes) != 0 || len(rec) != 0 {
+		t.Fatalf("notes %v steps %v", notes, rec)
 	}
 }

@@ -70,8 +70,9 @@ type Settings struct {
 	LocalArtworkSize    int      `json:"local_artwork_size"`
 	LocalArtworkFormat  string   `json:"local_artwork_format"`
 	CoverImageTemplate  string   `json:"cover_image_template"`
-	SaveArtistImage     bool     `json:"save_artist_image"`
-	ArtistImageTemplate string   `json:"artist_image_template"`
+	// shortcut: save_artist_image is stored but does nothing in C5 (meta.Track has no artist image URL); C6 wires it.
+	SaveArtistImage     bool   `json:"save_artist_image"`
+	ArtistImageTemplate string `json:"artist_image_template"`
 
 	FetchLyrics          bool    `json:"fetch_lyrics"`
 	ReplayGain           bool    `json:"replaygain"`
@@ -298,9 +299,11 @@ func (a *App) claim() (context.Context, func(), error) {
 }
 
 // jobConfig builds the job settings; ff is "" when FFmpeg is missing (steps that need it say so).
-func (a *App) jobConfig() (job.Config, string) {
+func (a *App) jobConfig() (job.Config, string) { return a.jobConfigFor(a.Settings()) }
+
+// jobConfigFor builds the job settings from st, the same Settings value the library options come from.
+func (a *App) jobConfigFor(st Settings) (job.Config, string) {
 	ff, _ := ffmpeg.Find()
-	st := a.Settings()
 	src := a.directSrc
 	if src == nil {
 		src = map[string]direct.Source{"youtube": direct.NewYouTube(), "jiosaavn": direct.NewJioSaavn(), "netease": direct.NewNetEase()}

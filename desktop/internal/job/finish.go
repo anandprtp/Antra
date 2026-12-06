@@ -91,11 +91,21 @@ func getArt(ctx context.Context, hc *http.Client, raw string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, artTimeout)
 	defer cancel()
+	c := *hc // a copy: the shared client is not changed
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "https" {
+			return errors.New("redirect to a non-https link")
+		}
+		if len(via) >= 10 {
+			return errors.New("too many redirects")
+		}
+		return nil
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := hc.Do(req)
+	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -230,6 +240,9 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 	f := cfg.Files
 	tf := fields(t, f, source, label)
 	var raw []byte
+	if ctx.Err() != nil { // cancelled: no network steps and no notes about them
+		return nil, nil, nil
+	}
 	if t.ArtURL != "" && (!f.Tags.Disabled["cover"] || f.CoverFile) {
 		b, err := cfg.memo.cover(ctx, cfg.HTTP, t.ArtURL)
 		if err != nil {
@@ -238,7 +251,7 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 		raw = b
 	}
 	var lyr lyrics.Result
-	if f.Lyrics {
+	if f.Lyrics && ctx.Err() == nil {
 		lyr = lyricsFor(ctx, cfg.Lyrics, t)
 		lyr.Synced = lyrics.TrimToDuration(lyr.Synced, t.DurationMs)
 	}
@@ -255,7 +268,7 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 	if err := writeTags(path, tf, f.Tags); err != nil && !errors.Is(err, tag.ErrUnsupported) {
 		notes = append(notes, noteTags)
 	}
-	if retag {
+	if retag || ctx.Err() != nil {
 		return notes, nil, nil
 	}
 	if f.CoverFile && raw != nil && !(t.PlaylistName != "" && f.PlaylistMode != "library") {
@@ -274,7 +287,7 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 			}
 		}
 	}
-	if f.ReplayGain {
+	if f.ReplayGain && ctx.Err() == nil {
 		if c := cfg.memo.capsOf(ctx, cfg.FFmpeg); cfg.FFmpeg == "" {
 			notes = append(notes, "ReplayGain needs FFmpeg (not found)")
 		} else if c != nil && !c.Can("pcm_f32le", "wav") {
@@ -287,6 +300,9 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 				notes = append(notes, "ReplayGain could not be written")
 			}
 		}
+	}
+	if ctx.Err() != nil {
+		return notes, m, g
 	}
 	if n := runTrackCmd(ctx, f.Post, cmdVals(t, path, source, cfg.Root), cfg.Root); n != "" {
 		notes = append(notes, n)

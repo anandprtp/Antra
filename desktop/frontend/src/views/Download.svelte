@@ -42,7 +42,8 @@
           (s.Reset ? ` The limit resets at ${new Date(s.Reset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })} (your local time).` : '') +
           (s.SignedOut ? ' You are signed out. Sign in again.' : '') +
           ((s.Notes ?? []).length ? ' ' + (s.Notes ?? []).join('. ') + '.' : '') +
-          ((s.Orphans ?? []).length ? ` No longer in the playlist (not deleted): ${(s.Orphans ?? []).join(', ')}.` : '')
+          ((s.Orphans ?? []).length ? ` No longer in the playlist (not deleted): ${(s.Orphans ?? []).join(', ')}.` : '') +
+          ((s.Pruned ?? []).length ? ` Removed (no longer in the playlist): ${(s.Pruned ?? []).join(', ')}.` : '')
         running = ''
         onfinished()
       }),

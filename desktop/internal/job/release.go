@@ -3,12 +3,14 @@ package job
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
+	"github.com/anandprtp/Antra/desktop/internal/fsutil"
 	"github.com/anandprtp/Antra/desktop/internal/library"
 	"github.com/anandprtp/Antra/desktop/internal/loudness"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
@@ -35,6 +37,7 @@ type Summary struct {
 	Reset                             *time.Time // when the daily limit resets, if a row failed on it
 	Notes                             []string   // release-level problems (album gain, extra files, playlist, post command)
 	Orphans                           []string   // basenames of playlist files no longer in the playlist (prune "ask")
+	Pruned                            []string   // basenames of those files deleted (prune "auto")
 }
 
 // downloadTrack is DownloadTrack; a var so tests can stub it.
@@ -244,14 +247,19 @@ func playlistEnd(p Library, name string, tracks []meta.Track, results []*Result,
 	}
 	if mode != "off" {
 		orph := p.Orphans(name, keep)
-		if len(orph) > 0 {
+		switch {
+		case len(orph) > 0 && mode == "auto":
 			if err := p.Prune(orph); err != nil {
 				s.Notes = append(s.Notes, "Some files no longer in the playlist could not be removed")
 			}
-			if mode == "ask" {
-				for _, o := range orph {
-					s.Orphans = append(s.Orphans, filepath.Base(o))
+			for _, o := range orph {
+				if _, err := os.Lstat(fsutil.Long(o)); os.IsNotExist(err) {
+					s.Pruned = append(s.Pruned, filepath.Base(o))
 				}
+			}
+		case mode == "ask":
+			for _, o := range orph {
+				s.Orphans = append(s.Orphans, filepath.Base(o))
 			}
 		}
 	}
