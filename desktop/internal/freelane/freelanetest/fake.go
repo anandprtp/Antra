@@ -59,6 +59,8 @@ type Server struct {
 
 	IDsBody     map[string]any    // answer of /ids (default all null)
 	LastIDs     map[string]string // query of the last /ids call
+	LyricsBody  map[string]any    // answer of /lyrics (default: no lyrics)
+	LastLyrics  map[string]string // query of the last /lyrics call
 	BreakAlways bool              // BreakAfter applies to every stream, not just the next
 	BreakAfter  int               // close the next stream connection after N body bytes (once)
 	IgnoreRange bool              // answer 200 with the whole body to a Range request
@@ -95,7 +97,7 @@ func New(t testing.TB) *Server {
 	s := &Server{TokenTTL: 24 * time.Hour, MaxDevices: 3, PerDay: 2000,
 		Force: map[string]*Forced{}, Calls: map[string]int{}, Hits: map[string]int{},
 		devices: map[string]*device{}, tokens: map[string]token{}, streams: map[string]streamBody{},
-		seen: map[string]bool{}, NotFound: map[string]bool{}, LastIDs: map[string]string{},
+		seen: map[string]bool{}, NotFound: map[string]bool{}, LastIDs: map[string]string{}, LastLyrics: map[string]string{},
 		IDsBody: map[string]any{"deezer": nil, "tidal": nil, "asin": nil}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.Close)
@@ -297,6 +299,25 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		reply(w, 200, body)
+	case path == "/go/v1/free/lyrics":
+		q := r.URL.Query()
+		for _, k := range []string{"isrc", "deezer_id", "title", "artist", "album", "duration_ms"} {
+			s.LastLyrics[k] = q.Get(k)
+		}
+		if !q.Has("isrc") && s.LyricsBody == nil {
+			// signature tests (client_test) send a bare query and only want a 200
+			reply(w, 200, map[string]string{"ok": path})
+			return
+		}
+		if !isrc12(strings.ToUpper(q.Get("isrc"))) {
+			errReply(w, 400, "bad_request", 0)
+			return
+		}
+		if s.LyricsBody == nil {
+			errReply(w, 404, "not_found", 0)
+			return
+		}
+		reply(w, 200, s.LyricsBody)
 	case strings.HasPrefix(path, "/go/v1/free/stream/"):
 		s.stream(w, r, strings.TrimPrefix(path, "/go/v1/free/stream/"), release)
 	default:
