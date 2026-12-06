@@ -1,0 +1,57 @@
+{
+  "generator": "Antra",
+  "generated_at": "2026-01-02T03:04:05Z",
+  "requested_format": null,
+  "release": {
+    "title": "Album",
+    "kind": "album",
+    "album_artists": [
+      "Artist"
+    ],
+    "year": 2020,
+    "release_date": "2020-05-01",
+    "label": "Lab",
+    "upc": "123",
+    "total_tracks": 2,
+    "total_discs": 2,
+    "genres": [
+      "Rock",
+      "Pop"
+    ],
+    "track_count": 2
+  },
+  "tracks": [
+    {
+      "file": "101.flac",
+      "title": "D1",
+      "artists": [
+        "Artist"
+      ],
+      "album": "Album",
+      "track_number": 1,
+      "disc_number": 1,
+      "playlist_position": null,
+      "duration_ms": 3500000,
+      "isrc": null,
+      "composer": null,
+      "explicit": null,
+      "release_date": "2020-05-01"
+    },
+    {
+      "file": "201.flac",
+      "title": "D2",
+      "artists": [
+        "Artist"
+      ],
+      "album": "Album",
+      "track_number": 1,
+      "disc_number": 2,
+      "playlist_position": null,
+      "duration_ms": 500,
+      "isrc": null,
+      "composer": null,
+      "explicit": null,
+      "release_date": "2020-05-01"
+    }
+  ]
+}

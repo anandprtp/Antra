@@ -1,0 +1,74 @@
+{
+  "generator": "Antra",
+  "generated_at": "2026-01-02T03:04:05Z",
+  "requested_format": "FLAC 24-bit",
+  "release": {
+    "title": "Album",
+    "kind": "album",
+    "album_artists": [
+      "Artist"
+    ],
+    "year": 2020,
+    "release_date": "2020-05-01",
+    "label": "Lab",
+    "upc": "123",
+    "total_tracks": 3,
+    "total_discs": 1,
+    "genres": [
+      "Rock",
+      "Pop"
+    ],
+    "track_count": 3
+  },
+  "tracks": [
+    {
+      "file": "01 - Intro.flac",
+      "title": "Intro",
+      "artists": [
+        "Artist"
+      ],
+      "album": "Album",
+      "track_number": 1,
+      "disc_number": 1,
+      "playlist_position": null,
+      "duration_ms": 61000,
+      "isrc": "USABC1234567",
+      "composer": "C",
+      "explicit": true,
+      "release_date": "2020-05-01"
+    },
+    {
+      "file": "02 - Two.flac",
+      "title": "Two \"Q\"",
+      "artists": [
+        "Artist",
+        "Guest"
+      ],
+      "album": "Album",
+      "track_number": 2,
+      "disc_number": 1,
+      "playlist_position": null,
+      "duration_ms": 200000,
+      "isrc": null,
+      "composer": null,
+      "explicit": false,
+      "release_date": "2020-05-01"
+    },
+    {
+      "file": "05 - Five.m4a",
+      "title": "Five",
+      "artists": [
+        "Artist"
+      ],
+      "album": "Album",
+      "track_number": 5,
+      "disc_number": 1,
+      "playlist_position": null,
+      "duration_ms": 180500,
+      "isrc": "USABC1234567",
+      "composer": null,
+      "explicit": null,
+      "release_date": "2020-05-01"
+    }
+  ]
+}
