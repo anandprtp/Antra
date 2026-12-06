@@ -1,8 +1,7 @@
 <script lang="ts">
-  // Placeholder for the command palette (Task 8 replaces it in place). Ctrl/Cmd+K opens it, Esc closes it.
-  import Dialog from '../ui/Dialog.svelte';
-  let { onclose }: { onclose: () => void } = $props();
-  let open = $state(true);
+  // PF1: this file now only renders the real palette (Task 9 may drop the indirection).
+  import Palette from './Palette.svelte';
+  let { onclose, onsignout }: { onclose: () => void; onsignout?: () => void } = $props();
 </script>
 
-<Dialog bind:open title="Command palette" {onclose}>The command palette arrives here.</Dialog>
+<Palette {onclose} {onsignout} />
