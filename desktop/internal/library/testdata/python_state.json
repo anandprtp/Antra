@@ -1,0 +1,12 @@
+{
+  "TRACK:isrc:ussm11600001": "__ROOT__\\Elsewhere\\zzz.opus",
+  "TRACK:spotify:4abc": "__ROOT__\\Elsewhere\\zzz.opus",
+  "TRACK:upc:0886445:1:4": "__ROOT__\\Elsewhere\\zzz.opus",
+  "TRACK:title_artist:cafe deja vu live:beyonce": "__ROOT__\\Elsewhere\\zzz.opus",
+  "TRACK:title_artist_album:cafe deja vu live:beyonce:lemonade": "__ROOT__\\Elsewhere\\zzz.opus",
+  "TRACK:title_artists:cafe deja vu live:beyonc jayz": "__ROOT__\\Elsewhere\\zzz.opus",
+  "FAILED:isrc:usxx00000009": "no source",
+  "FAILED:title_artist:gone:x": "no source",
+  "FAILED:title_artist_album:gone:x:y": "no source",
+  "FAILED:title_artists:gone:x": "no source"
+}
