@@ -3,6 +3,7 @@ package library
 import (
 	"encoding/json"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -74,12 +75,18 @@ func (l *Library) loadState() {
 	}
 	if json.Unmarshal(b, &l.state) != nil || l.state == nil {
 		// Keep the unreadable file: the next save would erase every earlier download.
-		os.Rename(fsutil.Long(path), fsutil.Long(path+".corrupt"))
+		if err := os.Rename(fsutil.Long(path), fsutil.Long(path+".corrupt")); err != nil {
+			l.noSave = true // could not keep it aside: never write over it this run
+			log.Printf("library: state file unreadable and not renamed (%v); not saving state this run", err)
+		}
 		l.state = map[string]any{}
 	}
 }
 
 func (l *Library) saveState() {
+	if l.noSave {
+		return
+	}
 	b, err := json.MarshalIndent(l.state, "", "  ")
 	if err == nil {
 		fsutil.WriteAtomic(filepath.Join(l.root, stateFile), b) // best effort: dedup also reads tags
@@ -294,10 +301,12 @@ func (l *Library) buildIndex() {
 			l.rememberISRC(p, key[5:])
 		}
 	}
-	filepath.WalkDir(l.root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !isAudio(p) {
+	long := fsutil.Long(l.root) // a deep folder past MAX_PATH must still be walked
+	filepath.WalkDir(long, func(lp string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !isAudio(lp) {
 			return nil
 		}
+		p := l.root + strings.TrimPrefix(lp, long) // paths stay unprefixed in the index
 		keys, err := fileKeys(p)
 		if err != nil {
 			return nil

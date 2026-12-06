@@ -1,11 +1,13 @@
 package library
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -132,6 +134,7 @@ func (l *Library) Renumber(name string, rows []Row) map[string]string {
 		return nil
 	}
 	dir := l.playlistDir(name)
+	l.recoverRenum(dir)
 	type move struct{ from, to string }
 	var plan []move
 	sources, claimed := map[string]bool{}, map[string]bool{}
@@ -154,12 +157,24 @@ func (l *Library) Renumber(name string, rows []Row) map[string]string {
 		plan = append(plan, move{cur, want})
 		sources[ck], claimed[wk] = true, true
 	}
-	var run []move
-	for _, m := range plan {
-		if exists(m.to) && !sources[pathKey(m.to)] {
-			continue // someone else's file: leave both alone
+	// Fixed point: a move may only land on a name whose holder is itself moving
+	// away; dropping one move can strand the next, so repeat until stable.
+	run := plan
+	for changed := true; changed; {
+		changed = false
+		moving := map[string]bool{}
+		for _, m := range run {
+			moving[pathKey(m.from)] = true
 		}
-		run = append(run, m)
+		kept := run[:0:0]
+		for _, m := range run {
+			if exists(m.to) && !moving[pathKey(m.to)] {
+				changed = true // someone else's file, or ours staying put: leave both alone
+				continue
+			}
+			kept = append(kept, m)
+		}
+		run = kept
 	}
 	if len(run) == 0 {
 		return nil
@@ -168,15 +183,25 @@ func (l *Library) Renumber(name string, rows []Row) map[string]string {
 	var st []staged
 	var placed []staged
 	n := 0
+	journal := filepath.Join(dir, renumJournal)
 	rollback := func() map[string]string {
+		ok := true
 		for i := len(placed) - 1; i >= 0; i-- {
-			renameFile(fsutil.Long(placed[i].to), fsutil.Long(placed[i].tmp))
+			if renameFile(fsutil.Long(placed[i].to), fsutil.Long(placed[i].tmp)) != nil {
+				ok = false
+			}
 		}
 		for _, s := range st {
-			renameFile(fsutil.Long(s.tmp), fsutil.Long(s.from))
+			if exists(s.tmp) && renameFile(fsutil.Long(s.tmp), fsutil.Long(s.from)) != nil {
+				ok = false
+			}
+		}
+		if ok {
+			os.Remove(fsutil.Long(journal))
 		}
 		return nil
 	}
+	rec := map[string]string{} // temp base name -> original base name, for a crash mid-batch
 	for _, m := range run {
 		var tmp string
 		for { // a leftover temp from a crash is a user's file: never reuse its name
@@ -186,23 +211,85 @@ func (l *Library) Renumber(name string, rows []Row) map[string]string {
 				break
 			}
 		}
-		if renameFile(fsutil.Long(m.from), fsutil.Long(tmp)) != nil {
+		st = append(st, staged{m.from, tmp, m.to})
+		rec[filepath.Base(tmp)] = filepath.Base(m.from)
+	}
+	if b, err := json.Marshal(rec); err != nil || fsutil.WriteAtomic(journal, b) != nil {
+		return nil // no record, no renames: a crash could not be undone
+	}
+	for i, s := range st {
+		if renameFile(fsutil.Long(s.from), fsutil.Long(s.tmp)) != nil {
+			st = st[:i]
 			return rollback()
 		}
-		st = append(st, staged{m.from, tmp, m.to})
 	}
 	for _, s := range st {
-		if renameFile(fsutil.Long(s.tmp), fsutil.Long(s.to)) != nil {
+		// never replace: the fixed point should make this impossible, but a file
+		// that appeared meanwhile must abort the batch, not vanish
+		if exists(s.to) || renameFile(fsutil.Long(s.tmp), fsutil.Long(s.to)) != nil {
 			return rollback()
 		}
 		placed = append(placed, s)
 	}
+	os.Remove(fsutil.Long(journal))
 	done := map[string]string{}
 	for _, s := range st {
 		done[s.from] = s.to
 	}
 	l.repath(done, false)
 	return done
+}
+
+const renumJournal = ".antra-renum.json"
+
+var renumTmpRE = regexp.MustCompile(`^\.antra-renum-\d+\.tmp$`)
+
+// recoverRenum puts back the temps a crashed Renumber left, using its journal.
+// A temp with no record, or whose original name is taken again, is left alone.
+func (l *Library) recoverRenum(dir string) {
+	jp := filepath.Join(dir, renumJournal)
+	b, err := os.ReadFile(fsutil.Long(jp))
+	if err != nil {
+		return
+	}
+	var rec map[string]string
+	if json.Unmarshal(b, &rec) != nil {
+		return
+	}
+	all := true
+	for tmp, orig := range rec {
+		t, o := filepath.Join(dir, filepath.Base(tmp)), filepath.Join(dir, filepath.Base(orig))
+		if !exists(t) {
+			continue
+		}
+		if exists(o) || renameFile(fsutil.Long(t), fsutil.Long(o)) != nil {
+			all = false
+		}
+	}
+	if all {
+		os.Remove(fsutil.Long(jp))
+	}
+}
+
+// Leftovers lists .antra-renum-N.tmp files in the playlist folder that could
+// not be put back (no journal entry, or the name is taken). They are user
+// files: they are never deleted, only reported for attention.
+func (l *Library) Leftovers(name string) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.org || name == "" {
+		return nil
+	}
+	dir := l.playlistDir(name)
+	l.recoverRenum(dir)
+	es, _ := os.ReadDir(fsutil.Long(dir))
+	var out []string
+	for _, e := range es {
+		if renumTmpRE.MatchString(e.Name()) {
+			out = append(out, filepath.Join(dir, e.Name()))
+		}
+	}
+	return out
 }
 
 // Orphans lists the audio files in the playlist folder that keep does not
@@ -214,6 +301,7 @@ func (l *Library) Orphans(name string, keep []string) []string {
 		return nil
 	}
 	dir := l.playlistDir(name)
+	l.recoverRenum(dir)
 	kept := map[string]bool{}
 	for _, p := range keep {
 		if p != "" {
@@ -248,6 +336,10 @@ func (l *Library) Prune(paths []string) error {
 			errs = append(errs, fmt.Errorf("library: will not delete %q: not an audio file in the library", p))
 			continue
 		}
+		if !l.insideRoot(filepath.Dir(absPath(p))) {
+			errs = append(errs, fmt.Errorf("library: will not delete %q: its folder resolves outside the library", p))
+			continue
+		}
 		if st, err := os.Lstat(fsutil.Long(p)); err != nil || !st.Mode().IsRegular() {
 			continue
 		}
@@ -263,8 +355,41 @@ func (l *Library) Prune(paths []string) error {
 	return errors.Join(errs...)
 }
 
+// insideRoot resolves symlinks/junctions in dir and the root, then checks containment.
+func (l *Library) insideRoot(dir string) bool {
+	d, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return false
+	}
+	r, err := filepath.EvalSymlinks(l.root)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(r, d)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return false
+	}
+	// EvalSymlinks does not follow Windows junctions: refuse any linked folder below the root.
+	rel, err = filepath.Rel(l.root, dir)
+	if err != nil {
+		return false
+	}
+	cur := l.root
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		if part == "." || part == "" {
+			continue
+		}
+		cur = filepath.Join(cur, part)
+		st, err := os.Lstat(fsutil.Long(cur))
+		if err != nil || st.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // WriteManifest writes <root>/<name>.m3u with paths relative to the root,
-// forward slashes.
+// forward slashes. Paths outside the library are skipped.
 func (l *Library) WriteManifest(name string, paths []string) error {
 	if !l.org || strings.TrimSpace(name) == "" {
 		return errors.New("library: no playlist name")
@@ -276,8 +401,8 @@ func (l *Library) WriteManifest(name string, paths []string) error {
 			continue
 		}
 		rel, err := filepath.Rel(l.root, absPath(p))
-		if err != nil {
-			rel = absPath(p) // another drive: no relative form exists
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue // outside the library: not ours to list
 		}
 		b.WriteString(filepath.ToSlash(rel) + "\n")
 	}

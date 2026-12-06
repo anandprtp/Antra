@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -483,5 +484,144 @@ func TestC2WrappersOverOrganizer(t *testing.T) {
 	}
 	if ex, ok := mustOpen(t, opts(root)).Exists(tk, ".flac"); !ok || !samePath(ex, final) {
 		t.Fatal("Exists does not see it")
+	}
+}
+
+func titleOf(t *testing.T, p string) string {
+	t.Helper()
+	f, err := tag.Read(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f.Title
+}
+
+// Review case: {track} template, an orphan kept (ask) holds the last number,
+// the playlist prepends one song. No rename may land on a file that stays.
+func TestRenumberNeverReplacesAStayingFile(t *testing.T) {
+	root := t.TempDir()
+	o := opts(root)
+	o.Naming.AlbumTrackFilenameTemplate = "{track}"
+	l := mustOpen(t, o)
+	dir := filepath.Join(root, "Mix")
+	mk := func(name, title string, pos int) Row {
+		tk := trk(title, "X", "Alb", "", 1)
+		tk.PlaylistName, tk.PlaylistPosition, tk.Kind = "Mix", pos, "playlist"
+		p := filepath.Join(dir, name)
+		tagged(t, p, tk)
+		return Row{Track: tk, Path: p}
+	}
+	alpha, bravo := mk("01.flac", "Alpha", 2), mk("02.flac", "Bravo", 3)
+	mk("03.flac", "Old", 9) // orphan, kept in ask mode
+	fresh := mk("01 (2).flac", "New", 1)
+	l.Renumber("Mix", []Row{fresh, alpha, bravo})
+	want := map[string]string{"01.flac": "Alpha", "02.flac": "Bravo", "03.flac": "Old", "01 (2).flac": "New"}
+	got := audioIn(t, dir)
+	if len(got) != len(want) {
+		t.Fatalf("files %v", got)
+	}
+	for name, title := range want {
+		if tt := titleOf(t, filepath.Join(dir, name)); tt != title {
+			t.Fatalf("%s holds %q, want %q", name, tt, title)
+		}
+	}
+	// Without the orphan the same batch does go through.
+	os.Remove(filepath.Join(dir, "03.flac"))
+	if got := mustOpen(t, o).Renumber("Mix", []Row{fresh, alpha, bravo}); len(got) != 3 {
+		t.Fatalf("renamed %v", got)
+	}
+	for name, title := range map[string]string{"01.flac": "New", "02.flac": "Alpha", "03.flac": "Bravo"} {
+		if tt := titleOf(t, filepath.Join(dir, name)); tt != title {
+			t.Fatalf("%s holds %q, want %q", name, tt, title)
+		}
+	}
+}
+
+func TestRenumberLeftoversRestoredOrReported(t *testing.T) {
+	root := t.TempDir()
+	l := mustOpen(t, opts(root))
+	dir := filepath.Join(root, "Mix")
+	tagged(t, filepath.Join(dir, ".antra-renum-3.tmp"), trk("B", "X", "Alb", "", 1))
+	os.WriteFile(filepath.Join(dir, ".antra-renum-7.tmp"), []byte("mystery"), 0o644)
+	os.WriteFile(filepath.Join(dir, renumJournal), []byte(`{".antra-renum-3.tmp":"02 - B.flac"}`), 0o644)
+	if o := l.Orphans("Mix", nil); len(o) != 1 || filepath.Base(o[0]) != "02 - B.flac" {
+		t.Fatalf("orphans after recovery %v", o)
+	}
+	left := l.Leftovers("Mix")
+	if len(left) != 1 || filepath.Base(left[0]) != ".antra-renum-7.tmp" {
+		t.Fatalf("leftovers %v", left)
+	}
+	if b, _ := os.ReadFile(left[0]); string(b) != "mystery" {
+		t.Fatal("unrecorded temp touched")
+	}
+	if exists(filepath.Join(dir, renumJournal)) {
+		t.Fatal("journal kept after a full restore")
+	}
+}
+
+func TestOverwriteOtherExtensionNotExisting(t *testing.T) {
+	root := t.TempDir()
+	o := opts(root)
+	o.Conflict = "overwrite"
+	l := mustOpen(t, o)
+	tk := trk("Song", "A", "Alb", "USABC0000001", 3)
+	p, _, _, _ := l.Target(tk, outFLAC)
+	mp3 := strings.TrimSuffix(p, ".flac") + ".mp3"
+	os.MkdirAll(filepath.Dir(mp3), 0o755)
+	os.WriteFile(mp3, []byte("x"), 0o644)
+	if p2, ex, skip, _ := l.Target(tk, outFLAC); skip || ex != "" || !samePath(p2, p) {
+		t.Fatalf("path=%q existing=%q skip=%v", p2, ex, skip)
+	}
+}
+
+func TestCorruptStateNotOverwrittenWhenRenameFails(t *testing.T) {
+	root := t.TempDir()
+	sp := filepath.Join(root, stateFile)
+	os.WriteFile(sp, []byte("{not json"), 0o644)
+	os.MkdirAll(filepath.Join(sp+".corrupt", "busy"), 0o755) // the rename target is a non-empty folder
+	l := mustOpen(t, opts(root))
+	download(t, l, trk("Song", "A", "Alb", "USABC0000001", 3))
+	if b, _ := os.ReadFile(sp); string(b) != "{not json" {
+		t.Fatalf("corrupt state overwritten: %q", b)
+	}
+}
+
+func linkDir(t *testing.T, target, link string) {
+	t.Helper()
+	if os.Symlink(target, link) == nil {
+		return
+	}
+	if runtime.GOOS == "windows" {
+		if exec.Command("cmd", "/c", "mklink", "/J", link, target).Run() == nil {
+			return
+		}
+	}
+	t.Skip("no symlink or junction here")
+}
+
+func TestPruneRefusesLinkEscape(t *testing.T) {
+	root, other := t.TempDir(), t.TempDir()
+	victim := filepath.Join(other, "keep.flac")
+	os.WriteFile(victim, []byte("x"), 0o644)
+	linkDir(t, other, filepath.Join(root, "Mix"))
+	o := opts(root)
+	o.Prune = "auto"
+	if err := mustOpen(t, o).Prune([]string{filepath.Join(root, "Mix", "keep.flac")}); err == nil {
+		t.Fatal("no error for a file reached through a link")
+	}
+	if !exists(victim) {
+		t.Fatal("deleted a file outside the library through a link")
+	}
+}
+
+func TestManifestSkipsOutsideRoot(t *testing.T) {
+	root, other := t.TempDir(), t.TempDir()
+	l := mustOpen(t, opts(root))
+	in := filepath.Join(root, "A", "x.flac")
+	if err := l.WriteManifest("Mix", []string{filepath.Join(other, "y.flac"), in}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "Mix.m3u")); string(b) != "#EXTM3U\nA/x.flac\n" {
+		t.Fatalf("m3u %q", b)
 	}
 }

@@ -25,7 +25,7 @@ type Options struct {
 	Conflict     string // filename_conflict_behavior; "" = Naming's
 	LibraryMode  string // library_mode: smart_dedup | full_albums
 	PlaylistMode string // playlist_storage_mode: playlist_folder | library
-	Renumber     bool   // playlist_renumber
+	Renumber     bool   // playlist_renumber; the setting defaults to true, the zero value here is false: set it
 	Prune        string // playlist_prune_orphans: ask | auto | off
 }
 
@@ -42,6 +42,7 @@ type Library struct {
 	index       map[string]string            // identity key -> path; nil until first needed
 	pathISRC    map[string]string            // pathKey -> upper-case ISRC
 	folderIndex map[string]map[string]string // playlist folder pathKey -> identity key -> path
+	noSave      bool                         // a corrupt state file could not be moved aside
 }
 
 func New(root string) *Library { return &Library{root: root} }
@@ -233,7 +234,9 @@ func (l *Library) target(t meta.Track, out naming.Output) (string, string, bool,
 	}
 	switch conflict {
 	case "overwrite":
-		ex := found[0]
+		// existing is only the file Place will replace (same extension); a file
+		// with another extension stays and is not reported, so nobody deletes it on that basis.
+		ex := ""
 		if exists(base + ext) {
 			ex = base + ext
 		}
