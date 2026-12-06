@@ -3,9 +3,11 @@ module github.com/anandprtp/Antra/desktop
 go 1.25
 
 require (
+	github.com/bogem/id3v2/v2 v2.1.4
 	github.com/go-flac/flacvorbis v0.2.0
 	github.com/go-flac/go-flac v1.0.0
 	github.com/wailsapp/wails/v2 v2.12.0
+	golang.org/x/image v0.24.0
 )
 
 require (
