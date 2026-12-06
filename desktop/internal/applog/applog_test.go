@@ -22,6 +22,13 @@ func TestRedactionPairs(t *testing.T) {
 		{"query secret", "GET /v1/x?album=5&token=qqqq1111&page=2", "qqqq1111", "album=5"},
 		{"query sig", "GET /p?a=1&sig=zzzSIGzzz", "zzzSIGzzz", "a=1"},
 		{"json token", `{"at_token":"at-secret-value","name":"Ann"}`, "at-secret-value", `"name":"Ann"`},
+		{"device code json", `{"device_code":"dc-secret-poll-1","expires_in":600}`, "dc-secret-poll-1", `"expires_in":600`},
+		{"user code json", `{"user_code":"ABCD-EFGH","interval":5}`, "ABCD-EFGH", `"interval":5`},
+		{"device code query", "GET /token?device_code=polling123&x=1", "polling123", "x=1"},
+		{"user code query", "open /link?user_code=WXYZ-1234&lang=en", "WXYZ-1234", "lang=en"},
+		{"full cookie", "Cookie: a=1; sp_dc=zzzzzzzzzz; sid=secondsecret", "secondsecret", "Cookie"},
+		{"free token real shape", "X-Go-Token: ft_AbCdEfGhIjKlMnOpQrStUv.sigsigsigsigsigsig", "AbCdEfGhIjKlMnOpQrSt", "X-Go-Token"},
+		{"website token in text", "minted at_Zm9vYmFyYmF6cXV4.cXV4YmFyYmF6Zm9v ok", "Zm9vYmFyYmF6cXV4", "ok"},
 		{"json password", `{"password":"hunter2hunter2"}`, "hunter2hunter2", `"password"`},
 	}
 	for _, c := range cases {
@@ -42,6 +49,8 @@ func TestHarmlessLinesUntouched(t *testing.T) {
 		"the ftp_server key words and a task_force",
 		"GET /go/v1/free/me?device=3 ok",
 		"sp_dcard is not a cookie",
+		"status code 200 for /code/list",
+		`{"code":200,"user":"ann"}`,
 	} {
 		if got := Redact(l); got != l {
 			t.Errorf("changed %q -> %q", l, got)
@@ -122,5 +131,16 @@ func TestConcurrentWriters(t *testing.T) {
 	wg.Wait()
 	if c := r.Tail(0); c.Next != 4000 {
 		t.Fatalf("next %d", c.Next)
+	}
+}
+
+func TestPartialLineIsCapped(t *testing.T) {
+	r := NewRing()
+	r.Write([]byte(strings.Repeat("x", maxPartial+10)))
+	if len(r.partial) > maxPartial {
+		t.Fatalf("partial %d bytes", len(r.partial))
+	}
+	if c := r.Tail(0); len(c.Lines) != 1 {
+		t.Fatalf("lines %d", len(c.Lines))
 	}
 }

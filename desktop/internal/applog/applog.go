@@ -13,23 +13,28 @@ import (
 
 const Capacity = 2000
 
+const maxPartial = 64 << 10
+
 var (
 	reLegacyKey = regexp.MustCompile(`\b[ap]k_[0-9a-fA-F]{16,}\b`)
 	// at_/ft_/gt_ tokens: prefix + base64url, optionally "payload.signature".
 	// at_ always has the dot; ft_/gt_ need 16+ characters, so words like at_the_door stay.
 	reToken = regexp.MustCompile(`\bat_[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|\b(?:ft|gt)_[A-Za-z0-9_-]{16,}(?:\.[A-Za-z0-9_-]{8,})?`)
 	// Header lines: "X-Go-Token: abc", "Authorization: Bearer abc".
-	reHeader = regexp.MustCompile(`(?i)\b(X-Antra-Device[\w-]*|X-Go-(?:Token|Sig|Ts)|X-Api-Key|Authorization|Cookie)(\s*[:=]\s*)(?:Bearer\s+)?[^\s,;"']+`)
+	reHeader = regexp.MustCompile(`(?i)\b(X-Antra-Device[\w-]*|X-Go-(?:Token|Sig|Ts)|X-Api-Key|Authorization)(\s*[:=]\s*)(?:Bearer\s+)?[^\s,;"']+`)
+	// A Cookie header carries several secrets: redact the rest of the line.
+	reCookie = regexp.MustCompile(`(?i)\bCookie(\s*[:=]\s*)[^\r\n]+`)
 	// sp_dc cookie, bare or in a cookie string.
 	reSpDc = regexp.MustCompile(`(?i)\bsp_dc(\s*[=:]\s*)[^\s;,"']+`)
 	// Secret query values.
-	reQuery = regexp.MustCompile(`(?i)([?&](?:token|access_token|refresh_token|api_key|apikey|key|sig|signature|sp_dc|arl|password|secret|auth)=)[^&\s"']+`)
+	reQuery = regexp.MustCompile(`(?i)([?&](?:token|access_token|refresh_token|api_key|apikey|key|sig|signature|sp_dc|arl|password|secret|auth|device_code|user_code|code)=)[^&\s"']+`)
 	// JSON "name":"value" for secret-looking names.
-	reJSON = regexp.MustCompile(`(?i)("(?:at_token|token|access_token|refresh_token|device_token|api_key|sig|signature|sp_dc|arl|password|secret)"\s*:\s*")[^"]*(")`)
+	reJSON = regexp.MustCompile(`(?i)("(?:at_token|token|access_token|refresh_token|device_token|api_key|sig|signature|sp_dc|arl|password|secret|device_code|user_code|code)"\s*:\s*")[^"]*(")`)
 )
 
 // Redact strips credentials from one line. Harmless text is returned unchanged.
 func Redact(line string) string {
+	line = reCookie.ReplaceAllString(line, "Cookie$1[REDACTED]")
 	line = reHeader.ReplaceAllString(line, "$1$2[REDACTED]")
 	line = reSpDc.ReplaceAllString(line, "sp_dc$1[REDACTED:sp_dc]")
 	line = reQuery.ReplaceAllString(line, "$1[REDACTED]")
@@ -66,6 +71,10 @@ func (r *Ring) Write(p []byte) (int, error) {
 		}
 		r.add(strings.TrimRight(s[:i], "\r"))
 		s = s[i+1:]
+	}
+	if len(s) > maxPartial { // a writer that never sends a newline must not grow memory
+		r.add(s)
+		s = ""
 	}
 	r.partial = s
 	return len(p), nil
