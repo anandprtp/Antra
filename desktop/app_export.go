@@ -28,7 +28,7 @@ func (a *App) ExportTracklist(jobID, format string) (string, error) {
 	}
 	rows, release, err := a.exports.ExportRows(jobID)
 	if err != nil {
-		return "", err
+		return "", errors.New("that download is no longer available to export")
 	}
 	if len(rows) == 0 {
 		return "", errors.New("nothing to export yet")

@@ -119,7 +119,7 @@ func renderCSV(rows []Row) ([]byte, error) {
 		}
 	}
 	var buf bytes.Buffer
-	buf.WriteString("ï»¿")
+	buf.WriteString("\xef\xbb\xbf")
 	w := csv.NewWriter(&buf)
 	w.UseCRLF = true
 	head := make([]string, len(used))

@@ -30,7 +30,7 @@ func TestCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := read(t, out)
-	if !strings.HasPrefix(s, "ï»¿Track URI,Track Name,Album Name,Artist Name(s),Duration (ms),ISRC,Track Number\r\n") {
+	if !strings.HasPrefix(s, "\xef\xbb\xbfTrack URI,Track Name,Album Name,Artist Name(s),Duration (ms),ISRC,Track Number\r\n") {
 		t.Fatalf("header (empty columns must be left out): %q", s)
 	}
 	if !strings.Contains(s, `spotify:track:sp1,"Hi, you","Al""bum, <1>","A & B, C",185000,US1,2`+"\r\n") {
