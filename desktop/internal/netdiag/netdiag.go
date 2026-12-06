@@ -108,7 +108,7 @@ func isTLSAlert(err error) bool {
 func probeHost(ctx context.Context, label, host string) Probe {
 	started := time.Now()
 	r := Probe{Label: label, Host: host, Stage: "dns"}
-	defer func() { r.ElapsedMS = time.Since(started).Milliseconds() }()
+	defer func() { r.ElapsedMS = time.Since(started).Milliseconds(); r.Error = redactText(r.Error) }()
 
 	ips, err := net.DefaultResolver.LookupHost(ctx, host)
 	if err != nil {
@@ -218,18 +218,12 @@ func proxySummary() string {
 	return strings.Join(out, ", ")
 }
 
-func redactProxy(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil || u.User == nil {
-		return raw
-	}
-	u.User = url.User("***")
-	return u.String()
-}
-
-var userinfo = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/\s@]+@`)
+// userinfo matches credentials before an @, with or without a scheme ("user:pw@host:3128" is a valid proxy value).
+var userinfo = regexp.MustCompile(`(?i)((?:[a-z][a-z0-9+.-]*://)?)[^/\s@]+@`)
 
 func redactText(s string) string { return userinfo.ReplaceAllString(s, "${1}***@") }
+
+func redactProxy(raw string) string { return redactText(raw) }
 
 // verdictFor: the ORDER is the design; each branch is reached only when the cheaper,
 // likelier explanation above it is ruled out.

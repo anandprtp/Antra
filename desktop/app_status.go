@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"net/url"
 	"sync"
 	"time"
 
+	"github.com/anandprtp/Antra/desktop/internal/freelane"
 	"github.com/anandprtp/Antra/desktop/internal/netdiag"
 )
 
@@ -31,6 +33,19 @@ type gwTrack struct {
 }
 
 var gw gwTrack
+
+// gwOutcome turns a /me result into a record. A revoked session or a 429 is the gateway
+// answering; a rate-limited answer counts as slow (amber), not as a failure.
+func gwOutcome(err error, ms int) (int, bool) {
+	var le *freelane.LimitError
+	switch {
+	case err == nil, errors.Is(err, freelane.ErrSignedOut):
+		return ms, true
+	case errors.As(err, &le) && le.Kind == "rate_limited":
+		return max(ms, slowAfterMs), true
+	}
+	return ms, false
+}
 
 func (g *gwTrack) record(at time.Time, ms int, ok bool) {
 	g.mu.Lock()
