@@ -1,0 +1,198 @@
+/* Interface tokens (copied from Antra-GO's design system). The one place the UI defines colour, type and shape.
+   Chrome is black and flat; the only hue is the accent light (--light-*), set by lib/light. */
+
+@font-face {
+  font-family: 'Geist'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('/fonts/Geist-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Geist'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url('/fonts/Geist-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* The room light: --light-l/-c/-h/-h2 are registered and eased by lib/light/light.css (numbers; c = 0 is neutral white).
+   --light, --light-2, --light-dim, --light-tint are derived there per [data-light] element; --light-wash is ours. */
+
+:root {
+  color-scheme: dark;
+  --ground: #000;
+  --surface: #111;
+  --raised: #2a2a2a;
+  --hover: #1a1a1a;
+  --rule: #1a1a1a;
+  --control: #444;
+
+  --ink: #fff;
+  --ink-2: #b4b4b4;   /* secondary text */
+  --ink-3: #949494;   /* meta */
+  --nav: #bbb;        /* inactive nav label */
+  --invert-bg: #fff;  /* primary control = inversion */
+  --invert-ink: #000;
+  --negative: #e5566f;
+  --scrim: rgb(0 0 0 / .62);
+
+
+  --font: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-12: 12px; --fs-14: 14px; --fs-16: 16px; --fs-22: 22px;
+  --fs-display: clamp(32px, 5.2cqi, 88px);
+
+  --r-cover-s: 6px; --r-cover-m: 12px; --r-cover-l: 20px;
+  --r-input: 10px; --r-pill: 999px;
+
+  --title-h: 40px;
+  --side-w: 224px;
+  --gutter: 32px;
+  --row-h: 56px;
+}
+/* the sidebar folded to its icon rail by choice (lib/rail): everything that uses --side-w follows */
+:root[data-rail] { --side-w: 64px; }
+
+/* Light theme: secondary, white ground. Duplicated for system preference and explicit choice. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ground: #fff; --surface: #f4f4f4; --raised: #e6e6e6; --hover: #efefef; --rule: #ececec; --control: #c8c8c8;
+  --ink: #000; --ink-2: #4f4f4f; --ink-3: #6b6b6b; --nav: #5a5a5a;
+  --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --scrim: rgb(255 255 255 / .7);
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme='system'] {
+    color-scheme: light;
+    --ground: #fff; --surface: #f4f4f4; --raised: #e6e6e6; --hover: #efefef; --rule: #ececec; --control: #c8c8c8;
+    --ink: #000; --ink-2: #4f4f4f; --ink-3: #6b6b6b; --nav: #5a5a5a;
+    --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --scrim: rgb(255 255 255 / .7);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--ground); color: var(--ink);
+  font: 400 var(--fs-14)/1.45 var(--font);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  overflow: hidden; user-select: none;
+}
+#app { height: 100%; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+a { color: inherit; text-decoration: none; }
+img { display: block; }
+input, textarea, [contenteditable] { user-select: text; }
+.num, time { font-variant-numeric: tabular-nums; }
+
+/* Type scale: five sizes, no more. */
+.t-12 { font-size: var(--fs-12); line-height: 16px; }
+.t-14 { font-size: var(--fs-14); line-height: 20px; }
+.t-16 { font-size: var(--fs-16); line-height: 24px; }
+.t-22 { font-size: var(--fs-22); line-height: 28px; letter-spacing: -0.015em; font-weight: 600; }
+.t-display { font-size: var(--fs-display); line-height: .95; letter-spacing: -0.035em; font-weight: 700; }
+.ink-2 { color: var(--ink-2); }
+.ink-3 { color: var(--ink-3); }
+
+/* Focus: the room's light, never a default blue ring. */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--light); outline-offset: 2px; border-radius: 4px; }
+
+/* Primary = inversion (white pill, black text, 36px); secondary = raised; quiet = text. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 36px; padding: 0 18px; border-radius: var(--r-pill);
+  font-size: var(--fs-14); font-weight: 500; white-space: nowrap;
+  background: var(--raised); color: var(--ink);
+  transition: transform var(--t-1, 120ms) var(--ease-press, ease), background-color var(--t-1, 120ms);
+}
+.btn:hover { background: #333; }
+:root[data-theme='light'] .btn:hover { background: #dcdcdc; }
+.btn:active { transform: scale(.97); transition-duration: 60ms; } /* press lands fast, the release overshoots (--ease-press) */
+.btn.primary { background: var(--invert-bg); color: var(--invert-ink); }
+.btn.primary:hover { background: var(--invert-bg); opacity: .9; }
+.btn.quiet { background: transparent; color: var(--ink-2); padding: 0 10px; }
+.btn.quiet:hover { color: var(--ink); background: var(--hover); }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+/* light theme: a raised button on a header tinted by its cover (Home hero, Release/Artist/About) sat at ~1:1 with it */
+:root[data-theme='light'] :is(.hero, .head[data-light]) .btn:not(.primary, .quiet) { background: color-mix(in oklch, var(--ink) 8%, transparent); }
+:root[data-theme='light'] :is(.hero, .head[data-light]) .btn:not(.primary, .quiet):hover { background: color-mix(in oklch, var(--ink) 13%, transparent); }
+.btn.primary { position: relative; overflow: hidden; }
+.btn.primary::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-110%);
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .28) 50%, transparent 70%); /* taste-skill-ignore: the primary button's one-shot hover sheen (HANDOFF_ux §4.2) */
+}
+:root[data-theme='light'] .btn.primary::after { background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .22) 50%, transparent 70%); } /* taste-skill-ignore: hover sheen */
+.icon-btn {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-pill);
+  color: var(--ink-2); transition: color var(--t-1, 120ms), transform var(--t-1, 120ms) var(--ease-press, ease);
+}
+.icon-btn:hover { color: var(--ink); }
+.icon-btn:active { transform: scale(.94); transition-duration: 60ms; }
+.icon-btn > .icon { transition: transform var(--t-2, 200ms) var(--ease-press, ease); }
+.icon-btn[aria-pressed='true'] { color: var(--light); }
+
+/* Hover = invitation, press = acknowledgement: two different motions (HANDOFF_ux D-UX3). Hover only for a fine pointer;
+   touch gets the press alone. Still: no travel (the tier resets --ease-press and these transforms below). */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled):not(:active) { transform: translateY(-1px); }
+  .btn.primary:hover:not(:disabled)::after { transform: translateX(110%); transition: transform var(--t-4, 480ms) var(--ease-out, ease); }
+  .icon-btn:hover:not(:active) > .icon { transform: translateY(-1px); }
+}
+/* each icon's own press gesture: data-g on the button */
+.icon-btn[data-g='next']:active > .icon { transform: translateX(3px); }
+.icon-btn[data-g='prev']:active > .icon { transform: translateX(-3px); }
+.icon-btn[data-g='shuffle']:active > .icon { transform: rotate(90deg) scale(.9); }
+.icon-btn[data-g='repeat']:active > .icon { transform: rotate(180deg); }
+.icon-btn[data-g='add']:active > .icon, .btn[data-g='add']:active > .icon { transform: rotate(90deg); }
+.icon-btn[data-g='down']:active > .icon, .btn[data-g='down']:active > .icon { transform: translateY(3px); }
+.icon-btn[data-g='link']:active > .icon { transform: rotate(-14deg); }
+.btn > .icon { transition: transform var(--t-2, 200ms) var(--ease-press, ease); }
+:root[data-motion='still'] .btn, :root[data-motion='still'] .icon-btn, :root[data-motion='still'] .icon-btn > .icon, :root[data-motion='still'] .btn > .icon { transform: none !important; }
+:root[data-motion='still'] .btn.primary::after { display: none; }
+
+/* play <-> pause: the new glyph turns in from the old one's place */
+.glyph-in { animation: glyph-in var(--t-2, 200ms) var(--ease-press, ease); }
+@keyframes glyph-in { from { opacity: 0; transform: scale(.6) rotate(-45deg); } }
+:root[data-motion='still'] .glyph-in { animation-name: fade-in; }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* The app's tooltip (lib/tooltip.ts): rises 4px and fades in; neighbours within a second appear at once. */
+.tooltip {
+  position: fixed; z-index: 100; max-width: 280px; padding: 4px 8px; border-radius: 6px; pointer-events: none;
+  background: var(--raised); color: var(--ink); opacity: 0; translate: 0 4px;
+  transition: opacity var(--t-1, 120ms) var(--ease-out, ease), translate var(--t-2, 200ms) var(--ease-out, ease);
+}
+.tooltip[data-side='bottom'] { translate: 0 -4px; }
+.tooltip.on { opacity: 1; translate: 0 0; }
+.tooltip.instant { transition: none; }
+:root[data-motion='still'] .tooltip { translate: none; }
+
+/* Source health (lib/health.ts, roadmap 1.4): a quiet dot beside a service. Slow = a ring, resting = filled; in the label's
+   own ink (also on a chosen pill), the light stays the music's. The tip on the dot itself says which. */
+.hdot { display: inline-block; flex: none; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; vertical-align: middle; border: 1.5px solid currentColor; opacity: .8; }
+.hdot[data-h='resting'] { background: currentColor; }
+
+/* Scrollbars: thin, quiet, only while hovering the scroller. */
+.scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.scroll:hover { scrollbar-color: #333 transparent; }
+.scroll::-webkit-scrollbar { width: 10px; }
+.scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+.scroll:hover::-webkit-scrollbar-thumb { background-color: #333; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+::selection { background: var(--light-dim); color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+
+/* Light-derived tokens that lib/light does not define, and the light theme's versions (dark ink on white:
+   the accent drops to L .46 so it still reads at 4.5:1 on #fff). */
+:root, [data-light] { --light-wash: oklch(.2 calc(var(--light-c) * .5) var(--light-h)); }
+:root[data-theme='light'], :root[data-theme='light'] [data-light] {
+  --light: oklch(.46 var(--light-c) var(--light-h));
+  --light-2: oklch(.46 calc(var(--light-c) * .8) var(--light-h2));
+  --light-dim: oklch(.86 calc(var(--light-c) * .5) var(--light-h));
+  --light-tint: oklch(.975 calc(var(--light-c) * .12) var(--light-h));
+  --light-wash: oklch(.94 calc(var(--light-c) * .16) var(--light-h));
+}

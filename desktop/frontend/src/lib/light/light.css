@@ -1,0 +1,27 @@
+/* The room light. --light-h/-h2 are unwrapped degrees (may exceed 360: see room.ts unwrapHue). */
+@property --light-l { syntax: '<number>'; inherits: true; initial-value: 0.9; }
+@property --light-c { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --light-h { syntax: '<number>'; inherits: true; initial-value: 250; }
+@property --light-h2 { syntax: '<number>'; inherits: true; initial-value: 250; }
+
+/* Engines without @property (Safari < 16.4, old WebKitGTK) ignore initial-value: declare the start light so --light is
+   valid before the first track. */
+:root { --light-l: .9; --light-c: 0; --light-h: 250; --light-h2: 250; }
+
+/* Eased only on tier Full: each eased frame restyles the whole document (the four numbers inherit from <html>). Measured
+   on the mock Home, 1085 nodes: one track change cost ~1020 ms of style at 4x CPU in Chromium eased, ~100 instant;
+   Playwright WebKit restyled on 15-26 frames at ~30 ms each. Calm (WebKitGTK's tier) and Still swap at once. */
+:root[data-motion='full'] {
+  transition: --light-l var(--t-5, 900ms) var(--ease-out, cubic-bezier(.16, 1, .3, 1)),
+    --light-c var(--t-5, 900ms) var(--ease-out, cubic-bezier(.16, 1, .3, 1)),
+    --light-h var(--t-5, 900ms) var(--ease-out, cubic-bezier(.16, 1, .3, 1)),
+    --light-h2 var(--t-5, 900ms) var(--ease-out, cubic-bezier(.16, 1, .3, 1));
+}
+
+/* Derived on every element that carries its own light, so a header's tint is not computed once at :root. */
+:root, [data-light] {
+  --light: oklch(var(--light-l) var(--light-c) var(--light-h));
+  --light-2: oklch(var(--light-l) calc(var(--light-c) * .8) var(--light-h2));
+  --light-dim: oklch(.32 calc(var(--light-c) * .6) var(--light-h));
+  --light-tint: oklch(.09 calc(var(--light-c) * .25) var(--light-h));
+}

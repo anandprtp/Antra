@@ -1,5 +1,4 @@
-import { SignInStart, SignInPoll, SignOut, AccountStatus } from '../../wailsjs/go/main/App'
-import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
+import { SignInStart, SignInPoll, SignOut, AccountStatus, BrowserOpenURL } from './api'
 
 export type Status = { signedIn: boolean; tracksToday: number; tracksPerDay: number; usageKnown: boolean; resetsAt: string }
 
@@ -19,8 +18,7 @@ export function resetText(iso: string): string {
   return isNaN(+d) ? '' : `Resets at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
 }
 
-import { Library, PickLibrary, SetLibrary, CancelDownload, Settings, SetSettings, FFmpegFound } from '../../wailsjs/go/main/App'
-import { EventsOn } from '../../wailsjs/runtime/runtime'
+import { Library, PickLibrary, SetLibrary, CancelDownload, Settings, SetSettings, FFmpegFound, EventsOn } from './api'
 
 export const getLibrary = () => Library()
 export const pickLibrary = async () => { const d = await PickLibrary(); if (d) await SetLibrary(d); return d }
@@ -36,7 +34,7 @@ export const FORMATS: [string, string][] = [
   ['alac', 'ALAC'], ['aac', 'AAC'], ['opus', 'Opus'], ['mp3', 'MP3'],
 ]
 
-import { PreviewLinks, PickPlaylistFile, DownloadSelection, CancelPreview } from '../../wailsjs/go/main/App'
+import { PreviewLinks, PickPlaylistFile, DownloadSelection, CancelPreview } from './api'
 
 export type TrackView = { RowID: string; Title: string; Artist: string; Album: string; DurationMs: number; Explicit: boolean | null; PreviewURL: string; HasISRC: boolean; Guessed: boolean }
 export type ReleaseView = { ID: string; Service: string; Kind: string; Title: string; Artist: string; ArtURL: string; Date: string; Truncated: boolean; Note: string; Tracks: TrackView[] }

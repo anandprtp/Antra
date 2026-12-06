@@ -1,0 +1,28 @@
+/* Motion tokens (HANDOFF_ui §6.1). The tier sits on <html data-motion="full|calm|still"> (lib/motion.ts).
+   Animate only transform, opacity, small clip-paths and custom properties that feed shaders. */
+:root {
+  --t-1: 120ms;  /* press, hover */
+  --t-2: 200ms;  /* small UI */
+  --t-3: 320ms;  /* panels, list enter */
+  --t-4: 480ms;  /* shared element, sheet */
+  --t-5: 900ms;  /* room light, cover crossfade */
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-press: cubic-bezier(.3, 1.4, .6, 1);
+  /* --ease-heavy (linear() from the heavy spring) is set by initMotion(); this is its fallback */
+  --ease-heavy: var(--ease-out);
+}
+
+/* Only named elements morph (np-cover, release covers); the page itself swaps at once, and input reaches the new
+   page during the 480 ms morph instead of the transition's overlay. */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+
+/* Still: crossfades only, nothing longer than 200 ms, no travel. */
+:root[data-motion='still'] {
+  --t-3: 200ms; --t-4: 200ms; --t-5: 200ms;
+  --ease-press: var(--ease-out);
+}
+:root[data-motion='still'] ::view-transition-group(*),
+:root[data-motion='still'] ::view-transition-old(*),
+:root[data-motion='still'] ::view-transition-new(*) { animation-duration: 200ms; }
