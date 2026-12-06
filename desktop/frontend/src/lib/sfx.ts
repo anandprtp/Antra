@@ -278,3 +278,34 @@ export function playFinished(vol0to100: number) {
   lastPlayed = Date.now();
   finishFlourish(c, c.currentTime + 0.02);
 }
+
+// ── The user's choice (C6-R9, PF4) ──────────────────────────────────────────
+// One sound when a whole job ends, never per track. The choice and volume live in localStorage (C6-R13); the
+// Appearance settings (Task 8) read and write them through loadSound/saveSound.
+export const SOUND_KEY = "antra.free.sound";
+export type SoundPref = { name: SfxName | "off"; volume: number };
+const SOUNDS = ["crystal", "pluck", "blip", "off"];
+export const SOUND_DEFAULT: SoundPref = { name: "crystal", volume: 70 };
+
+export function loadSound(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): SoundPref {
+  try {
+    const v = JSON.parse(storage?.getItem(SOUND_KEY) || "null");
+    if (v && typeof v === "object")
+      return {
+        name: SOUNDS.includes(v.name) ? v.name : SOUND_DEFAULT.name,
+        volume: Number.isFinite(v.volume) ? Math.max(0, Math.min(100, v.volume)) : SOUND_DEFAULT.volume,
+      };
+  } catch { /* blocked or junk */ }
+  return { ...SOUND_DEFAULT };
+}
+
+export function saveSound(p: SoundPref, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
+  try { storage?.setItem(SOUND_KEY, JSON.stringify(p)); } catch { /* blocked */ }
+}
+
+/** The job-end sound: the chosen voice at the chosen volume, or nothing when "off". */
+export function playJobEnd(p: SoundPref = loadSound()): boolean {
+  if (p.name === "off") return false;
+  preview(p.name, p.volume);
+  return true;
+}
