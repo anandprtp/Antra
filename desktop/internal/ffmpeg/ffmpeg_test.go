@@ -186,3 +186,50 @@ func TestFindFallsThrough(t *testing.T) {
 		t.Fatalf("%q %v", p, err)
 	}
 }
+
+func capsFrom(t *testing.T, set string) Caps {
+	t.Helper()
+	rd := func(n string) map[string]bool {
+		b, err := os.ReadFile(filepath.Join("testdata", n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parseList(string(b))
+	}
+	return Caps{rd("encoders_" + set + ".txt"), rd("muxers_" + set + ".txt"), rd("demuxers.txt")}
+}
+
+func TestCapabilitiesParse(t *testing.T) {
+	g := capsFrom(t, "go")
+	if g.Can("flac", "flac") || g.Can("alac", "ipod") {
+		t.Error("go set must lack flac and alac")
+	}
+	for _, p := range [][2]string{{"libmp3lame", "mp3"}, {"aac", "ipod"}, {"libopus", "opus"}, {"pcm_f32le", "wav"}} {
+		if !g.Can(p[0], p[1]) {
+			t.Errorf("go set: Can(%s,%s) = false", p[0], p[1])
+		}
+	}
+	l := capsFrom(t, "lossless")
+	for _, p := range [][2]string{{"flac", "flac"}, {"alac", "ipod"}, {"libmp3lame", "mp3"}} {
+		if !l.Can(p[0], p[1]) {
+			t.Errorf("lossless set: Can(%s,%s) = false", p[0], p[1])
+		}
+	}
+	if l.Can("flac", "nope") || !l.Demuxers["mp4"] || !l.Demuxers["flac"] {
+		t.Error("codec/muxer must both match; demuxer aliases split")
+	}
+}
+
+func TestCapabilitiesRealCached(t *testing.T) {
+	ff := need(t)
+	c, err := Capabilities(context.Background(), ff)
+	if err != nil || !c.Encoders["aac"] {
+		t.Fatalf("%v %v", c.Encoders["aac"], err)
+	}
+	if c2, _ := Capabilities(context.Background(), ff); len(c2.Encoders) != len(c.Encoders) {
+		t.Error("cache differs")
+	}
+	if _, err := Capabilities(context.Background(), filepath.Join(t.TempDir(), "nope")); err == nil {
+		t.Error("missing binary must error")
+	}
+}

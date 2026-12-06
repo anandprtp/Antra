@@ -1,0 +1,10 @@
+Formats:
+ D.. = Demuxing supported
+ .E. = Muxing supported
+ ..d = Is a device
+ ---
+ D   flac            raw FLAC
+ D   mov,mp4,m4a,3gp,3g2,mj2 QuickTime / MOV
+ D   mp3             MP2/3 (MPEG audio layer 2/3)
+ D   ogg             Ogg
+ D   wav             WAV / WAVE (Waveform Audio)
