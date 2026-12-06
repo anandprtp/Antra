@@ -276,15 +276,15 @@ func (a *App) send(name string, data any) {
 	}
 }
 
-// claim takes the one job slot; release frees it (once) and is called before the final event
-// so a new job right after it is not refused.
-func (a *App) claim() (context.Context, func(), error) {
+// claim takes the one job slot under parent (the queue's job context); release frees it (once)
+// and is called before the final event.
+func (a *App) claim(parent context.Context) (context.Context, func(), error) {
 	a.dlMu.Lock()
 	defer a.dlMu.Unlock()
 	if a.dlCancel != nil {
 		return nil, nil, errors.New("a download is already running")
 	}
-	ctx, cancel := context.WithCancel(a.context())
+	ctx, cancel := context.WithCancel(parent)
 	a.dlCancel = cancel
 	var once sync.Once
 	return ctx, func() {
@@ -345,12 +345,4 @@ func (a *App) lyricsFetcher() *lyrics.Fetcher {
 		return &lyrics.Fetcher{}
 	}
 	return &lyrics.Fetcher{Gateway: s.lane.Lyrics, Cache: lyrics.OpenCache(filepath.Join(s.dir, "lyrics_cache.json")), HTTP: meta.Client()}
-}
-
-func (a *App) CancelDownload() {
-	a.dlMu.Lock()
-	defer a.dlMu.Unlock()
-	if a.dlCancel != nil {
-		a.dlCancel()
-	}
 }

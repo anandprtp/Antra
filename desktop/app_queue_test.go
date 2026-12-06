@@ -1,0 +1,117 @@
+package main
+
+import (
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/anandprtp/Antra/desktop/internal/job"
+)
+
+func waitQueue(t *testing.T, r *rig) {
+	t.Helper()
+	q, err := r.a.queue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.Wait()
+}
+
+func TestStatusShowsFinishedJob(t *testing.T) {
+	r := newRig(t)
+	r.setLib(t)
+	rv := r.run(t, 0, 1)
+	waitQueue(t, r)
+	sn := r.a.DownloadStatus()
+	if len(sn.Jobs) != 1 {
+		t.Fatalf("%+v", sn)
+	}
+	j := sn.Jobs[0]
+	if j.Name != rv.Title || j.State != "done" || j.Counts.Done != 2 || j.Summary == nil || j.Summary.Done != 2 {
+		t.Fatalf("%+v", j)
+	}
+	if f := j.Rows[0].File; f == "" || filepath.Base(f) != f {
+		t.Fatalf("file must be a basename: %q", f)
+	}
+}
+
+// TestJobKeepsItsSettings: a setting saved while a job waits applies to the next job only (Review Focus 5).
+func TestJobKeepsItsSettings(t *testing.T) {
+	r := newRig(t)
+	lib := r.setLib(t)
+	started, unblock := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	inner := r.a.emit
+	r.a.emit = func(n string, d any) {
+		inner(n, d)
+		if e, ok := d.(job.RowEvent); ok && e.State == "downloading" {
+			once.Do(func() { close(started); <-unblock })
+		}
+	}
+	rv := r.run(t, 0) // FLAC job
+	<-started
+	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[1].RowID}); err != nil { // queued with FLAC too
+		t.Fatal(err)
+	}
+	r.a.SetSettings(Settings{Library: lib, Format: "mp3", PreferExplicit: true, Allow16: true})
+	close(unblock)
+	waitQueue(t, r)
+	for _, j := range r.a.DownloadStatus().Jobs {
+		if j.Counts.Done != 1 || j.Rows[0].Quality == "" || j.Rows[0].Quality[:4] != "FLAC" {
+			t.Fatalf("job ran with later settings: %+v", j)
+		}
+	}
+}
+
+func TestShowInFolderMapsRowID(t *testing.T) {
+	r := newRig(t)
+	lib := r.setLib(t)
+	r.run(t, 0)
+	waitQueue(t, r)
+	var opened string
+	old := openFolder
+	openFolder = func(dir string) error { opened = dir; return nil }
+	defer func() { openFolder = old }()
+	id := r.a.DownloadStatus().Jobs[0].Rows[0].ID
+	if err := r.a.ShowInFolder(id); err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := filepath.Rel(lib, opened); err != nil || rel == ".." || filepath.IsAbs(rel) {
+		t.Fatalf("opened %q", opened)
+	}
+	if err := r.a.ShowInFolder(lib); err == nil {
+		t.Fatal("a path was accepted as a row id")
+	}
+}
+
+func TestPauseHoldsNextJob(t *testing.T) {
+	r := newRig(t)
+	r.setLib(t)
+	r.a.DownloadPause()
+	rv := r.run(t, 0)
+	time.Sleep(50 * time.Millisecond)
+	if sn := r.a.DownloadStatus(); !sn.Paused || sn.Reason != "user" || sn.Jobs[0].State != "queued" {
+		t.Fatalf("%+v", sn)
+	}
+	r.a.DownloadResume()
+	waitQueue(t, r)
+	if j := r.a.DownloadStatus().Jobs[0]; j.State != "done" || j.Rows[0].ID == rv.Tracks[0].RowID {
+		t.Fatalf("%+v", j)
+	}
+}
+
+func TestShowInFolderOnlyInsideLibrary(t *testing.T) {
+	r := newRig(t)
+	r.setLib(t)
+	r.run(t, 0)
+	waitQueue(t, r)
+	opened := false
+	old := openFolder
+	openFolder = func(string) error { opened = true; return nil }
+	defer func() { openFolder = old }()
+	r.setLib(t) // another library: the row's file is now outside it
+	if err := r.a.ShowInFolder(r.a.DownloadStatus().Jobs[0].Rows[0].ID); err == nil || opened {
+		t.Fatal("opened a folder outside the current library")
+	}
+}

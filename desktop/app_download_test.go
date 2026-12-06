@@ -155,10 +155,24 @@ func (r *rig) final(id string) job.RowEvent {
 
 func (r *rig) summary(t *testing.T) job.Summary { return r.wait(t, "download:summary").(job.Summary) }
 
+// drain stops the rig's queue and waits for its goroutine, then forgets it.
+func (r *rig) drain() {
+	queuesMu.Lock()
+	q := queues[r.a]
+	delete(queues, r.a)
+	queuesMu.Unlock()
+	if q != nil {
+		q.CancelAll()
+		q.Wait()
+		q.Close()
+	}
+}
+
 func (r *rig) slotFree() bool { r.a.dlMu.Lock(); defer r.a.dlMu.Unlock(); return r.a.dlCancel == nil }
 
 func (r *rig) setLib(t *testing.T) string {
 	lib := t.TempDir()
+	t.Cleanup(r.drain) // runs before the temp dirs are removed: the queue must stop writing first
 	if err := r.a.SetLibrary(lib); err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +230,8 @@ func TestDownloadDailyLimit(t *testing.T) {
 	}
 }
 
-// TestOneJobAtATime: a running DownloadSelection holds the slot; a second is refused; cancel frees it.
+// TestOneJobAtATime: a running DownloadSelection holds the slot; a second is queued behind it, not
+// started; cancel stops both and frees the slot.
 func TestOneJobAtATime(t *testing.T) {
 	r := newRig(t)
 	lib := r.setLib(t)
@@ -231,8 +246,11 @@ func TestOneJobAtATime(t *testing.T) {
 	}
 	rv := r.run(t, 0)
 	<-started
-	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[1].RowID}); err == nil || !strings.Contains(err.Error(), "already running") {
+	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[1].RowID}); err != nil {
 		t.Fatalf("got %v", err)
+	}
+	if sn := r.a.DownloadStatus(); len(sn.Jobs) != 2 || sn.Jobs[1].State != "queued" {
+		t.Fatalf("%+v", sn)
 	}
 	r.a.CancelDownload()
 	close(unblock)

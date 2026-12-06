@@ -1,0 +1,619 @@
+// Package queue is the persisted download queue (C6-R1): one job per previewed release,
+// one row per track, one job running at a time. The UI polls Snapshot; nothing is pushed.
+package queue
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"log"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/anandprtp/Antra/desktop/internal/fsutil"
+	"github.com/anandprtp/Antra/desktop/internal/job"
+	"github.com/anandprtp/Antra/desktop/internal/meta"
+)
+
+// Pause reasons.
+const (
+	ReasonRestored   = "restored"
+	ReasonUser       = "user"
+	ReasonSignIn     = "sign_in"
+	ReasonDailyLimit = "daily_limit"
+	ReasonUnreadable = "unreadable"
+)
+
+// SnapshotRows is how many rows a job that is not running carries in a snapshot.
+const SnapshotRows = 50
+
+// Work is what the runner gets: the rows still to download, in release order.
+type Work struct {
+	JobID    string
+	Tracks   []meta.Track
+	Complete bool            // the whole release (playlist renumber/prune may run)
+	Settings json.RawMessage // the Settings value the job was enqueued with (Review Focus 5)
+}
+
+// Runner downloads one job; it must stop when ctx is cancelled.
+type Runner func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary
+
+// Snapshot is what DownloadStatus returns.
+type Snapshot struct {
+	Paused  bool       `json:"paused"`
+	Reason  string     `json:"reason"`
+	ResetAt *time.Time `json:"reset_at"`
+	Jobs    []JobView  `json:"jobs"`
+}
+
+type Counts struct {
+	Done    int `json:"done"`
+	Skipped int `json:"skipped"`
+	Failed  int `json:"failed"`
+	Total   int `json:"total"`
+}
+
+type JobView struct {
+	ID        string       `json:"id"`
+	Name      string       `json:"name"`
+	Art       string       `json:"art"`
+	Kind      string       `json:"kind"`
+	State     string       `json:"state"`
+	Counts    Counts       `json:"counts"`
+	Rows      []RowView    `json:"rows"`
+	MoreRows  int          `json:"more_rows"`
+	Summary   *job.Summary `json:"summary"`
+	OrphanSet string       `json:"orphan_set"`
+}
+
+type RowView struct {
+	ID      string   `json:"id"`
+	Title   string   `json:"title"`
+	Artist  string   `json:"artist"`
+	State   string   `json:"state"`
+	Kind    string   `json:"kind"`
+	Err     string   `json:"err"`
+	Notes   []string `json:"notes"`
+	Done    int64    `json:"done"`
+	Total   int64    `json:"total"`
+	Quality string   `json:"quality"`
+	Source  string   `json:"source"`
+	File    string   `json:"file"` // basename only; the path stays in Go
+}
+
+type row struct {
+	Track   meta.Track `json:"track"`
+	State   string     `json:"state"`
+	Kind    string     `json:"kind,omitempty"`
+	Err     string     `json:"err,omitempty"`
+	Notes   []string   `json:"notes,omitempty"`
+	Quality string     `json:"quality,omitempty"`
+	Source  string     `json:"source,omitempty"`
+	Path    string     `json:"path,omitempty"`
+	done    int64      // byte progress: not a state change, never saved
+	total   int64
+}
+
+type jobRec struct {
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Art       string          `json:"art"`
+	Kind      string          `json:"kind"`
+	State     string          `json:"state"`
+	Complete  bool            `json:"complete"`
+	Settings  json.RawMessage `json:"settings"`
+	Rows      []*row          `json:"rows"`
+	Summary   *job.Summary    `json:"summary,omitempty"`
+	OrphanSet string          `json:"orphan_set,omitempty"`
+}
+
+type file struct {
+	Paused  bool       `json:"paused"`
+	Reason  string     `json:"reason"`
+	ResetAt *time.Time `json:"reset_at,omitempty"`
+	Jobs    []*jobRec  `json:"jobs"`
+}
+
+// Queue is safe for concurrent use.
+type Queue struct {
+	// RegisterOrphans stores the playlist orphan paths of a finished job and returns an
+	// opaque id for the UI; nil gives "". Task 9 connects it.
+	RegisterOrphans func(paths []string) string
+	// Finished is called after a job's end is saved (the old view's download:summary).
+	Finished func(job.Summary)
+	// NewSettings gives the current Settings for a retry job; nil reuses the original job's.
+	NewSettings func() json.RawMessage
+
+	path      string
+	run       Runner
+	write     func(path string, b []byte) error
+	saveDelay time.Duration
+
+	mu sync.Mutex
+	f  file
+	// Saving: row events only mark dirty (saved at most every saveDelay); state changes marshal
+	// at once. One writer goroutine does the fsynced write outside mu, always the newest bytes.
+	readOnly bool // queue.json could not be read: never write over it
+	dirty    bool
+	timer    *time.Timer
+	pending  []byte
+	pseq     uint64 // newest marshalled
+	wseq     uint64 // newest written
+	wsig     chan struct{}
+	wdone    *sync.Cond
+	running  string // job id
+	cancel   context.CancelFunc
+	pumping  bool
+	idle     *sync.Cond
+}
+
+// orphanPaths reads the playlist orphan paths of a summary.
+// shortcut: returns nil until Task 3 adds Summary.OrphanPaths; Task 9 makes it return s.OrphanPaths.
+var orphanPaths = func(job.Summary) []string { return nil }
+
+// Open loads path (a corrupt file is kept as path+".corrupt" and the queue starts empty).
+// A restored queue with work left is paused with reason "restored" (C6-R2).
+func Open(path string, run Runner) *Queue {
+	q := &Queue{path: path, run: run, write: fsutil.WriteAtomic, saveDelay: time.Second}
+	q.idle = sync.NewCond(&q.mu)
+	q.wdone = sync.NewCond(&q.mu)
+	q.wsig = make(chan struct{}, 1)
+	go q.writer()
+	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) { // locked or unreadable: keep it, never replace it
+		log.Printf("queue.json could not be read, downloads are off until restart: %v", err)
+		q.readOnly = true
+		q.f.Paused, q.f.Reason = true, ReasonUnreadable
+		return q
+	}
+	if err == nil {
+		if err := json.Unmarshal(b, &q.f); err != nil {
+			log.Printf("queue.json unreadable, starting empty: %v", err)
+			os.Rename(path, path+".corrupt")
+			q.f = file{}
+		}
+	}
+	pending := false
+	for _, j := range q.f.Jobs {
+		if j.State == "running" {
+			j.State = "queued"
+		}
+		for _, r := range j.Rows {
+			if r.State == "running" {
+				r.State = "queued"
+			}
+		}
+		if j.State == "queued" {
+			pending = true
+		}
+	}
+	if pending {
+		q.f.Paused, q.f.Reason = true, ReasonRestored
+		q.saveLocked()
+	}
+	return q
+}
+
+func newID() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// saveLocked marshals now and hands the bytes to the writer (state changes).
+func (q *Queue) saveLocked() {
+	if q.readOnly {
+		return
+	}
+	q.dirty = false
+	if q.timer != nil {
+		q.timer.Stop()
+		q.timer = nil
+	}
+	b, err := json.Marshal(q.f)
+	if err != nil {
+		log.Printf("queue.json not saved: %v", err)
+		return
+	}
+	q.pending, q.pseq = b, q.pseq+1
+	select {
+	case q.wsig <- struct{}{}:
+	default:
+	}
+}
+
+// dirtyLocked schedules a save within saveDelay (row events).
+func (q *Queue) dirtyLocked() {
+	if q.readOnly || q.dirty {
+		return
+	}
+	q.dirty = true
+	q.timer = time.AfterFunc(q.saveDelay, func() {
+		q.mu.Lock()
+		if q.dirty {
+			q.saveLocked()
+		}
+		q.mu.Unlock()
+	})
+}
+
+func (q *Queue) writer() {
+	for range q.wsig {
+		q.mu.Lock()
+		b, seq := q.pending, q.pseq
+		q.pending = nil
+		q.mu.Unlock()
+		if b == nil {
+			continue
+		}
+		if err := q.write(q.path, b); err != nil {
+			log.Printf("queue.json not saved: %v", err)
+		}
+		q.mu.Lock()
+		q.wseq = max(q.wseq, seq)
+		q.wdone.Broadcast()
+		q.mu.Unlock()
+	}
+}
+
+// Close saves anything pending and waits until it is on disk (app shutdown).
+func (q *Queue) Close() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.dirty {
+		q.saveLocked()
+	}
+	for q.wseq < q.pseq {
+		q.wdone.Wait()
+	}
+}
+
+// Add enqueues one job and starts it unless the queue is paused or busy.
+func (q *Queue) Add(name, art, kind string, tracks []meta.Track, complete bool, settings json.RawMessage) (string, error) {
+	if len(tracks) == 0 {
+		return "", errors.New("no tracks selected")
+	}
+	q.mu.Lock()
+	ro := q.readOnly
+	q.mu.Unlock()
+	if ro {
+		return "", errors.New("the download list could not be read. Restart Antra and try again")
+	}
+	j := &jobRec{ID: newID(), Name: name, Art: art, Kind: kind, State: "queued", Complete: complete, Settings: settings}
+	for _, t := range tracks {
+		j.Rows = append(j.Rows, &row{Track: t, State: "queued"})
+	}
+	q.mu.Lock()
+	q.f.Jobs = append(q.f.Jobs, j)
+	q.saveLocked()
+	q.mu.Unlock()
+	q.pump()
+	return j.ID, nil
+}
+
+// pump starts the loop that runs queued jobs one at a time, if it is not running.
+func (q *Queue) pump() {
+	q.mu.Lock()
+	if q.pumping {
+		q.mu.Unlock()
+		return
+	}
+	q.pumping = true
+	q.mu.Unlock()
+	go q.loop()
+}
+
+func (q *Queue) loop() {
+	for {
+		q.mu.Lock()
+		var j *jobRec
+		if !q.f.Paused {
+			for _, c := range q.f.Jobs {
+				if c.State == "queued" {
+					j = c
+					break
+				}
+			}
+		}
+		if j == nil {
+			q.pumping = false
+			q.idle.Broadcast()
+			q.mu.Unlock()
+			return
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		q.running, q.cancel = j.ID, cancel
+		j.State = "running"
+		w := Work{JobID: j.ID, Settings: j.Settings}
+		for _, r := range j.Rows {
+			if r.State == "queued" {
+				w.Tracks = append(w.Tracks, r.Track)
+			}
+		}
+		w.Complete = j.Complete && len(w.Tracks) == len(j.Rows)
+		q.saveLocked()
+		q.mu.Unlock()
+
+		var sum job.Summary
+		if len(w.Tracks) > 0 {
+			sum = q.run(ctx, w, func(e job.RowEvent) { q.event(j, e) })
+		}
+		cancel()
+
+		q.mu.Lock()
+		q.running, q.cancel = "", nil
+		j.Summary = &sum
+		if j.State == "running" {
+			j.State = "done"
+		}
+		if sum.Cancelled && j.State != "stopped" { // cancelled from outside the queue
+			j.State = "stopped"
+		}
+		if paths := orphanPaths(sum); len(paths) > 0 && q.RegisterOrphans != nil {
+			j.OrphanSet = q.RegisterOrphans(paths)
+		}
+		switch { // a known stop pauses the queue so the next job does not run into it (Review Focus 2)
+		case sum.SignedOut:
+			q.f.Paused, q.f.Reason, q.f.ResetAt = true, ReasonSignIn, nil
+		case sum.Reset != nil:
+			q.f.Paused, q.f.Reason, q.f.ResetAt = true, ReasonDailyLimit, sum.Reset
+		}
+		q.saveLocked()
+		done := q.Finished
+		q.mu.Unlock()
+		if done != nil && len(w.Tracks) > 0 {
+			done(sum)
+		}
+	}
+}
+
+var stateOf = map[string]string{"waiting": "queued", "downloading": "running", "done": "done", "skipped": "skipped", "failed": "failed"}
+
+// event applies one row event to that row only (by RowID, BUG-ROW-1).
+func (q *Queue) event(j *jobRec, e job.RowEvent) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, r := range j.Rows {
+		if r.Track.RowID != e.RowID {
+			continue
+		}
+		st := stateOf[e.State]
+		if st == "" {
+			return
+		}
+		changed := st != r.State
+		r.State, r.done, r.total = st, e.Done, e.Total
+		if e.Kind != "" || st == "failed" {
+			r.Kind, r.Err = e.Kind, e.Err
+		}
+		if len(e.Notes) > 0 {
+			r.Notes = e.Notes
+		}
+		if e.Result != nil {
+			r.Quality, r.Source, r.Path = e.Result.Format, e.Result.Source, e.Result.Path
+			changed = true
+		}
+		if changed { // byte progress is not saved
+			q.dirtyLocked()
+		}
+		return
+	}
+}
+
+// Snapshot: the running job carries every row, the others their first 50 (Review Focus 3).
+func (q *Queue) Snapshot() Snapshot {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	s := Snapshot{Paused: q.f.Paused, Reason: q.f.Reason, ResetAt: q.f.ResetAt, Jobs: []JobView{}}
+	for _, j := range q.f.Jobs {
+		v := JobView{ID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, State: j.State, Summary: j.Summary, OrphanSet: j.OrphanSet, Rows: []RowView{}}
+		v.Counts.Total = len(j.Rows)
+		for i, r := range j.Rows {
+			switch r.State {
+			case "done":
+				v.Counts.Done++
+			case "skipped":
+				v.Counts.Skipped++
+			case "failed":
+				v.Counts.Failed++
+			}
+			if j.ID != q.running && i >= SnapshotRows {
+				v.MoreRows++
+				continue
+			}
+			v.Rows = append(v.Rows, RowView{ID: rowKey(j, r), Title: r.Track.Title, Artist: r.Track.Artist, State: r.State,
+				Kind: r.Kind, Err: r.Err, Notes: r.Notes, Done: r.done, Total: r.total, Quality: r.Quality, Source: r.Source,
+				File: base(r.Path)})
+		}
+		s.Jobs = append(s.Jobs, v)
+	}
+	return s
+}
+
+// rowKey is the row id the UI sees: unique across jobs, even when one release is queued twice.
+func rowKey(j *jobRec, r *row) string { return j.ID + ":" + r.Track.RowID }
+
+func base(p string) string {
+	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
+		return p[i+1:]
+	}
+	return p
+}
+
+func (q *Queue) findLocked(id string) (*jobRec, int) {
+	jid, rid, ok := strings.Cut(id, ":")
+	if !ok {
+		return nil, -1
+	}
+	for _, j := range q.f.Jobs {
+		if j.ID == jid {
+			for i, r := range j.Rows {
+				if r.Track.RowID == rid {
+					return j, i
+				}
+			}
+		}
+	}
+	return nil, -1
+}
+
+// Pause stops the next job from starting; a running job finishes.
+func (q *Queue) Pause() {
+	q.mu.Lock()
+	if q.readOnly {
+		q.mu.Unlock()
+		return
+	}
+	q.f.Paused, q.f.Reason, q.f.ResetAt = true, ReasonUser, nil
+	q.saveLocked()
+	q.mu.Unlock()
+}
+
+func (q *Queue) Resume() {
+	q.mu.Lock()
+	if q.readOnly {
+		q.mu.Unlock()
+		return
+	}
+	q.f.Paused, q.f.Reason, q.f.ResetAt = false, "", nil
+	q.saveLocked()
+	q.mu.Unlock()
+	q.pump()
+}
+
+// Cancel stops one job: a queued job never starts, a running one is cancelled.
+func (q *Queue) Cancel(jobID string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, j := range q.f.Jobs {
+		if j.ID == jobID && (j.State == "queued" || j.State == "running") {
+			q.stopLocked(j)
+		}
+	}
+	q.saveLocked()
+}
+
+func (q *Queue) CancelAll() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, j := range q.f.Jobs {
+		if j.State == "queued" || j.State == "running" {
+			q.stopLocked(j)
+		}
+	}
+	q.saveLocked()
+}
+
+func (q *Queue) stopLocked(j *jobRec) {
+	if j.ID == q.running && q.cancel != nil {
+		q.cancel()
+	}
+	j.State = "stopped"
+}
+
+// ClearFinished removes done and stopped jobs.
+func (q *Queue) ClearFinished() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	keep := q.f.Jobs[:0]
+	for _, j := range q.f.Jobs {
+		if j.State == "queued" || j.State == "running" {
+			keep = append(keep, j)
+		}
+	}
+	q.f.Jobs = keep
+	q.saveLocked()
+}
+
+// Dismiss removes one failed row from its job.
+func (q *Queue) Dismiss(rowID string) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	j, i := q.findLocked(rowID)
+	if j == nil || j.Rows[i].State != "failed" {
+		return errors.New("that row is not a failed download")
+	}
+	j.Rows = append(j.Rows[:i], j.Rows[i+1:]...)
+	q.saveLocked()
+	return nil
+}
+
+// Retry moves one failed row into a new one-row job of the same release.
+func (q *Queue) Retry(rowID string) error {
+	q.mu.Lock()
+	j, i := q.findLocked(rowID)
+	if j == nil || j.Rows[i].State != "failed" {
+		q.mu.Unlock()
+		return errors.New("that row is not a failed download")
+	}
+	r := j.Rows[i]
+	j.Rows = append(j.Rows[:i], j.Rows[i+1:]...)
+	q.mu.Unlock()
+	_, err := q.Add(j.Name, j.Art, j.Kind, []meta.Track{r.Track}, false, q.settingsFor(j))
+	return err
+}
+
+// RetryFailed moves every failed row of a job into one new job.
+func (q *Queue) RetryFailed(jobID string) error {
+	q.mu.Lock()
+	var src *jobRec
+	var tracks []meta.Track
+	for _, j := range q.f.Jobs {
+		if j.ID != jobID || j.State == "running" {
+			continue
+		}
+		src = j
+		keep := j.Rows[:0]
+		for _, r := range j.Rows {
+			if r.State == "failed" {
+				tracks = append(tracks, r.Track)
+			} else {
+				keep = append(keep, r)
+			}
+		}
+		j.Rows = keep
+	}
+	q.mu.Unlock()
+	if len(tracks) == 0 {
+		return errors.New("no failed rows to retry")
+	}
+	_, err := q.Add(src.Name, src.Art, src.Kind, tracks, false, q.settingsFor(src))
+	return err
+}
+
+func (q *Queue) settingsFor(j *jobRec) json.RawMessage {
+	if q.NewSettings != nil {
+		return q.NewSettings()
+	}
+	return j.Settings
+}
+
+// Path is the file of a row, for "show in folder"; "" when it has none.
+func (q *Queue) Path(rowID string) string {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if j, i := q.findLocked(rowID); j != nil {
+		return j.Rows[i].Path
+	}
+	return ""
+}
+
+// Busy says whether the run loop is active (a job is running or about to start).
+func (q *Queue) Busy() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.pumping
+}
+
+// Wait blocks until no job is running or startable (tests and shutdown).
+func (q *Queue) Wait() {
+	q.mu.Lock()
+	for q.pumping {
+		q.idle.Wait()
+	}
+	q.mu.Unlock()
+}

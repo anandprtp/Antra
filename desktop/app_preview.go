@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,8 +16,6 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/anandprtp/Antra/desktop/internal/enrich"
-	"github.com/anandprtp/Antra/desktop/internal/job"
-	"github.com/anandprtp/Antra/desktop/internal/library"
 	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/anandprtp/Antra/desktop/internal/playlistfile"
@@ -306,36 +305,14 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 	if fi, err := os.Stat(lib); lib == "" || err != nil || !fi.IsDir() {
 		return errors.New("choose an existing music folder first")
 	}
-	s, err := a.acct()
+	q, err := a.queue()
 	if err != nil {
 		return err
 	}
-	ctx, release, err := a.claim()
+	st, err := json.Marshal(a.Settings()) // the job keeps this value; later changes apply to the next job
 	if err != nil {
 		return err
 	}
-	st := a.Settings() // one value for both the library and the job
-	lb, err := library.Open(a.libraryOptions(st))
-	if err != nil {
-		release()
-		return err
-	}
-	go func() {
-		defer release()
-		cfg, _ := a.jobConfigFor(st)
-		cfg.Complete = complete
-		var last time.Time
-		sum := job.DownloadRelease(ctx, s.lane, lb, tracks, cfg, func(e job.RowEvent) {
-			if e.Total > 0 && e.Done < e.Total { // progress tick: at most one per 100 ms; state changes always go out
-				if time.Since(last) < 100*time.Millisecond {
-					return
-				}
-				last = time.Now()
-			}
-			a.send("download:row", e)
-		})
-		release()
-		a.send("download:summary", sum)
-	}()
-	return nil
+	_, err = q.Add(r.Title, r.ArtURL, string(r.Kind), tracks, complete, st)
+	return err
 }
