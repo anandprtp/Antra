@@ -97,7 +97,8 @@ func fakeServers(t *testing.T, deezerPreview bool, itunesDur float64) (calls *at
 	t.Cleanup(srv.Close)
 	oldD, oldI := deezerBase, itunesBase
 	deezerBase, itunesBase = srv.URL+"/dz", srv.URL+"/it"
-	t.Cleanup(func() { deezerBase, itunesBase = oldD, oldI })
+	allowHTTP, allowLocal = true, true
+	t.Cleanup(func() { deezerBase, itunesBase = oldD, oldI; allowHTTP, allowLocal = false, false })
 	return calls
 }
 
@@ -183,5 +184,41 @@ func TestCheckNeverFailsOnFingerprintTrouble(t *testing.T) {
 	v, err := Check(context.Background(), meta.Track{ISRC: "GBAYE1500843"}, "x.flac", 0.35, nil)
 	if err != nil || v.Ran || v.Reason == "" {
 		t.Errorf("%+v %v", v, err)
+	}
+}
+
+func TestPreviewRefusesUnsafeURLs(t *testing.T) {
+	ctx := context.Background()
+	hc := &http.Client{}
+	for _, u := range []string{
+		"http://example.com/p.mp3",
+		"http://127.0.0.1.attacker.example/p.mp3",
+		"http://127.0.0.1:9/p.mp3",
+		"https://127.0.0.1/p.mp3",
+		"https://192.168.1.5/p.mp3",
+	} {
+		if p, err := downloadPreview(ctx, hc, u, ".mp3"); err == nil {
+			os.Remove(p)
+			t.Errorf("%s was accepted", u)
+		}
+	}
+}
+
+func TestPreviewRefusesRedirectToHTTP(t *testing.T) {
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("secret")) }))
+	defer plain.Close()
+	tls := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, plain.URL+"/x", http.StatusFound)
+	}))
+	defer tls.Close()
+	allowLocal = true // both servers are on 127.0.0.1; only the scheme rule is under test
+	defer func() { allowLocal = false }()
+	p, err := downloadPreview(context.Background(), tls.Client(), tls.URL+"/p.mp3", ".mp3")
+	if err == nil {
+		os.Remove(p)
+		t.Fatal("an https to http redirect was followed")
+	}
+	if !strings.Contains(err.Error(), "not https") {
+		t.Errorf("refused for the wrong reason: %v", err)
 	}
 }

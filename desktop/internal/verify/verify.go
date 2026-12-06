@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 	"math/bits"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -56,7 +57,21 @@ var (
 	deezerBase  = "https://api.deezer.com"
 	itunesBase  = "https://itunes.apple.com"
 	fingerprint = fpcalcFingerprint
+	allowHTTP   = false // tests only: lets httptest's plain http servers through
+	allowLocal  = false // tests only: lets httptest's 127.0.0.1 servers through
 )
+
+// previewURLOK is https only, and never a literal loopback/private address.
+func previewURLOK(u *url.URL) error {
+	if u.Scheme != "https" && !allowHTTP {
+		return errors.New("preview url is not https")
+	}
+	if ip := net.ParseIP(u.Hostname()); ip != nil && !allowLocal &&
+		(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()) {
+		return errors.New("preview url points at a local address")
+	}
+	return nil
+}
 
 // FindFpcalc returns ANTRA_FPCALC, then fpcalc next to the app, then PATH.
 func FindFpcalc() (string, error) {
@@ -153,11 +168,28 @@ func fpcalcFingerprint(ctx context.Context, exe, file string, length int) ([]uin
 	cmd := exec.CommandContext(ctx, exe, "-raw", "-json", "-length", strconv.Itoa(length), file)
 	hide(cmd)
 	var out bytes.Buffer
-	cmd.Stdout = &out
+	cmd.Stdout = &capWriter{w: &out, left: jsonMax}
 	if err := cmd.Run(); err != nil {
 		return nil, err
 	}
 	return parseFingerprint(out.Bytes())
+}
+
+// capWriter keeps at most left bytes and drops the rest, so a runaway tool
+// cannot fill memory.
+type capWriter struct {
+	w    io.Writer
+	left int
+}
+
+func (c *capWriter) Write(p []byte) (int, error) {
+	n := len(p)
+	if n > c.left {
+		p = p[:c.left]
+	}
+	c.left -= len(p)
+	_, _ = c.w.Write(p)
+	return n, nil
 }
 
 func getJSON(ctx context.Context, hc *http.Client, u string, v any) error {
@@ -181,9 +213,21 @@ func getJSON(ctx context.Context, hc *http.Client, u string, v any) error {
 // downloadPreview saves at most 4 MiB of a preview to a temp file (a cut-off
 // preview still fingerprints). The caller removes the file.
 func downloadPreview(ctx context.Context, hc *http.Client, u, suffix string) (string, error) {
-	if !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://127.0.0.1") {
-		return "", errors.New("preview url is not https")
+	pu, err := url.Parse(u)
+	if err != nil {
+		return "", err
 	}
+	if err := previewURLOK(pu); err != nil {
+		return "", err
+	}
+	c := *hc // every redirect hop is held to the same rule
+	c.CheckRedirect = func(r *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return errors.New("too many redirects")
+		}
+		return previewURLOK(r.URL)
+	}
+	hc = &c
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)

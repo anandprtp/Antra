@@ -274,7 +274,7 @@ func Analyse(ctx context.Context, ffmpegPath, file string) (Measure, error) {
 	ctx, cancel := context.WithTimeout(ctx, analyseLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, ffmpegPath, "-hide_banner", "-nostats", "-nostdin", "-v", "error",
-		"-i", file, "-vn", "-map", "0:a:0", "-f", "wav", "-c:a", "pcm_f32le", "-")
+		"-i", file, "-vn", "-map", "0:a:0", "-map_metadata", "-1", "-f", "wav", "-c:a", "pcm_f32le", "-")
 	hide(cmd)
 	var se strings.Builder
 	cmd.Stderr = &limitedWriter{w: &se, left: 4096}
@@ -286,6 +286,9 @@ func Analyse(ctx context.Context, ffmpegPath, file string) (Measure, error) {
 		return Measure{}, err
 	}
 	m, merr := measureWAV(out)
+	if merr != nil {
+		cancel() // refused header: stop the decode instead of draining it
+	}
 	_, _ = io.Copy(io.Discard, out)
 	werr := cmd.Wait()
 	if merr != nil {
