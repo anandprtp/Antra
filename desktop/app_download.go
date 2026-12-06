@@ -70,7 +70,6 @@ type Settings struct {
 	LocalArtworkSize    int      `json:"local_artwork_size"`
 	LocalArtworkFormat  string   `json:"local_artwork_format"`
 	CoverImageTemplate  string   `json:"cover_image_template"`
-	// shortcut: save_artist_image is stored but does nothing in C5 (meta.Track has no artist image URL); C6 wires it.
 	SaveArtistImage     bool   `json:"save_artist_image"`
 	ArtistImageTemplate string `json:"artist_image_template"`
 
@@ -315,7 +314,7 @@ func (a *App) jobConfigFor(st Settings) (job.Config, string) {
 	files := job.Files{Naming: st.prefs(), Tags: tag.Options{Disabled: disabled, DateFormat: st.DateFormat, ID3v1: st.WriteID3v1},
 		Provenance: st.WriteAntraTags, Version: a.Version(), EmbedSize: st.EmbeddedArtworkSize, EmbedPNG: st.EmbeddedArtworkPNG,
 		JPEGQuality: st.JPEGImageQuality, CoverFile: st.SaveCoverArtSidecar, LocalArtSize: st.LocalArtworkSize,
-		LocalArtFormat: st.LocalArtworkFormat, CoverTemplate: st.CoverImageTemplate, Lyrics: st.FetchLyrics,
+		LocalArtFormat: st.LocalArtworkFormat, CoverTemplate: st.CoverImageTemplate, ArtistImage: st.SaveArtistImage, ArtistTemplate: st.ArtistImageTemplate, Lyrics: st.FetchLyrics,
 		ReplayGain: st.ReplayGain, Verify: st.VerifyAudio, VerifyThreshold: st.VerifyAudioThreshold,
 		CUE: st.SidecarCUE, NFO: st.SidecarNFO, JSON: st.SidecarJSON, PlaylistMode: st.PlaylistStorageMode,
 		Prune: st.PlaylistPruneOrphans,

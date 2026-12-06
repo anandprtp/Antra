@@ -38,8 +38,9 @@ func ParseDeezerTrackLink(raw string) (string, bool) {
 }
 
 type deezerArtist struct {
-	Name string `json:"name"`
-	Role string `json:"role"`
+	Name      string `json:"name"`
+	Role      string `json:"role"`
+	PictureXL string `json:"picture_xl"`
 }
 
 type deezerCovers struct {
@@ -335,6 +336,7 @@ func deezerToTrack(d deezerTrack, ac deezerAlbumCtx) Track {
 	if t.Artist == "" && len(t.Artists) > 0 {
 		t.Artist = t.Artists[0]
 	}
+	t.ArtistImageURL = httpsOnly(d.Artist.PictureXL)
 	t.AlbumArtist = d.Album.Artist.Name
 	t.AlbumID = d.Album.ID.String()
 	t.ArtURL = deezerCovers{d.Album.CoverXL, d.Album.CoverBig, d.Album.CoverMedium, d.Album.CoverSmall}.best()

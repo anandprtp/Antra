@@ -36,6 +36,7 @@ type Summary struct {
 	Cancelled, SignedOut              bool
 	Reset                             *time.Time // when the daily limit resets, if a row failed on it
 	Notes                             []string   // release-level problems (album gain, extra files, playlist, post command)
+	OrphanPaths                       []string   `json:"-"` // full paths of Orphans; never leave Go
 	Orphans                           []string   // basenames of playlist files no longer in the playlist (prune "ask")
 	Pruned                            []string   // basenames of those files deleted (prune "auto")
 }
@@ -264,6 +265,7 @@ func playlistEnd(p Library, name string, tracks []meta.Track, results []*Result,
 		case mode == "ask":
 			for _, o := range orph {
 				s.Orphans = append(s.Orphans, filepath.Base(o))
+				s.OrphanPaths = append(s.OrphanPaths, o)
 			}
 		}
 	}
