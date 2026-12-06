@@ -101,6 +101,14 @@ func run(ctx context.Context, cfg Config, want string, vals map[string]string, l
 	}
 	// Resolve first: an extension-less name runs foo.bat through PATHEXT, so the
 	// check must look at what will really run, and that is what we execute.
+	dir := ""
+	if st, err := os.Stat(libraryRoot); err == nil && st.IsDir() {
+		dir = libraryRoot
+	}
+	// A relative path is run from libraryRoot, so check the file found there.
+	if dir != "" && !filepath.IsAbs(argv[0]) && strings.ContainsAny(argv[0], `/\`) {
+		argv[0] = filepath.Join(dir, argv[0])
+	}
 	exe, err := exec.LookPath(argv[0])
 	if err != nil {
 		return "post command not found: " + argv[0]
@@ -108,10 +116,6 @@ func run(ctx context.Context, cfg Config, want string, vals map[string]string, l
 	argv[0] = exe
 	if batchRisk(argv, runtime.GOOS == "windows") {
 		return "post command not run: a .bat/.cmd file would re-read a value as syntax; point it at an .exe or an interpreter"
-	}
-	dir := ""
-	if st, err := os.Stat(libraryRoot); err == nil && st.IsDir() {
-		dir = libraryRoot
 	}
 	runLock.Lock()
 	defer runLock.Unlock()
@@ -208,11 +212,13 @@ func batchRisk(argv []string, windows bool) bool {
 	if !windows || len(argv) == 0 {
 		return false
 	}
-	switch strings.ToLower(filepath.Ext(argv[0])) {
+	// Windows ignores trailing dots and spaces in a file name, so "hook.bat." still runs hook.bat.
+	exe := strings.TrimRight(argv[0], ". ")
+	switch strings.ToLower(filepath.Ext(exe)) {
 	case ".bat", ".cmd":
 	default:
 		// cmd itself (cmd /c x.bat ...) re-parses its arguments the same way.
-		base := strings.ToLower(filepath.Base(strings.ReplaceAll(argv[0], `\`, "/")))
+		base := strings.ToLower(filepath.Base(strings.ReplaceAll(exe, `\`, "/")))
 		if base != "cmd" && base != "cmd.exe" {
 			return false
 		}
@@ -256,7 +262,8 @@ func execute(ctx context.Context, argv []string, dir string, limit time.Duration
 		<-done
 		return "post command stopped"
 	}
-	if err == nil {
+	// ErrWaitDelay: it exited cleanly but a background process kept stderr open.
+	if err == nil || errors.Is(err, exec.ErrWaitDelay) {
 		return ""
 	}
 	var ee *exec.ExitError

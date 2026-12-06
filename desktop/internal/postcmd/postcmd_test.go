@@ -240,3 +240,42 @@ func TestPostcmdOutputIsCapped(t *testing.T) {
 		t.Fatalf("capped kept %d", len(c.String()))
 	}
 }
+
+// Windows drops trailing dots and spaces, so these names still reach cmd.exe.
+func TestPostcmdTrailingDotBypassRefused(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("windows only")
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	dir := writeCmd(t, out)
+	hostile := map[string]string{"title": `x" & echo PWNED > ` + out + ` & "`}
+	for _, tmpl := range []string{`"` + filepath.Join(dir, "hook.cmd") + `." {title}`, `cmd.exe. /c x {title}`} {
+		if n := RunTrack(context.Background(), cfg(tmpl), hostile, ""); !strings.Contains(n, ".bat/.cmd") && !strings.Contains(n, "not found") {
+			t.Errorf("%s: note %q", tmpl, n)
+		}
+	}
+	if !batchRisk([]string{`\x\hook.bat.`, `a&b`}, true) || !batchRisk([]string{`\x\hook.bat `, `a&b`}, true) ||
+		!batchRisk([]string{`cmd.exe.`, `a&b`}, true) || !batchRisk([]string{`C:\Windows\system32\CMD.EXE`, `a&b`}, true) {
+		t.Error("trailing dot/space or cmd path not caught")
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Fatal("ran a command")
+	}
+}
+
+func TestPostcmdRelativeResolvesAgainstLibraryRoot(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("uses a .cmd file")
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	root := writeCmd(t, out)
+	if n := RunTrack(context.Background(), cfg(`.\hook {title}`), map[string]string{"title": "plain"}, root); n != "" {
+		t.Fatalf("note %q", n)
+	}
+	if b, _ := os.ReadFile(out); !strings.Contains(string(b), "plain") {
+		t.Fatal("relative hook did not run from the library root")
+	}
+	if n := RunTrack(context.Background(), cfg(`.\hook {title}`), map[string]string{"title": "a&b"}, root); !strings.Contains(n, ".bat/.cmd") {
+		t.Fatalf("relative .cmd not checked: %q", n)
+	}
+}
