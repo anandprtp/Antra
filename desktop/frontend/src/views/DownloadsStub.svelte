@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Placeholder for the Downloads view (Task 6 replaces it in place): the existing Download view meanwhile.
-  import Download from './Download.svelte';
+  // Task 6 (PF1): the Download screen. Task 9 may drop this indirection.
+  import Downloads from './Downloads/Downloads.svelte';
   let { onfinished = () => {} }: { onfinished?: () => void } = $props();
 </script>
 
-<div class="legacy"><Download {onfinished} /></div>
+<Downloads {onfinished} />
