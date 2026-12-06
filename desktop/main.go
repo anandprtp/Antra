@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 
+	"github.com/anandprtp/Antra/desktop/internal/applog"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -12,6 +13,7 @@ import (
 var assets embed.FS
 
 func main() {
+	applog.Install()
 	app := NewApp()
 	err := wails.Run(&options.App{
 		Title:     "Antra",
