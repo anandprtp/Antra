@@ -25,7 +25,16 @@ export function getSoundVol(): number { const n = Number(get(VOLUME_KEY)); retur
 export function setSoundVol(n: number): number { const v = Math.max(0, Math.min(100, Math.round(Number(n) || 0))); put(VOLUME_KEY, String(v)); return v; }
 
 /* ── links ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
-const HOSTS = /^(?:(?:www\.)?(?:deezer\.com|tidal\.com|qobuz\.com|soundcloud\.com)|link\.deezer\.com|deezer\.page\.link|listen\.tidal\.com|(?:open|play)\.qobuz\.com|open\.spotify\.com|spotify\.link|music\.apple\.com|music\.youtube\.com|music\.amazon\.[a-z.]{2,8}|on\.soundcloud\.com)$/;
+// The exact hosts of desktop/internal/links (the Go parser): keep the two lists identical.
+const AMAZON_TLDS = ['com', 'co.uk', 'de', 'fr', 'it', 'es', 'co.jp', 'com.au', 'ca', 'in', 'com.br', 'com.mx'];
+const HOSTS = new Set([
+  'open.spotify.com', 'spotify.link', 'music.apple.com',
+  'tidal.com', 'www.tidal.com', 'listen.tidal.com', 'play.tidal.com', 'tidal.link',
+  'open.qobuz.com', 'play.qobuz.com', 'www.qobuz.com', 'qobuz.com',
+  'deezer.com', 'www.deezer.com', 'link.deezer.com', 'deezer.page.link',
+  'soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com', 'on.soundcloud.com', 'music.youtube.com',
+  ...AMAZON_TLDS.map((t) => 'music.amazon.' + t),
+]);
 /** The text as a link the engine can read, or null. Only https (or a spotify: uri), a known music host, no credentials. */
 export function asLink(text: string): string | null {
   const s = String(text || '').trim();
@@ -33,7 +42,7 @@ export function asLink(text: string): string | null {
   if (/^spotify:(album|playlist|track|artist):[A-Za-z0-9]{22}$/.test(s)) return s;
   try {
     const u = new URL(s);
-    return u.protocol === 'https:' && !u.username && !u.password && HOSTS.test(u.hostname.toLowerCase()) ? s : null;
+    return u.protocol === 'https:' && !u.username && !u.password && HOSTS.has(u.hostname.toLowerCase()) ? s : null;
   } catch { return null; }
 }
 
@@ -85,6 +94,8 @@ export function move(sel: number, key: PKey, n: number): number {
   if (key === 'up') return sel <= 0 ? n - 1 : sel - 1;
   return Math.min(sel, n - 1);
 }
+/** What Enter runs: the highlighted option; with none highlighted only a pasted link (its one option) runs. */
+export const runIndex = (sel: number, opts: Command[]): number => (sel >= 0 && sel < opts.length ? sel : opts.length && opts[0].key === 'link' ? 0 : -1);
 export const target = (sel: number, n: number): number => (n <= 0 ? -1 : sel >= 0 && sel < n ? sel : 0);
 
 /* ── the command list ────────────────────────────────────────────────────────────────────────────────────────────── */

@@ -9,6 +9,7 @@
   "go_settings": "Go to Settings",
   "go_start": "Go to Get started",
   "format": "Download as {name}",
+  "format_failed": "Could not change the format. Try again from Settings.",
   "theme_dark": "Theme: Dark",
   "theme_light": "Theme: Light",
   "theme_system": "Theme: Follow the system",

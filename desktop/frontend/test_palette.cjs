@@ -90,5 +90,31 @@ ok('the palette is read from the catalog, not a copy', /buildCommands\(acts, t, 
 ok('no {@html}', !/\{@html/.test(comp));
 ok('sound prefs default and clamp', P.getSound() === 'crystal' && P.getSoundVol() === 70 && P.setSoundVol(500) === 100 && P.setSoundVol(-5) === 0 && P.setSound('nope') === 'crystal');
 
+
+// strict hosts: the Go link parser's list, nothing wider
+const GOOD = ['https://open.spotify.com/album/1', 'https://spotify.link/x', 'https://music.apple.com/us/album/1', 'https://tidal.com/album/1', 'https://www.tidal.com/a', 'https://listen.tidal.com/a', 'https://play.tidal.com/a', 'https://tidal.link/x',
+  'https://open.qobuz.com/a', 'https://play.qobuz.com/a', 'https://www.qobuz.com/a', 'https://qobuz.com/a', 'https://deezer.com/a', 'https://www.deezer.com/a', 'https://link.deezer.com/x', 'https://deezer.page.link/x',
+  'https://soundcloud.com/a', 'https://www.soundcloud.com/a', 'https://m.soundcloud.com/a', 'https://on.soundcloud.com/a', 'https://music.youtube.com/a',
+  ...['com', 'co.uk', 'de', 'fr', 'it', 'es', 'co.jp', 'com.au', 'ca', 'in', 'com.br', 'com.mx'].map((t) => 'https://music.amazon.' + t + '/albums/B00122DF16')];
+GOOD.forEach((u) => ok('accepted host: ' + u, P.asLink(u) === u));
+const BASES = ['open.spotify.com', 'music.apple.com', 'listen.tidal.com', 'open.qobuz.com', 'www.deezer.com', 'soundcloud.com', 'music.youtube.com', 'music.amazon.com', 'link.deezer.com', 'spotify.link'];
+for (const h of BASES) {
+  ok('http:// refused: ' + h, P.asLink('http://' + h + '/a') === null);
+  ok('userinfo refused: ' + h, P.asLink('https://user:pw@' + h + '/a') === null && P.asLink('https://user@' + h + '/a') === null);
+  ok('extra subdomain refused: ' + h, P.asLink('https://evil.' + h + '/a') === null);
+  ok('lookalike TLD refused: ' + h, P.asLink('https://' + h + '.xyz/a') === null && P.asLink('https://' + h.replace(/\.[a-z]+$/, '.xyz') + '/a') === null);
+}
+['music.amazon.xyz', 'music.amazon.evil.xyz', 'music.amazon.co', 'music.amazon.com.evil.xyz', 'music.amazon.ru', 'music.amazon.'].forEach((h) => ok('amazon spoof refused: ' + h, P.asLink('https://' + h + '/albums/B00122DF16') === null));
+ok('uppercase host still accepted', P.asLink('https://Open.Spotify.com/album/1') !== null);
+
+// Enter with nothing highlighted runs nothing unless the text is a link
+const O = opts('theme');
+ok('no highlight: Enter runs nothing', P.runIndex(-1, O) === -1);
+ok('highlight: Enter runs it', P.runIndex(2, O) === 2 && P.runIndex(0, O) === 0);
+ok('a link runs without a highlight', P.runIndex(-1, opts('https://deezer.com/album/1')) === 0);
+ok('empty list runs nothing', P.runIndex(0, []) === -1);
+ok('the component uses runIndex', /runIndex\(sel, opts\)/.test(fs.readFileSync(path.join(SRC, 'components/palette/Palette.svelte'), 'utf8')));
+ok('setFormat is caught and toasted', /setFormat: .*\.catch\(\(\) => toast\(/.test(fs.readFileSync(path.join(SRC, 'components/palette/Palette.svelte'), 'utf8')));
+
 console.log(fail ? `palette: ${fail} of ${n} FAILED` : `palette: ${n}/${n} ok`);
 process.exit(fail ? 1 : 0);

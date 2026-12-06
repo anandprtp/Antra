@@ -6,8 +6,10 @@ const copy = (rel) => fs.cpSync(path.join(__dirname, 'src', rel), path.join(tmp,
 ['lib', 'locales', 'components/palette'].forEach(copy);
 const read = (f) => fs.readFileSync(path.join(tmp, 'src', f), 'utf8');
 const MUT = [
+  ['palette.ts', 'Enter with no highlight runs the first option', "opts.length && opts[0].key === 'link' ? 0 : -1", 'opts.length ? 0 : -1', 'test_palette.cjs'],
+  ['palette.ts', 'amazon host regex wide again', "...AMAZON_TLDS.map((t) => 'music.amazon.' + t),", "'music.amazon.xyz',", 'test_palette.cjs'],
   ['palette.ts', 'a link no longer previews', 'if (link) return [{', 'if (false) return [{', 'test_palette.cjs'],
-  ['palette.ts', 'any https host counts as a link', "u.protocol === 'https:' && !u.username && !u.password && HOSTS.test(u.hostname.toLowerCase())", "u.protocol === 'https:'", 'test_palette.cjs'],
+  ['palette.ts', 'any https host counts as a link', "&& HOSTS.has(u.hostname.toLowerCase())", "", 'test_palette.cjs'],
   ['palette.ts', 'credentials in a link accepted', '!u.username && !u.password && ', '', 'test_palette.cjs'],
   ['palette.ts', 'catalog rows are not jump commands', 'for (const r of rows) add(', 'for (const r of []) add(', 'test_palette.cjs'],
   ['palette.ts', 'no fuzzy ranking order', '.sort((a, b) => b.s - a.s || a.i - b.i)', '.sort((a, b) => a.i - b.i)', 'test_palette.cjs'],

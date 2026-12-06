@@ -5,9 +5,10 @@
   import { onMount, tick } from 'svelte';
   import Icon from '../ui/Icon.svelte';
   import { t } from '../../lib/i18n';
+  import { toast } from '../../lib/toast';
   import { go } from '../../lib/route';
   import { CATALOG } from '../../lib/settingsCatalog';
-  import { buildCommands, optionsFor, paletteKey, move, target, pendingLink, flashSetting, PALETTE_EVENT, setSound, setSoundVol, getSound, getSoundVol, type Acts } from '../../lib/palette';
+  import { buildCommands, optionsFor, paletteKey, move, runIndex, pendingLink, flashSetting, PALETTE_EVENT, setSound, setSoundVol, getSound, getSoundVol, type Acts } from '../../lib/palette';
   import { setThemePref } from '../../lib/theme';
   import { setMotionPref } from '../../lib/motion';
   import { setFont } from '../../lib/fonts';
@@ -29,7 +30,7 @@
     setArtwork: (on) => setArtworkTheme(on),
     setSound: (id) => { const n = setSound(id); if (n !== 'off') preview(n, getSoundVol()); },
     setVolume: (v) => { setSoundVol(v); const n = getSound(); if (n !== 'off') preview(n, v); },
-    setFormat: (id) => void getSettings().then((p) => saveSettings({ ...p, format: id })),
+    setFormat: (id) => void getSettings().then((p) => saveSettings({ ...p, format: id })).catch(() => toast(t('palette.format_failed'), { tone: 'error' })),
     signOut: () => (onsignout ? onsignout() : void signOut().finally(() => location.reload())),
     event: (cmd) => window.dispatchEvent(new CustomEvent(PALETTE_EVENT, { detail: { cmd } })),
     jump: (r) => { flashSetting.set(r.key); go('settings', r.area); },
@@ -46,7 +47,7 @@
     if (!k) return;
     e.preventDefault(); e.stopPropagation();
     if (k === 'close') { done(); return; }
-    if (k === 'run') { const o = opts[target(sel, opts.length)]; if (o) { o.run(); done(); } return; }
+    if (k === 'run') { const o = opts[runIndex(sel, opts)]; if (o) { o.run(); done(); } return; }
     sel = move(sel, k, opts.length);
     void tick().then(() => panel.querySelector(`#pal-opt-${sel}`)?.scrollIntoView({ block: 'nearest' }));
   }
