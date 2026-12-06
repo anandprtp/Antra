@@ -1,0 +1,39 @@
+<script lang="ts">
+  // Settings > About: version, whether FFmpeg was found, and the licences of what ships in the window.
+  // (The FFmpeg LGPL notice arrives with the bundled FFmpeg in C8.)
+  import { onMount } from 'svelte';
+  import { t } from '../../lib/i18n';
+  import { Version, FFmpegFound } from '../../lib/api';
+  import Row from '../../components/settings/Row.svelte';
+
+  let version = $state('');
+  let ffmpeg = $state<boolean | null>(null);
+  const LICENCES: [string, string][] = [
+    ['Geist (typeface)', 'SIL Open Font License 1.1'],
+    ['Lucide icons', 'ISC'],
+    ['Wails', 'MIT'],
+    ['Svelte', 'MIT'],
+  ];
+  onMount(() => {
+    Version().then((v) => (version = v)).catch(() => {});
+    FFmpegFound().then((f) => (ffmpeg = f)).catch(() => {});
+  });
+</script>
+
+<div data-key="version"><Row label={t('settings.version')}><p class="t-14 num">{version}</p></Row></div>
+<div data-key="ffmpeg">
+  <Row label={t('settings.ffmpeg')} help={t('settings.ffmpeg_help')}>
+    <p class="t-14">{ffmpeg === null ? '' : ffmpeg ? t('settings.ffmpeg_yes') : t('settings.ffmpeg_no')}</p>
+  </Row>
+</div>
+<div data-key="licences">
+  <Row label={t('settings.licences')}>
+    <dl class="t-14">{#each LICENCES as [name, lic] (name)}<dt>{name}</dt><dd class="ink-2">{lic}</dd>{/each}</dl>
+  </Row>
+</div>
+
+<style>
+  .num { font-variant-numeric: tabular-nums; }
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; }
+  dd { margin: 0; }
+</style>

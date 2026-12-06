@@ -1,0 +1,29 @@
+/* Negative control for test_settings.cjs: each sabotage of the catalog (or a new Go field) must make it fail,
+   and the untouched files must pass. Run: node test_settings_negctl.cjs (from frontend) */
+const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
+const cat = fs.readFileSync(path.join(__dirname, 'src/lib/settingsCatalog.ts'), 'utf8');
+const go = fs.readFileSync(path.join(__dirname, '..', 'app_download.go'), 'utf8');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-negctl-'));
+function run(catalog, goSrc) {
+  const c = path.join(tmp, 'catalog.ts'), g = path.join(tmp, 'app_download.go');
+  fs.writeFileSync(c, catalog); fs.writeFileSync(g, goSrc);
+  return spawnSync(process.execPath, [path.join(__dirname, 'test_settings.cjs')], { env: { ...process.env, SETTINGS_CATALOG: c, SETTINGS_GO: g }, encoding: 'utf8' }).status;
+}
+const sub = (a, b) => { if (!cat.includes(a)) throw new Error('anchor gone: ' + a); return cat.replace(a, b); };
+const CASES = [
+  ['a Go key loses its row', sub(/\n  \{ key: 'sidecar_nfo'[^\n]*/.exec(cat)[0], ''), go],
+  ['a row appears twice', sub("  // Playlists", "  { key: 'replaygain', area: 'lyrics', label: 'x', kind: 'switch' },\n  // Playlists"), go],
+  ['a choice loses a value', sub("'opus', 'mp3'], help: 'What", "'opus'], help: 'What"), go],
+  ['an alias leaks in', sub("values: ['preserve', 'underscore', 'dash']", "values: ['preserve', 'underscore', 'dash', 'keep']"), go],
+  ['a choice row turned into text', sub("label: 'Date format', kind: 'segmented', values: ['iso', 'year', 'dmy', 'mdy']", "label: 'Date format', kind: 'text'"), go],
+  ['a naming default drifts', sub("track_number_padding: 2,", "track_number_padding: 3,"), go],
+  ['an app row goes missing', sub(/\n  \{ key: 'sound_volume'[^\n]*/.exec(cat)[0], ''), go],
+  ['a row in an unknown area', sub("area: 'download', label: 'Strict matching'", "area: 'misc', label: 'Strict matching'"), go],
+  ['a new Go field without a row', cat, go.replace('PostCommandTimeout   int    `json:"post_command_timeout"`', 'PostCommandTimeout   int    `json:"post_command_timeout"`\n\tNewThing bool `json:"new_thing"`')],
+];
+let fail = 0;
+if (run(cat, go) !== 0) { fail++; console.log('FAIL baseline does not pass'); }
+for (const [label, c, g] of CASES) { const s = run(c, g); if (s === 0) { fail++; console.log('MISSED', label); } }
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(fail ? `settings negctl: ${fail} FAILED` : `settings negctl: ${CASES.length}/${CASES.length} caught`);
+process.exit(fail ? 1 : 0);
