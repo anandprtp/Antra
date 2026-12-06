@@ -32,6 +32,7 @@ type tidalTrack struct {
 	VolumeNumber int           `json:"volumeNumber"`
 	Artist       tidalArtist   `json:"artist"`
 	Artists      []tidalArtist `json:"artists"`
+	AudioModes   []string      `json:"audioModes"`
 	Album        struct {
 		ID          json.Number `json:"id"`
 		Title       string      `json:"title"`
@@ -54,6 +55,10 @@ type tidalPage struct {
 }
 
 type tidalHead struct {
+	ID          json.Number   `json:"id"`
+	UPC         string        `json:"upc"`
+	TrackCount  int           `json:"numberOfTracks"`
+	DiscCount   int           `json:"numberOfVolumes"`
 	Title       string        `json:"title"`
 	ReleaseDate string        `json:"releaseDate"`
 	Cover       string        `json:"cover"`
@@ -119,6 +124,11 @@ func (h tidalHead) mainArtist() string {
 
 // Load implements Loader.
 func (t Tidal) Load(ctx context.Context, l links.Link) (Release, error) {
+	r, err := t.load(ctx, l)
+	return stampRelease(r, string(l.Kind)), err
+}
+
+func (t Tidal) load(ctx context.Context, l links.Link) (Release, error) {
 	id := url.PathEscape(l.ID)
 	switch l.Kind {
 	case links.Track:
@@ -161,7 +171,9 @@ func (t Tidal) Load(ctx context.Context, l links.Link) (Release, error) {
 			if tr.Album.ReleaseDate == "" {
 				tr.Album.ReleaseDate = h.ReleaseDate
 			}
-			r.Tracks = append(r.Tracks, tidalToTrack(tr, h.mainArtist()))
+			t := tidalToTrack(tr, h.mainArtist())
+			t.AlbumID, t.UPC, t.TrackTotal, t.DiscTotal = h.ID.String(), h.UPC, h.TrackCount, h.DiscCount
+			r.Tracks = append(r.Tracks, t)
 		}
 		return r, nil
 	case links.Playlist:
@@ -202,7 +214,7 @@ func tidalToTrack(d tidalTrack, albumArtist string) Track {
 		Title: d.Title, Version: d.Version, Artist: d.Artist.Name, Album: d.Album.Title,
 		DurationMs: d.Duration * 1000, TrackNumber: d.TrackNumber, DiscNumber: d.VolumeNumber,
 		Explicit: d.Explicit, Source: "tidal", ReleaseDate: datePart(d.Album.ReleaseDate),
-		ArtURL: tidalImage(d.Album.Cover),
+		ArtURL: tidalImage(d.Album.Cover), AlbumID: d.Album.ID.String(), AudioTraits: d.AudioModes,
 	}
 	for _, a := range d.Artists {
 		if a.Name != "" {

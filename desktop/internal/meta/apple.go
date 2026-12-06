@@ -144,17 +144,24 @@ func (a *Apple) amp(ctx context.Context, u string, out any) (int, error) {
 // --- payload shapes (every level may be null) ---
 
 type apAttrs struct {
-	Name          string `json:"name"`
-	ArtistName    string `json:"artistName"`
-	AlbumName     string `json:"albumName"`
-	AlbumArtist   string `json:"albumArtistName"`
-	CuratorName   string `json:"curatorName"`
-	ReleaseDate   string `json:"releaseDate"`
-	ISRC          string `json:"isrc"`
-	ContentRating string `json:"contentRating"`
-	Duration      int    `json:"durationInMillis"`
-	TrackNumber   int    `json:"trackNumber"`
-	DiscNumber    int    `json:"discNumber"`
+	Name          string   `json:"name"`
+	ArtistName    string   `json:"artistName"`
+	AlbumName     string   `json:"albumName"`
+	AlbumArtist   string   `json:"albumArtistName"`
+	CuratorName   string   `json:"curatorName"`
+	ReleaseDate   string   `json:"releaseDate"`
+	ISRC          string   `json:"isrc"`
+	ContentRating string   `json:"contentRating"`
+	GenreNames    []string `json:"genreNames"`
+	ComposerName  string   `json:"composerName"`
+	AudioTraits   []string `json:"audioTraits"`
+	ISWC          string   `json:"iswc"`
+	UPC           string   `json:"upc"`
+	RecordLabel   string   `json:"recordLabel"`
+	TrackCount    int      `json:"trackCount"`
+	Duration      int      `json:"durationInMillis"`
+	TrackNumber   int      `json:"trackNumber"`
+	DiscNumber    int      `json:"discNumber"`
 	Artwork       *struct {
 		URL string `json:"url"`
 	} `json:"artwork"`
@@ -222,7 +229,9 @@ func (it apItem) track() (Track, bool) {
 	t := Track{Title: a.Name, Artist: a.ArtistName, Artists: splitArtists(a.ArtistName),
 		Album: a.AlbumName, AlbumArtist: a.AlbumArtist, ISRC: strings.ToUpper(a.ISRC),
 		ReleaseDate: a.ReleaseDate, DurationMs: a.Duration, TrackNumber: a.TrackNumber,
-		DiscNumber: a.DiscNumber, Explicit: a.explicit(), ArtURL: a.art(), Source: "apple"}
+		DiscNumber: a.DiscNumber, Explicit: a.explicit(), ArtURL: a.art(), Source: "apple",
+		Genres: a.GenreNames, Composer: a.ComposerName, AudioTraits: a.AudioTraits, ISWC: a.ISWC,
+		UPC: a.UPC, Label: a.RecordLabel}
 	if len(a.Previews) > 0 {
 		t.PreviewURL = httpsOnly(a.Previews[0].URL)
 	}
@@ -244,6 +253,11 @@ func storefrontsFor(sf string) []string {
 
 // Load implements Loader.
 func (a *Apple) Load(ctx context.Context, l links.Link) (Release, error) {
+	r, err := a.load(ctx, l)
+	return stampRelease(r, string(l.Kind)), err
+}
+
+func (a *Apple) load(ctx context.Context, l links.Link) (Release, error) {
 	if !appleIDRe.MatchString(l.ID) {
 		return Release{}, fmt.Errorf("apple: bad id %q", l.ID)
 	}
@@ -365,6 +379,8 @@ type itItem struct {
 	TrackNumber    int    `json:"trackNumber"`
 	DiscNumber     int    `json:"discNumber"`
 	TrackCount     int    `json:"trackCount"`
+	CollectionID   int    `json:"collectionId"`
+	Genre          string `json:"primaryGenreName"`
 	Explicitness   string `json:"trackExplicitness"`
 	ISRC           string `json:"isrc"`
 	Preview        string `json:"previewUrl"`
@@ -384,7 +400,13 @@ func (it itItem) track() (Track, bool) {
 	t := Track{Title: it.TrackName, Artist: it.ArtistName, Artists: splitArtists(it.ArtistName),
 		Album: it.CollectionName, ISRC: strings.ToUpper(it.ISRC),
 		DurationMs: it.Millis, TrackNumber: it.TrackNumber, DiscNumber: it.DiscNumber,
-		ArtURL: it.art(), PreviewURL: httpsOnly(it.Preview), Source: "apple"}
+		ArtURL: it.art(), PreviewURL: httpsOnly(it.Preview), Source: "apple", TrackTotal: it.TrackCount}
+	if it.Genre != "" {
+		t.Genres = []string{it.Genre}
+	}
+	if it.CollectionID != 0 {
+		t.AlbumID = strconv.Itoa(it.CollectionID)
+	}
 	if len(it.ReleaseDate) >= 10 {
 		t.ReleaseDate = it.ReleaseDate[:10]
 	}
@@ -470,6 +492,16 @@ func (a *Apple) catalogAlbum(ctx context.Context, id, sf string) (Release, int, 
 		}
 		if al.ArtistName != "" {
 			t.AlbumArtist = al.ArtistName
+		}
+		t.AlbumID, t.TrackTotal = id, al.TrackCount
+		if t.UPC == "" {
+			t.UPC = al.UPC
+		}
+		if t.Label == "" {
+			t.Label = al.RecordLabel
+		}
+		if len(t.Genres) == 0 {
+			t.Genres = al.GenreNames
 		}
 		if d := datePart(al.ReleaseDate); d != "" {
 			t.ReleaseDate = d

@@ -50,12 +50,26 @@ func (i qobuzImage) best() string {
 	return ""
 }
 
+// looseID reads an id that is a string on albums and a number on playlists.
+type looseID string
+
+func (l *looseID) UnmarshalJSON(b []byte) error {
+	*l = looseID(strings.Trim(string(b), `"`))
+	return nil
+}
+
 type qobuzAlbum struct {
 	Title               string                `json:"title"`
 	Version             string                `json:"version"`
 	Artist              struct{ Name string } `json:"artist"`
 	Image               qobuzImage            `json:"image"`
 	ReleaseDateOriginal string                `json:"release_date_original"`
+	ID                  looseID               `json:"id"`
+	UPC                 string                `json:"upc"`
+	Label               struct{ Name string } `json:"label"`
+	Genre               struct{ Name string } `json:"genre"`
+	TracksCount         int                   `json:"tracks_count"`
+	MediaCount          int                   `json:"media_count"`
 }
 
 type qobuzTrack struct {
@@ -192,6 +206,11 @@ func (q Qobuz) get(ctx context.Context, path string, v any) error {
 
 // Load implements Loader.
 func (q Qobuz) Load(ctx context.Context, l links.Link) (Release, error) {
+	r, err := q.load(ctx, l)
+	return stampRelease(r, string(l.Kind)), err
+}
+
+func (q Qobuz) load(ctx context.Context, l links.Link) (Release, error) {
 	id := url.QueryEscape(l.ID)
 	switch l.Kind {
 	case links.Track:
@@ -279,6 +298,11 @@ func qobuzToTrack(d qobuzTrack, head *qobuzAlbum) Track {
 	}
 	if alb != nil {
 		t.Album, t.AlbumArtist, t.ArtURL = alb.Title, alb.Artist.Name, alb.Image.best()
+		t.AlbumID, t.UPC, t.Label = string(alb.ID), alb.UPC, alb.Label.Name
+		t.TrackTotal, t.DiscTotal = alb.TracksCount, alb.MediaCount
+		if alb.Genre.Name != "" {
+			t.Genres = []string{alb.Genre.Name}
+		}
 		if t.ReleaseDate == "" {
 			t.ReleaseDate = datePart(alb.ReleaseDateOriginal)
 		}

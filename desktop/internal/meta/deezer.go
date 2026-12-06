@@ -80,6 +80,7 @@ type deezerTrack struct {
 	Artist        deezerArtist   `json:"artist"`
 	Contributors  []deezerArtist `json:"contributors"`
 	Album         struct {
+		ID          json.Number  `json:"id"`
 		Title       string       `json:"title"`
 		ReleaseDate string       `json:"release_date"`
 		Artist      deezerArtist `json:"artist"`
@@ -101,6 +102,13 @@ type deezerAlbum struct {
 	Title       string       `json:"title"`
 	ReleaseDate string       `json:"release_date"`
 	NbTracks    int          `json:"nb_tracks"`
+	UPC         string       `json:"upc"`
+	Label       string       `json:"label"`
+	Genres      struct {
+		Data []struct {
+			Name string `json:"name"`
+		} `json:"data"`
+	} `json:"genres"`
 	Artist      deezerArtist `json:"artist"`
 	CoverXL     string       `json:"cover_xl"`
 	CoverBig    string       `json:"cover_big"`
@@ -161,6 +169,11 @@ func deezerFail(e *deezerErr) error {
 
 // Load implements Loader.
 func (d Deezer) Load(ctx context.Context, l links.Link) (Release, error) {
+	r, err := d.load(ctx, l)
+	return stampRelease(r, string(l.Kind)), err
+}
+
+func (d Deezer) load(ctx context.Context, l links.Link) (Release, error) {
 	id := url.PathEscape(l.ID)
 	switch l.Kind {
 	case links.Track:
@@ -186,7 +199,11 @@ func (d Deezer) Load(ctx context.Context, l links.Link) (Release, error) {
 }
 
 // deezerAlbumCtx carries what paged album items do not repeat.
-type deezerAlbumCtx struct{ title, artist, date, art string }
+type deezerAlbumCtx struct {
+	title, artist, date, art, id, upc, label string
+	genres                                   []string
+	total                                    int
+}
 
 func (d Deezer) loadAlbum(ctx context.Context, id string) (Release, error) {
 	var a deezerAlbum
@@ -206,7 +223,13 @@ func (d Deezer) loadAlbum(ctx context.Context, id string) (Release, error) {
 		}
 	}
 	ac := deezerAlbumCtx{title: a.Title, artist: a.Artist.Name, date: a.ReleaseDate,
-		art: deezerCovers{a.CoverXL, a.CoverBig, a.CoverMedium, a.CoverSmall}.best()}
+		art: deezerCovers{a.CoverXL, a.CoverBig, a.CoverMedium, a.CoverSmall}.best(),
+		id: id, upc: a.UPC, label: a.Label, total: a.NbTracks}
+	for _, g := range a.Genres.Data {
+		if g.Name != "" {
+			ac.genres = append(ac.genres, g.Name)
+		}
+	}
 	r := Release{Service: links.Deezer, Kind: links.Album, Title: a.Title, Artist: a.Artist.Name,
 		ArtURL: ac.art, Date: a.ReleaseDate, Truncated: trunc, Note: note}
 	for _, it := range items {
@@ -313,6 +336,7 @@ func deezerToTrack(d deezerTrack, ac deezerAlbumCtx) Track {
 		t.Artist = t.Artists[0]
 	}
 	t.AlbumArtist = d.Album.Artist.Name
+	t.AlbumID = d.Album.ID.String()
 	t.ArtURL = deezerCovers{d.Album.CoverXL, d.Album.CoverBig, d.Album.CoverMedium, d.Album.CoverSmall}.best()
 	t.ReleaseDate = d.Album.ReleaseDate
 	if t.ReleaseDate == "" {
@@ -330,6 +354,7 @@ func deezerToTrack(d deezerTrack, ac deezerAlbumCtx) Track {
 		if ac.date != "" {
 			t.ReleaseDate = ac.date
 		}
+		t.AlbumID, t.UPC, t.Label, t.Genres, t.TrackTotal = ac.id, ac.upc, ac.label, ac.genres, ac.total
 	}
 	if t.AlbumArtist == "" {
 		t.AlbumArtist = t.Artist

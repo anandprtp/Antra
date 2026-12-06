@@ -18,4 +18,44 @@ type Track struct {
 	PreviewURL, ArtURL     string // https only, may be empty
 	Source                 string // service the link came from
 	YouTubeID              string // YouTube Music videoId; the only identity such a track has
+
+	// Tag fields: filled only from what a loader's payload already carries.
+	Genres                []string
+	Label, Composer       string
+	UPC, ISWC             string
+	SpotifyID, AlbumID    string
+	TrackTotal, DiscTotal int
+	AudioTraits           []string // e.g. "atmos", "lossless" as the service names them
+	PlaylistName          string   // playlist loads only
+	PlaylistOwner         string
+	PlaylistPosition      int    // from 1, in the playlist's own order
+	Kind                  string // "track", "album" or "playlist": what was loaded
+}
+
+// stampRelease fills the fields every loader shares: the kind, the playlist
+// name/owner/position, and, for an album, a track total and disc total the
+// payload did not state (counted from the tracks that were loaded).
+func stampRelease(r Release, kind string) Release {
+	disc := 0
+	for _, t := range r.Tracks {
+		if t.DiscNumber > disc {
+			disc = t.DiscNumber
+		}
+	}
+	for i := range r.Tracks {
+		t := &r.Tracks[i]
+		t.Kind = kind
+		switch kind {
+		case "playlist":
+			t.PlaylistName, t.PlaylistOwner, t.PlaylistPosition = r.Title, r.Artist, i+1
+		case "album":
+			if t.DiscTotal == 0 {
+				t.DiscTotal = disc
+			}
+			if t.TrackTotal == 0 {
+				t.TrackTotal = len(r.Tracks)
+			}
+		}
+	}
+	return r
 }

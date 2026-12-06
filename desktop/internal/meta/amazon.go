@@ -100,6 +100,11 @@ type ldNode struct {
 
 // Load implements Loader.
 func (a Amazon) Load(ctx context.Context, l links.Link) (Release, error) {
+	r, err := a.load(ctx, l)
+	return stampRelease(r, string(l.Kind)), err
+}
+
+func (a Amazon) load(ctx context.Context, l links.Link) (Release, error) {
 	if l.Kind != links.Track && l.Kind != links.Album && l.Kind != links.Playlist {
 		return Release{}, fmt.Errorf("amazon: unsupported link kind %q", l.Kind)
 	}

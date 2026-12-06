@@ -348,7 +348,7 @@ func (t spTrack) toTrack(album spAlbumRef) Track {
 	if dur == 0 {
 		dur = t.TrackDuration.TotalMilliseconds
 	}
-	tr := Track{Title: t.Name, Artists: artists, Album: album.Name, DurationMs: dur,
+	tr := Track{SpotifyID: t.id(), Title: t.Name, Artists: artists, Album: album.Name, DurationMs: dur,
 		TrackNumber: t.TrackNumber, DiscNumber: t.DiscNumber, Explicit: t.explicit(),
 		ArtURL: album.CoverArt.best(), ReleaseDate: album.Date.String(), Source: "spotify"}
 	if len(artists) > 0 {
@@ -366,6 +366,11 @@ func (t spTrack) toTrack(album spAlbumRef) Track {
 
 // Load implements Loader.
 func (s *Spotify) Load(ctx context.Context, l links.Link) (Release, error) {
+	r, err := s.load(ctx, l)
+	return stampRelease(r, string(l.Kind)), err
+}
+
+func (s *Spotify) load(ctx context.Context, l links.Link) (Release, error) {
 	if !spotifyIDRe.MatchString(l.ID) {
 		return Release{}, fmt.Errorf("spotify: bad id %q", l.ID)
 	}
@@ -460,10 +465,11 @@ func capTracks(tracks []Track, ids []string, trunc bool, note string) ([]Track, 
 
 func (s *Spotify) loadAlbum(ctx context.Context, id string) (Release, []string, error) {
 	var (
-		album  spAlbumRef
-		tracks []Track
-		ids    []string
-		head   sameHead
+		album      spAlbumRef
+		albumTotal int
+		tracks     []Track
+		ids        []string
+		head       sameHead
 	)
 	trunc, note, err := spWalk(func(offset int) (int, int, error) {
 		var d struct {
@@ -487,6 +493,7 @@ func (s *Spotify) loadAlbum(ctx context.Context, id string) (Release, []string, 
 			album = au.spAlbumRef
 		}
 		items, total := au.TracksV2.Items, au.TracksV2.TotalCount
+		albumTotal = total
 		page := make([]spTrack, len(items))
 		for i, it := range items {
 			page[i] = it.spTrack
@@ -516,6 +523,11 @@ func (s *Spotify) loadAlbum(ctx context.Context, id string) (Release, []string, 
 		return Release{}, nil, err
 	}
 	tracks, ids, trunc, note = capTracks(tracks, ids, trunc, note)
+	if albumTotal >= len(tracks) { // the payload's own count, unless a cut made it smaller than what we hold
+		for i := range tracks {
+			tracks[i].TrackTotal, tracks[i].AlbumID = albumTotal, id
+		}
+	}
 	return Release{Title: album.Name, Artist: strings.Join(album.Artists.names(), ", "),
 		ArtURL: album.CoverArt.best(), Date: album.Date.String(), Tracks: tracks,
 		Truncated: trunc, Note: note}, ids, nil

@@ -174,6 +174,11 @@ func (s SoundCloud) get(ctx context.Context, path string, q url.Values, v any) e
 
 // Load implements Loader.
 func (s SoundCloud) Load(ctx context.Context, l links.Link) (Release, error) {
+	r, err := s.load(ctx, l)
+	return stampRelease(r, string(l.Kind)), err
+}
+
+func (s SoundCloud) load(ctx context.Context, l links.Link) (Release, error) {
 	if l.Kind != links.Track && l.Kind != links.Playlist {
 		return Release{}, fmt.Errorf("soundcloud: unsupported link kind %q", l.Kind)
 	}

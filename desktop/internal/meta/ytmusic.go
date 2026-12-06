@@ -68,6 +68,11 @@ func (y YTMusic) post(ctx context.Context, call string, body map[string]any) (ma
 
 // Load implements Loader.
 func (y YTMusic) Load(ctx context.Context, l links.Link) (Release, error) {
+	r, err := y.load(ctx, l)
+	return stampRelease(r, string(l.Kind)), err
+}
+
+func (y YTMusic) load(ctx context.Context, l links.Link) (Release, error) {
 	switch l.Kind {
 	case links.Track:
 		return y.loadTrack(ctx, l.ID)
