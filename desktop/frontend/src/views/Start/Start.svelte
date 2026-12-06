@@ -7,7 +7,10 @@
   import { accountStatus, getLibrary, pickLibrary } from '../../lib/account';
   import { go } from '../../lib/route';
   import { t } from '../../lib/i18n';
-  import { stepFor, canSkip, finishFirstRun } from '../../components/firstrun/firstrun';
+  import { stepFor, canSkip, finishFirstRun, firstRunDone } from '../../components/firstrun/firstrun';
+
+  // ondone: the shell re-reads the account and shows the app (first run finished, or a returning user signed in again)
+  let { ondone = () => {} }: { ondone?: () => void } = $props();
 
   let signedIn = $state<boolean | null>(null);
   let library = $state('');
@@ -16,13 +19,15 @@
   const name = $derived(library.split(/[\\/]/).filter(Boolean).pop() ?? '');
 
   async function load() { signedIn = (await accountStatus()).signedIn; library = await getLibrary(); }
+  // signed in again after a sign-out (first run already done): straight back to the app
+  async function signedInNow() { await load(); if (signedIn && firstRunDone()) done(); }
   onMount(() => void load());
 
   async function choose() {
     failed = false;
     try { const d = await pickLibrary(); if (d) library = d; } catch { failed = true; }
   }
-  function done() { finishFirstRun(); go('download'); }
+  function done() { finishFirstRun(); go('download'); ondone(); }
 </script>
 
 <main class="fr" aria-labelledby="fr-title">
@@ -36,7 +41,7 @@
         <p class="t-12 ink-3">{t('start.step', { n: step === 'signin' ? 1 : 2 })}</p>
         {#if step === 'signin'}
           <h2 id="fr-step" class="t-20">{t('start.signin_title')}</h2>
-          <SignInStep onsignedin={load} />
+          <SignInStep onsignedin={signedInNow} />
         {:else}
           <h2 id="fr-step" class="t-20">{t('start.folder_title')}</h2>
           <p class="t-14 ink-2">{t('start.folder_text')}</p>

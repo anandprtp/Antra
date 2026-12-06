@@ -88,6 +88,9 @@ func Normalize(p Prefs) Prefs {
 	if p.TrackNumberPadding < 1 {
 		p.TrackNumberPadding = 2
 	}
+	if p.TrackNumberPadding > 9 { // pad is O(w^2); the UI caps at 9 too
+		p.TrackNumberPadding = 9
+	}
 	// A replacement holding an illegal character would put separators back in.
 	if strings.ContainsFunc(p.IllegalCharacterReplacement, illegal) {
 		p.IllegalCharacterReplacement = "_"

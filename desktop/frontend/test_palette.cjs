@@ -63,6 +63,7 @@ ok('format commands use the offered formats', run('format:mp3')[1] === 'mp3' && 
 ok('open log and export are events', run('log')[1] === 'open-log' && run('export')[1] === 'export');
 ok('sign out is offered signed in only', cmds.some((c) => c.key === 'signout') && !P.buildCommands(A, L, ROWS, FORMATS, false).some((c) => c.key === 'signout'));
 ok('navigation', run('go:settings')[1] === 'settings' && run('go:download')[1] === 'download' && run('go:start')[1] === 'start');
+ok('account and about open their settings areas', run('go:account')[2] === 'account' && run('go:about')[2] === 'about');
 ok('every command has words', cmds.every((c) => c.title && !/^palette\./.test(c.title) && !/^palette\./.test(c.group)));
 ok('keys are unique', new Set(cmds.map((c) => c.key)).size === cmds.length);
 

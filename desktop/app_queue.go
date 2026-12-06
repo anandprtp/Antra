@@ -14,6 +14,7 @@ import (
 
 	"github.com/anandprtp/Antra/desktop/internal/job"
 	"github.com/anandprtp/Antra/desktop/internal/library"
+	"github.com/anandprtp/Antra/desktop/internal/orphans"
 	"github.com/anandprtp/Antra/desktop/internal/queue"
 )
 
@@ -36,14 +37,14 @@ func (a *App) queue() (*queue.Queue, error) {
 		return nil, err
 	}
 	q := queue.Open(filepath.Join(s.dir, "queue.json"), a.runJob)
-	q.Finished = func(s job.Summary) { a.send("download:summary", s) }
+	q.Finished = func(s job.Summary) { a.testEvent("download:summary", s) }
+	q.RegisterOrphans = orphans.Register
 	q.NewSettings = func() json.RawMessage { b, _ := json.Marshal(a.Settings()); return b }
 	queues[a] = q
 	return q, nil
 }
 
 // runJob downloads one queued job with the Settings value it was enqueued with (Review Focus 5).
-// It still emits download:row for the old view until Task 6 (download:summary goes out from q.Finished).
 func (a *App) runJob(qctx context.Context, w queue.Work, qev func(job.RowEvent)) job.Summary {
 	st := defaultSettings()
 	if len(w.Settings) > 0 {
@@ -83,7 +84,7 @@ func (a *App) runJob(qctx context.Context, w queue.Work, qev func(job.RowEvent))
 			}
 			last = time.Now()
 		}
-		a.send("download:row", e)
+		a.testEvent("download:row", e)
 	})
 	release()
 	return sum
@@ -127,8 +128,7 @@ func (a *App) DownloadRetryFailed(jobID string) error {
 	return a.withQueue(func(q *queue.Queue) error { return q.RetryFailed(jobID) })
 }
 
-// closeQueue saves anything pending; call it on app shutdown.
-// shortcut: main.go (Task 2's) does not call it yet; Task 9 wires it into OnShutdown.
+// closeQueue saves anything pending; main.go calls it from OnShutdown.
 func (a *App) closeQueue() {
 	queuesMu.Lock()
 	q := queues[a]
@@ -138,7 +138,7 @@ func (a *App) closeQueue() {
 	}
 }
 
-// CancelDownload is the old view's Stop button until Task 6.
+// CancelDownload stops every job (sign-out uses it).
 func (a *App) CancelDownload() { a.DownloadCancelAll() }
 
 // openFolder is swapped by tests.

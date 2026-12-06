@@ -137,3 +137,25 @@ func TestRedirectNotFollowed(t *testing.T) {
 		t.Fatal("redirect followed")
 	}
 }
+
+func TestUseLocalSite(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"device_code":"d","user_code":"U","verification_url":"` + srv.URL + `/verify","expires_in":600,"interval":1}`))
+	}))
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	ob, oh, op, os := baseURL, trustedHost, trustedPort, trustedScheme
+	t.Cleanup(func() { baseURL, trustedHost, trustedPort, trustedScheme = ob, oh, op, os })
+	if trustedVerifyURL(srv.URL + "/verify") { // control: before the switch a local http URL is not trusted
+		t.Fatal("local URL trusted before UseLocalSite")
+	}
+	UseLocalSite(u.Hostname(), u.Port())
+	c, err := StartLogin(context.Background())
+	if err != nil || c.VerifyURL != srv.URL+"/verify" {
+		t.Fatalf("local site: %v %+v", err, c)
+	}
+	if trustedVerifyURL("https://antra.hoshi.cfd/verify") || trustedVerifyURL("http://"+u.Hostname()+":1/verify") {
+		t.Fatal("local site still trusts other origins")
+	}
+}

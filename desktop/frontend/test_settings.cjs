@@ -83,7 +83,7 @@ const view = read(path.join(__dirname, 'src/views/Settings/Settings.svelte'));
 const strings = JSON.parse(read(path.join(__dirname, 'src/locales/en/settings.json')));
 ok('the note text', strings.applies_next === 'Changes apply to the next download');
 ok('the note shows only while a job runs', /\{#if running\}[\s\S]*?t\('settings\.applies_next'\)/.test(view));
-ok('running comes from the queue snapshot', /DownloadStatus/.test(view) && /'running'/.test(view));
+ok('running comes from the shared queue poll (no second poller)', /from '\.\.\/Downloads\/store'/.test(view) && /'running'/.test(view) && !/DownloadStatus/.test(view));
 ok('renders from the catalog', /CATALOG/.test(view));
 ok('Appearance area mounts Task 8\'s component', /<Appearance\b/.test(view));
 ok('preview comes from Go', /NamingPreview/.test(view) && !/preview\.ts/.test(view));

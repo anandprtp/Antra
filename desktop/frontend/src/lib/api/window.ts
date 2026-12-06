@@ -1,8 +1,7 @@
 // Window chrome for the title strip (from Antra-GO's lib/api/window.ts), behind the same single door as the bindings.
 import { WindowMinimise, WindowToggleMaximise, WindowIsMaximised, Quit, Environment } from './index';
 
-// shortcut: main.go is not frameless yet, so the OS draws its own buttons and the strip hides ours; flip with Frameless: true
-export const FRAMELESS = false;
+export const FRAMELESS = true;
 
 const safe = <T>(f: () => T, d: T): T => { try { return f(); } catch { return d; } };
 

@@ -208,13 +208,12 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   sg.exports = sg.module.exports;
   vm.runInNewContext(so.outputFiles[0].text, sg, {});
   const X = sg.module.exports;
-  const kv = {}; const store = { getItem: (k) => (k in kv ? kv[k] : null), setItem: (k, v) => { kv[k] = v; } };
-  ok('sound default', JSON.stringify(X.loadSound(store)) === '{"name":"crystal","volume":70}' && X.SOUND_KEY === 'antra.free.sound');
-  X.saveSound({ name: 'blip', volume: 30 }, store);
-  ok('sound saved and read', X.loadSound(store).name === 'blip' && X.loadSound(store).volume === 30);
-  kv['antra.free.sound'] = '{"name":"<x>","volume":900}';
-  ok('junk sound falls back and clamps', X.loadSound(store).name === 'crystal' && X.loadSound(store).volume === 100);
-  ok('off plays nothing', X.playJobEnd({ name: 'off', volume: 50 }) === false);
+  // the job end plays what Appearance and the palette store (lib/palette), not a second copy of the choice
+  const storeSrc = fs.readFileSync(path.join(__dirname, 'src/views/Downloads/store.ts'), 'utf8');
+  const appear = fs.readFileSync(path.join(__dirname, 'src/components/settings/Appearance.svelte'), 'utf8');
+  ok('job-end sound reads the Appearance choice', /playJobEnd\(getSound\(\), getSoundVol\(\)\)/.test(storeSrc) && /from '\.\.\/\.\.\/lib\/palette'/.test(storeSrc)
+    && /getSound, setSound, getSoundVol, setSoundVol/.test(appear));
+  ok('off plays nothing', X.playJobEnd('off', 50) === false);
 
   // preview errors: Go's raw text maps to plain copy, never shown as is
   ok('link: private', D.linkErrorCopy('apple: playlist not found (it must be public)') === 'This playlist is private. Make it public and try again.');

@@ -244,3 +244,13 @@ func TestPrefsWrongTypesKeepDefaults(t *testing.T) {
 		t.Error("broken JSON must error")
 	}
 }
+
+func TestNormalizeClampsPadding(t *testing.T) {
+	for in, want := range map[int]int{-3: 2, 0: 2, 1: 1, 9: 9, 10: 9, 1 << 30: 9} {
+		p := Defaults()
+		p.TrackNumberPadding = in
+		if got := Normalize(p).TrackNumberPadding; got != want {
+			t.Errorf("padding %d -> %d, want %d", in, got, want)
+		}
+	}
+}

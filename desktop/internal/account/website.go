@@ -17,11 +17,19 @@ import (
 
 // Package vars so tests can point at a local server.
 var (
-	baseURL     = "https://antra.hoshi.cfd"
-	trustedHost = "antra.hoshi.cfd"
-	trustedPort = "443"
-	httpClient  = &http.Client{Timeout: 20 * time.Second, CheckRedirect: noRedirect}
+	baseURL       = "https://antra.hoshi.cfd"
+	trustedHost   = "antra.hoshi.cfd"
+	trustedPort   = "443"
+	trustedScheme = "https"
+	httpClient    = &http.Client{Timeout: 20 * time.Second, CheckRedirect: noRedirect}
 )
+
+// UseLocalSite points sign-in at a local dev server (http://127.0.0.1:<port> or localhost).
+// The caller has already checked the address; this only swaps the trusted origin.
+func UseLocalSite(host, port string) {
+	baseURL = "http://" + host + ":" + port
+	trustedScheme, trustedHost, trustedPort = "http", host, port
+}
 
 // A redirect could carry us (and the device code) to another host.
 func noRedirect(*http.Request, []*http.Request) error { return errors.New("unexpected redirect") }
@@ -41,11 +49,11 @@ type Code struct {
 // trustedVerifyURL: the URL is handed to the OS browser, so only https on our host.
 func trustedVerifyURL(raw string) bool {
 	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Scheme != "https" || u.User != nil || !strings.EqualFold(u.Hostname(), trustedHost) {
+	if err != nil || u.Scheme != trustedScheme || u.User != nil || !strings.EqualFold(u.Hostname(), trustedHost) {
 		return false
 	}
 	port := u.Port()
-	if port == "" {
+	if port == "" && trustedScheme == "https" {
 		port = "443"
 	}
 	return port == trustedPort

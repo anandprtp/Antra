@@ -1,0 +1,62 @@
+/* C6 Task 9 wiring: the shell routes signed-out/first-run to Get started, runs the one queue poll, feeds the sponsor toast,
+ * the cover light and the sidebar count, and the palette hand-overs reach their views. Source checks plus a sabotage pass
+ * (each sabotage must turn a check red). */
+const fs = require('fs'), path = require('path');
+const R = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const files = { app: 'src/App.svelte', dl: 'src/views/Downloads/Downloads.svelte', set: 'src/views/Settings/Settings.svelte',
+  dot: 'src/components/shell/GatewayDot.svelte', main: 'src/main.ts', win: 'src/lib/api/window.ts', start: 'src/views/Start/Start.svelte' };
+
+function walk(d, out = []) {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p, out); else if (/\.(ts|svelte)$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+
+function checks(src) {
+  const c = [];
+  const ok = (name, v) => c.push([name, !!v]);
+  const all = walk(path.join(__dirname, 'src')).map((p) => [path.relative(__dirname, p).split(path.sep).join('/'), fs.readFileSync(p, 'utf8')]);
+  ok('old views gone', !/SignIn|UsageChip|legacy\.css|Stub\.svelte/.test(src.app) && !all.some(([p]) => /Stub\.svelte$|SignIn\.svelte$|UsageChip|legacy\.css/.test(p)));
+  ok('signed out or first run shows Get started', /const inApp = \$derived\(!!acct\?\.signedIn && !firstRun\)/.test(src.app) && /\{#if !inApp \|\| \$route\.name === 'start'\}/.test(src.app));
+  ok('first run decided by needsFirstRun', /firstRun = needsFirstRun\(/.test(src.app));
+  ok('Get started hands back to the shell', /<Start ondone=\{refresh\}/.test(src.app) && /ondone\(\)/.test(src.start));
+  ok('palette only signed in, with sign out', /\{#if paletteOpen && inApp\}<Palette .*onsignout=\{leave\}/.test(src.app));
+  ok('one queue poll, started by the shell', /downloads\.start\(\)/.test(src.app) && all.filter(([, s]) => /\bDownloadStatus\(/.test(s)).map(([p]) => p).join() === 'src/views/Downloads/store.ts');
+  ok('job ends feed the sponsor toast', /downloads\.onEnd\([\s\S]*?jobFinished\(busy\)/.test(src.app));
+  ok('cover light follows the running or newest finished job', /startArtworkTheme\(\(\) => \{[\s\S]*?state === 'running'[\s\S]*?find\(finished\)/.test(src.app));
+  ok('sidebar counts unfinished jobs', /<Sidebar downloads=\{waiting\}/.test(src.app) && /!finished\(j\)\)\.length/.test(src.app));
+  ok('gateway dot in the title strip only in the app', /\{#snippet status\(\)\}\{#if inApp\}<GatewayDot \/>/.test(src.app));
+  ok('gateway asked at most every 30 s and only while visible', /visibilityState !== 'visible' \|\| Date\.now\(\) - last < 30_000/.test(src.dot) && /GatewayStatus\(\)/.test(src.dot));
+  ok('Downloads takes the palette link and commands', /pendingLink\.subscribe\(\(l\) => \{ if \(l\) \{ pendingLink\.set\(null\); text = l; preview\(\);/.test(src.dl) && /pendingCmd\.subscribe/.test(src.dl) && /logOpen = true/.test(src.dl));
+  ok('Settings takes the palette flash', /flashSetting\.subscribe/.test(src.set) && /const k = flashKey \?\? where\.key/.test(src.set));
+  ok('fonts applied at start', /initFont\(\)/.test(src.main));
+  ok('frameless window draws its buttons', /export const FRAMELESS = true/.test(src.win));
+  ok('nothing listens to download:* events', !all.some(([, s]) => /EventsOn\(['"]download:/.test(s)));
+  return c;
+}
+
+const src = Object.fromEntries(Object.entries(files).map(([k, p]) => [k, R(p)]));
+const base = checks(src);
+let fail = 0;
+for (const [n, v] of base) { if (!v) { fail++; console.log('FAIL', n); } }
+const sab = [
+  ['app', '!!acct?.signedIn && !firstRun', '!!acct?.signedIn'],
+  ['app', 'jobFinished(busy)', 'void busy'],
+  ['app', 'downloads.start();', ''],
+  ['app', "find((j) => j.state === 'running')", 'find(() => false)'],
+  ['dot', "visibilityState !== 'visible' || ", ''],
+  ['dl', 'pendingLink.set(null); text = l; preview();', 'pendingLink.set(null);'],
+  ['set', 'flashKey ?? where.key', 'where.key'],
+  ['main', 'initFont()\n', '\n'],
+  ['app', '{#if paletteOpen && inApp}', '{#if paletteOpen}'],
+];
+let caught = 0;
+for (const [k, a, b] of sab) {
+  if (!src[k].includes(a)) { fail++; console.log('NO-OP sabotage', a); continue; }
+  const red = checks({ ...src, [k]: src[k].replace(a, b) }).some(([, v]) => !v);
+  if (red) caught++; else { fail++; console.log('MISSED sabotage', a); }
+}
+console.log(fail ? `shell wiring: ${fail} FAILED` : `shell wiring: ${base.length}/${base.length} ok, ${caught}/${sab.length} sabotages caught`);
+process.exit(fail ? 1 : 0);

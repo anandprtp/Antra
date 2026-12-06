@@ -8,6 +8,8 @@
   "go_download": "Go to Downloads",
   "go_settings": "Go to Settings",
   "go_start": "Go to Get started",
+  "go_account": "Go to Account, usage and network check",
+  "go_about": "Go to About, version and licences",
   "format": "Download as {name}",
   "format_failed": "Could not change the format. Try again from Settings.",
   "theme_dark": "Theme: Dark",

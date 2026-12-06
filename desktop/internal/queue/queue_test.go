@@ -436,3 +436,30 @@ func TestUnreadableFileNeverOverwritten(t *testing.T) {
 		t.Fatal("unreadable queue.json was replaced")
 	}
 }
+
+func TestOrphanPathsFromSummary(t *testing.T) {
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		return job.Summary{Orphans: []string{"x.flac"}, OrphanPaths: []string{"/lib/p/x.flac"}}
+	}}
+	q, _ := open(t, s)
+	var got []string
+	q.RegisterOrphans = func(p []string) string { got = p; return "set1" }
+	q.Add("P", "", "playlist", tracks("p", 1), true, nil)
+	q.Wait()
+	if q.Snapshot().Jobs[0].OrphanSet != "set1" || len(got) != 1 || got[0] != "/lib/p/x.flac" {
+		t.Fatalf("summary orphans not registered: %v", got)
+	}
+}
+
+func TestExportRows(t *testing.T) {
+	q, _ := open(t, &stub{})
+	id, _ := q.Add("Album", "", "album", tracks("a", 3), true, nil)
+	q.Wait()
+	rows, name, err := q.ExportRows(id)
+	if err != nil || name != "Album" || len(rows) != 3 || rows[1].Track.Title != "a1" || filepath.Base(rows[1].Path) != "a1.flac" {
+		t.Fatalf("%v %q %+v", err, name, rows)
+	}
+	if _, _, err := q.ExportRows("nope"); err == nil {
+		t.Fatal("unknown job exported")
+	}
+}

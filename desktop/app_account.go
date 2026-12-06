@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/account"
@@ -13,7 +16,44 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
 )
 
-const gatewayURL = "https://go.anandserver.cfd"
+// gatewayURL is the free lane; ANTRA_FREE_GATEWAY may replace it with a local dev stack (applyDevOverrides).
+var gatewayURL = "https://go.anandserver.cfd"
+
+// localURL accepts only http://127.0.0.1:<port> or http://localhost:<port> (no path, user or query).
+func localURL(raw string) (host, port string, ok bool) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		(u.Path != "" && u.Path != "/") || u.Port() == "" {
+		return "", "", false
+	}
+	if h := u.Hostname(); h != "127.0.0.1" && h != "localhost" {
+		return "", "", false
+	}
+	if n, err := strconv.Atoi(u.Port()); err != nil || n < 1 || n > 65535 {
+		return "", "", false
+	}
+	return u.Hostname(), u.Port(), true
+}
+
+// applyDevOverrides reads ANTRA_FREE_GATEWAY and ANTRA_FREE_SITE once at startup. Unset = the live hosts.
+func applyDevOverrides(getenv func(string) string) {
+	if v := getenv("ANTRA_FREE_GATEWAY"); v != "" {
+		if h, p, ok := localURL(v); ok {
+			gatewayURL = "http://" + h + ":" + p
+			log.Printf("dev: gateway is %s", gatewayURL)
+		} else {
+			log.Print("dev: ANTRA_FREE_GATEWAY ignored (only http://127.0.0.1:<port> or http://localhost:<port>)")
+		}
+	}
+	if v := getenv("ANTRA_FREE_SITE"); v != "" {
+		if h, p, ok := localURL(v); ok {
+			account.UseLocalSite(h, p)
+			log.Printf("dev: sign-in site is http://%s:%s", h, p)
+		} else {
+			log.Print("dev: ANTRA_FREE_SITE ignored (only http://127.0.0.1:<port> or http://localhost:<port>)")
+		}
+	}
+}
 
 // SignInCode is what the sign-in screen shows. Error is set when sign-in could not start.
 type SignInCode struct {
