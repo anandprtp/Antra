@@ -219,3 +219,28 @@ func TestPlaylistStemIgnoresDisc(t *testing.T) {
 		t.Errorf("album stem still has the disc prefix: %q", got)
 	}
 }
+
+func TestPlaylistStemNoDiscInAnyMode(t *testing.T) {
+	tr := meta.Track{Title: "Song", DiscNumber: 2, DiscTotal: 2, TrackNumber: 3, PlaylistName: "P", PlaylistPosition: 7}
+	for _, m := range []string{"prefix", "dash", "track_only", "offset", "folder"} {
+		p := Defaults()
+		p.MultiDiscHandling = m
+		if got := PlaylistStem(tr, p, Output{}); got != "07 - Song" {
+			t.Errorf("%s: %q", m, got)
+		}
+	}
+}
+
+func TestPrefsWrongTypesKeepDefaults(t *testing.T) {
+	var p Prefs
+	err := json.Unmarshal([]byte(`{"track_number_padding":"x","title_casing":5,"whitespace_handling":"dash","remove_duplicate_artists":"no"}`), &p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.TrackNumberPadding != 2 || p.TitleCasing != "nothing" || p.WhitespaceHandling != "dash" || !p.RemoveDuplicateArtists {
+		t.Errorf("%+v", p)
+	}
+	if json.Unmarshal([]byte(`{"track_number_padding":`), &p) == nil {
+		t.Error("broken JSON must error")
+	}
+}

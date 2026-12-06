@@ -4,6 +4,7 @@ package naming
 
 import (
 	"encoding/json"
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -119,7 +120,10 @@ func Normalize(p Prefs) Prefs {
 func (p *Prefs) UnmarshalJSON(b []byte) error {
 	type plain Prefs
 	q := plain(Defaults())
-	if err := json.Unmarshal(b, &q); err != nil {
+	// A wrongly typed field keeps its default (json carries on past it);
+	// only broken JSON is an error.
+	var te *json.UnmarshalTypeError
+	if err := json.Unmarshal(b, &q); err != nil && !errors.As(err, &te) {
 		return err
 	}
 	*p = Prefs(q)
@@ -275,6 +279,9 @@ func trackToken(num, disc, prefixTotal int, p Prefs) string {
 		return ""
 	}
 	base := pad(num, p.TrackNumberPadding)
+	if prefixTotal < 0 { // no disc part at all (playlist stems)
+		return base
+	}
 	switch p.MultiDiscHandling {
 	case "track_only", "folder":
 		return base
@@ -476,7 +483,9 @@ func PlaylistStem(t meta.Track, p Prefs, out Output) string {
 	if n <= 0 {
 		n = t.TrackNumber
 	}
-	return render(p.AlbumTrackFilenameTemplate, ctx(t, p, out, n, 1, 0), p, false)
+	c := ctx(t, p, out, n, 1, -1)
+	c["disc_total"] = "1"
+	return render(p.AlbumTrackFilenameTemplate, c, p, false)
 }
 
 // DiscFolder is "CD<n>" in folder mode on a release with more than one disc, else "".
