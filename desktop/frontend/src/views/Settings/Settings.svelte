@@ -8,6 +8,7 @@
   import { toast } from '../../lib/toast';
   import { CATALOG, AREAS, TAGS, TOKENS, NAMING_DEFAULTS, parseTarget, choiceLabel, type SettingRow } from '../../lib/settingsCatalog';
   import { Settings as getSettings, SetSettings, PickLibrary, NamingPreview, DownloadStatus } from '../../lib/api';
+  import { RANGE, parseNumber, mergeStored, serialSaver } from '../../lib/settingsSave';
   import Row from '../../components/settings/Row.svelte';
   import Segmented from '../../components/settings/Segmented.svelte';
   import Appearance from '../../components/settings/Appearance.svelte';
@@ -31,26 +32,27 @@
   const cur = $derived(AREAS.find((a) => a.id === where.area) ?? AREAS[0]);
   const rows = $derived(CATALOG.filter((r) => r.area === cur.id && r.kind !== 'app'));
   const templates = $derived(rows.filter((r) => r.kind === 'template'));
-  // number ranges normalize() enforces (anything else falls back to its default there)
-  const RANGE: Record<string, [number, number, number]> = {
-    track_number_padding: [1, 6, 1], embedded_artwork_size: [0, 10000, 100], local_artwork_size: [0, 10000, 100],
-    jpeg_image_quality: [50, 100, 1], post_command_timeout: [1, 600, 1], verify_audio_threshold: [0.2, 0.45, 0.01],
-  };
-
   async function load() {
     try { prefs = { ...(await getSettings()) }; } catch { toast(t('settings.load_failed'), { tone: 'error' }); }
   }
-  async function save(key: string) {
+  // keys typed into since the last change event: a reload from Go must not overwrite them
+  const dirty = new Set<string>();
+  async function reconcile() {
+    try { prefs = mergeStored(prefs ?? {}, { ...(await getSettings()) }, dirty); } catch { /* keep what is shown */ }
+  }
+  // one save in flight at a time; a change made meanwhile runs after it with the latest values
+  const save = serialSaver(async (keys, more) => {
     if (!prefs) return;
     try {
-      await SetSettings(prefs as never);
-      saved = { ...saved, [key]: (saved[key] ?? 0) + 1 };
+      await SetSettings($state.snapshot(prefs) as never);
+      saved = { ...saved, ...Object.fromEntries(keys.map((k) => [k, (saved[k] ?? 0) + 1])) };
+      if (!more()) await reconcile(); // Go normalizes some values (blank cover name -> "cover"): show what is stored
     } catch {
       toast(t('settings.save_failed'), { tone: 'error' });
-      await load(); // show what is really stored
+      await reconcile(); // show what is really stored, keep what is being typed
     }
-  }
-  function set(key: string, v: unknown) { if (prefs) { prefs[key] = v; void save(key); } }
+  });
+  function set(key: string, v: unknown) { if (prefs) { prefs[key] = v; dirty.delete(key); void save(key); if (cur.id === 'files') schedulePreview(); } }
 
   // live naming preview from Go (C6-R12), 150 ms after the last keystroke
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -73,22 +75,23 @@
     const a = el?.selectionStart ?? v.length, b = el?.selectionEnd ?? v.length;
     prefs[lastTemplate] = v.slice(0, a) + `{${tok}}` + v.slice(b);
     schedulePreview();
+    dirty.delete(lastTemplate);
     void save(lastTemplate);
     tick().then(() => { el?.focus(); const p = a + tok.length + 2; el?.setSelectionRange(p, p); });
   }
   function restoreDefaults() {
     if (!prefs) return;
     Object.assign(prefs, NAMING_DEFAULTS);
+    dirty.clear();
     schedulePreview();
     void save('__restore');
     toast(t('settings.restored'));
   }
 
-  function setNumber(r: SettingRow, raw: string) {
-    const [lo, hi] = RANGE[r.key] ?? [0, Infinity];
-    const n = Number(raw);
-    if (!Number.isFinite(n)) return void load();
-    set(r.key, r.key === 'verify_audio_threshold' ? Math.min(hi, Math.max(lo, n)) : Math.round(Math.min(hi, Math.max(lo, n))));
+  function setNumber(r: SettingRow, el: HTMLInputElement) {
+    const n = parseNumber(r.key, el.value);
+    if (n === null) { el.value = String(prefs?.[r.key] ?? ''); return; } // empty or invalid: keep the stored value and show it again
+    set(r.key, n);
   }
 
   function toggleTag(id: string, on: boolean) {
@@ -108,6 +111,7 @@
     if (!prefs) return;
     prefs.post_command_confirmed = false;
     if (prefs.post_command_enabled) { prefs.post_command_enabled = false; gate = !!String(prefs.post_command).trim(); }
+    dirty.delete('post_command');
     void save('post_command');
   }
   function confirmCommand() {
@@ -178,7 +182,7 @@
               <div class="jump" data-key={r.key} onfocusin={() => (lastTemplate = r.key)}>
                 <Row label={r.label} help={r.help} saved={saved[r.key]}>
                   <Field label={r.label} hideLabel bind:value={prefs[r.key]} bind:input={inputs[r.key]}
-                    oninput={() => { lastTemplate = r.key; schedulePreview(); }} onchange={() => save(r.key)} />
+                    oninput={() => { lastTemplate = r.key; dirty.add(r.key); schedulePreview(); }} onchange={() => { dirty.delete(r.key); void save(r.key); }} />
                 </Row>
               </div>
               {#if r === templates[templates.length - 1]}
@@ -204,7 +208,7 @@
                     <Switch label={r.label} bind:checked={prefs.post_command_enabled} onchange={enableCommand} />
                     {#if prefs.post_command_enabled}<p class="t-12 ink-3">{t('settings.cmd_confirmed')}</p>{/if}
                   {:else if r.key === 'post_command'}
-                    <Field label={r.label} hideLabel bind:value={prefs.post_command} placeholder={t('settings.cmd_placeholder')} onchange={commandChanged} />
+                    <Field label={r.label} hideLabel bind:value={prefs.post_command} placeholder={t('settings.cmd_placeholder')} oninput={() => dirty.add('post_command')} onchange={commandChanged} />
                   {:else if r.kind === 'switch'}
                     <Switch label={r.label} checked={prefs[r.key]} onchange={(v) => set(r.key, v)} />
                   {:else if r.kind === 'segmented'}
@@ -214,15 +218,15 @@
                       {#each r.values ?? [] as v (v)}<option value={v}>{choiceLabel(r, v)}</option>{/each}
                     </select>
                   {:else if r.kind === 'number'}
-                    <input class="num t-14" type="number" aria-label={r.label} min={RANGE[r.key]?.[0]} max={RANGE[r.key]?.[1]} step={RANGE[r.key]?.[2]}
-                      value={prefs[r.key]} onchange={(e) => setNumber(r, e.currentTarget.value)} />
+                    <input class="num t-14" type="number" aria-label={r.label} min={RANGE[r.key]?.[0]} max={Number.isFinite(RANGE[r.key]?.[1]) ? RANGE[r.key]?.[1] : undefined} step={RANGE[r.key]?.[2]}
+                      value={prefs[r.key]} onchange={(e) => setNumber(r, e.currentTarget)} />
                   {:else if r.kind === 'path'}
                     <div class="pathrow">
                       <span class="t-14" title={t('settings.folder_hint')}>{prefs.library ? baseName(prefs.library) : t('settings.no_folder')}</span>
                       <button class="btn quiet" onclick={chooseLibrary}>{t('settings.choose')}</button>
                     </div>
                   {:else}
-                    <Field label={r.label} hideLabel bind:value={prefs[r.key]} onchange={() => save(r.key)} />
+                    <Field label={r.label} hideLabel bind:value={prefs[r.key]} oninput={() => dirty.add(r.key)} onchange={() => { dirty.delete(r.key); void save(r.key); }} />
                   {/if}
                 </Row>
               </div>

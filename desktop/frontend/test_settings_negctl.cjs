@@ -10,7 +10,9 @@ function run(catalog, goSrc) {
   return spawnSync(process.execPath, [path.join(__dirname, 'test_settings.cjs')], { env: { ...process.env, SETTINGS_CATALOG: c, SETTINGS_GO: g }, encoding: 'utf8' }).status;
 }
 const sub = (a, b) => { if (!cat.includes(a)) throw new Error('anchor gone: ' + a); return cat.replace(a, b); };
+const goSub = (a, b) => { if (!go.includes(a)) throw new Error('Go anchor gone: ' + a); return go.replace(a, b); };
 const CASES = [
+  ['a choice row written as text keeping its values', sub("label: 'Date format', kind: 'segmented', values: ['iso', 'year', 'dmy', 'mdy']", "label: 'Date format', kind: 'text', values: ['iso', 'year', 'dmy', 'mdy']"), go],
   ['a Go key loses its row', sub(/\n  \{ key: 'sidecar_nfo'[^\n]*/.exec(cat)[0], ''), go],
   ['a row appears twice', sub("  // Playlists", "  { key: 'replaygain', area: 'lyrics', label: 'x', kind: 'switch' },\n  // Playlists"), go],
   ['a choice loses a value', sub("'opus', 'mp3'], help: 'What", "'opus'], help: 'What"), go],
@@ -19,7 +21,7 @@ const CASES = [
   ['a naming default drifts', sub("track_number_padding: 2,", "track_number_padding: 3,"), go],
   ['an app row goes missing', sub(/\n  \{ key: 'sound_volume'[^\n]*/.exec(cat)[0], ''), go],
   ['a row in an unknown area', sub("area: 'download', label: 'Strict matching'", "area: 'misc', label: 'Strict matching'"), go],
-  ['a new Go field without a row', cat, go.replace('PostCommandTimeout   int    `json:"post_command_timeout"`', 'PostCommandTimeout   int    `json:"post_command_timeout"`\n\tNewThing bool `json:"new_thing"`')],
+  ['a new Go field without a row', cat, goSub('PostCommandTimeout   int    `json:"post_command_timeout"`', 'PostCommandTimeout   int    `json:"post_command_timeout"`\n\tNewThing bool `json:"new_thing"`')],
 ];
 let fail = 0;
 if (run(cat, go) !== 0) { fail++; console.log('FAIL baseline does not pass'); }

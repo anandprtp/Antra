@@ -63,6 +63,7 @@ for (const [key, vals] of Object.entries(allowed)) {
 }
 for (const r of goRows) if (r.kind === 'segmented' || r.kind === 'select') ok(`${r.key}: a choice row has Go's list`, key_in(allowed, r.key));
 function key_in(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+for (const k of Object.keys(allowed)) { const r = goRows.find((x) => x.key === k); ok(`${k}: a Go choice is a switch, select or segmented row, never text`, r && ['switch', 'select', 'segmented'].includes(r.kind), r && r.kind); }
 ok('segmented rows have 2-4 values', goRows.filter((r) => r.kind === 'segmented').every((r) => r.values.length >= 2 && r.values.length <= 4));
 ok('every tag toggle has a label', same(C.TAGS.map((t) => t[0]), allowed.disabled_tags));
 
