@@ -1,0 +1,133 @@
+// The command palette's logic (C6-R4): link detection, fuzzy ranking, the keyboard model, the command list, and the
+// small app-only preferences it edits (sound). Pure apart from localStorage and the two hand-over stores below.
+import { writable } from 'svelte/store';
+import type { SettingRow } from './settingsCatalog';
+import { FONTS } from './fonts';
+
+/** Hand-over to the Downloads view: "Preview this link" writes the link here and goes to the download route; the view
+ *  reads it, previews it and sets it back to null. */
+export const pendingLink = writable<string | null>(null);
+/** Hand-over to the Settings view: a "jump" command writes the catalog key here; the view scrolls to it, flashes it and
+ *  sets it back to null. */
+export const flashSetting = writable<string | null>(null);
+/** Commands that live in other views are sent as a window event `antra:palette` with detail {cmd}: 'open-log' | 'export'. */
+export const PALETTE_EVENT = 'antra:palette';
+
+/* ── sound preferences (read by Downloads when a whole job ends) ─────────────────────────────────────────────────── */
+export type SoundName = 'off' | 'crystal' | 'pluck' | 'blip';
+export const SOUNDS: SoundName[] = ['off', 'crystal', 'pluck', 'blip'];
+export const SOUND_KEY = 'antra.free.sound', VOLUME_KEY = 'antra.free.soundvol';
+const get = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
+const put = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* this session only */ } };
+export const getSound = (): SoundName => { const v = get(SOUND_KEY) as SoundName; return SOUNDS.includes(v) ? v : 'crystal'; };
+export const setSound = (n: string): SoundName => { const v = SOUNDS.includes(n as SoundName) ? (n as SoundName) : 'crystal'; put(SOUND_KEY, v); return v; };
+export function getSoundVol(): number { const n = Number(get(VOLUME_KEY)); return get(VOLUME_KEY) !== null && Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 70; }
+export function setSoundVol(n: number): number { const v = Math.max(0, Math.min(100, Math.round(Number(n) || 0))); put(VOLUME_KEY, String(v)); return v; }
+
+/* ── links ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
+const HOSTS = /^(?:(?:www\.)?(?:deezer\.com|tidal\.com|qobuz\.com|soundcloud\.com)|link\.deezer\.com|deezer\.page\.link|listen\.tidal\.com|(?:open|play)\.qobuz\.com|open\.spotify\.com|spotify\.link|music\.apple\.com|music\.youtube\.com|music\.amazon\.[a-z.]{2,8}|on\.soundcloud\.com)$/;
+/** The text as a link the engine can read, or null. Only https (or a spotify: uri), a known music host, no credentials. */
+export function asLink(text: string): string | null {
+  const s = String(text || '').trim();
+  if (!s || /\s/.test(s) || s.length > 2048) return null;
+  if (/^spotify:(album|playlist|track|artist):[A-Za-z0-9]{22}$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && !u.username && !u.password && HOSTS.test(u.hostname.toLowerCase()) ? s : null;
+  } catch { return null; }
+}
+
+/* ── fuzzy ranking ───────────────────────────────────────────────────────────────────────────────────────────────── */
+/** -1 = no match. Higher is better: a substring beats a word-start run beats scattered letters; shorter text wins ties. */
+export function fuzzy(query: string, text: string): number {
+  const q = query.trim().toLowerCase(), s = text.toLowerCase();
+  if (!q) return 0;
+  const at = s.indexOf(q);
+  if (at >= 0) return 1000 - at * 2 - (s.length - q.length) * 0.1 + (at === 0 || /\W/.test(s[at - 1]) ? 60 : 0);
+  let i = 0, score = 0, prev = -2;
+  for (const ch of q) {
+    if (ch === ' ') continue;
+    const j = s.indexOf(ch, i);
+    if (j < 0) return -1;
+    score += (j === prev + 1 ? 8 : 1) + (j === 0 || /\W/.test(s[j - 1]) ? 6 : 0);
+    prev = j; i = j + 1;
+  }
+  return 100 + score - (s.length - q.length) * 0.1;
+}
+
+export interface Command { key: string; group: string; title: string; sub?: string; icon?: 'search' | 'link' | 'history'; run: () => void }
+/** Commands matching the query, best first (all of them, in list order, for an empty query), at most `max`. */
+export function rank(cmds: Command[], query: string, max = 12): Command[] {
+  if (!query.trim()) return cmds.slice(0, max);
+  return cmds.map((c, i) => ({ c, i, s: fuzzy(query, `${c.title} ${c.group} ${c.sub ?? ''}`) })).filter((x) => x.s >= 0)
+    .sort((a, b) => b.s - a.s || a.i - b.i).slice(0, max).map((x) => x.c);
+}
+
+/* ── keyboard ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+export type PKey = 'up' | 'down' | 'first' | 'last' | 'run' | 'close' | null;
+export function paletteKey(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; isComposing?: boolean }): PKey {
+  if (e.isComposing || e.altKey) return null;
+  const mod = !!(e.ctrlKey || e.metaKey);
+  switch (e.key) {
+    case 'ArrowDown': return mod ? 'last' : 'down';
+    case 'ArrowUp': return mod ? 'first' : 'up';
+    case 'Enter': return e.shiftKey ? null : 'run';
+    case 'Escape': return 'close';
+  }
+  return null;
+}
+/** Next selection in a list of n (-1 = none): wraps both ways. */
+export function move(sel: number, key: PKey, n: number): number {
+  if (n <= 0) return -1;
+  if (key === 'first') return 0;
+  if (key === 'last') return n - 1;
+  if (key === 'down') return sel < 0 || sel >= n - 1 ? 0 : sel + 1;
+  if (key === 'up') return sel <= 0 ? n - 1 : sel - 1;
+  return Math.min(sel, n - 1);
+}
+export const target = (sel: number, n: number): number => (n <= 0 ? -1 : sel >= 0 && sel < n ? sel : 0);
+
+/* ── the command list ────────────────────────────────────────────────────────────────────────────────────────────── */
+export interface Acts {
+  go: (name: 'download' | 'settings' | 'start', id?: string) => void;
+  setTheme: (id: 'dark' | 'light' | 'system') => void;
+  setFont: (id: string) => void;
+  setMotion: (id: 'auto' | 'full' | 'calm' | 'still') => void;
+  setArtwork: (on: boolean) => void;
+  setSound: (id: SoundName) => void;   // also plays it, so the choice is heard
+  setVolume: (v: number) => void;      // also plays it
+  setFormat: (id: string) => void;
+  signOut: () => void;
+  event: (cmd: 'open-log' | 'export') => void;
+  jump: (row: SettingRow) => void;
+}
+export interface Labels { [k: string]: string }
+
+/** Every command the palette offers. `L` supplies the words (locales/en/palette.json), `formats` is [id, label][]. */
+export function buildCommands(a: Acts, L: (k: string, v?: Record<string, unknown>) => string, rows: SettingRow[], formats: [string, string][], signedIn = true): Command[] {
+  const out: Command[] = [];
+  const add = (key: string, group: string, title: string, run: () => void, sub?: string, icon?: Command['icon']) => out.push({ key, group: L('palette.g.' + group), title, run, sub, icon });
+  add('go:download', 'go', L('palette.go_download'), () => a.go('download'));
+  add('go:settings', 'go', L('palette.go_settings'), () => a.go('settings'));
+  add('go:start', 'go', L('palette.go_start'), () => a.go('start'));
+  for (const [id, label] of formats) add('format:' + id, 'format', L('palette.format', { name: label }), () => a.setFormat(id));
+  for (const id of ['dark', 'light', 'system'] as const) add('theme:' + id, 'theme', L('palette.theme_' + id), () => a.setTheme(id));
+  add('art:on', 'theme', L('palette.artwork_on'), () => a.setArtwork(true));
+  add('art:off', 'theme', L('palette.artwork_off'), () => a.setArtwork(false));
+  for (const f of FONTS) add('font:' + f.id, 'font', L('palette.font', { name: f.label }), () => a.setFont(f.id));
+  for (const id of ['auto', 'full', 'calm', 'still'] as const) add('motion:' + id, 'motion', L('palette.motion_' + id), () => a.setMotion(id));
+  for (const id of SOUNDS) add('sound:' + id, 'sound', L('palette.sound_' + id), () => a.setSound(id));
+  for (const v of [25, 50, 75, 100]) add('vol:' + v, 'sound', L('palette.volume', { value: v }), () => a.setVolume(v));
+  add('log', 'app', L('palette.open_log'), () => a.event('open-log'), undefined, 'history');
+  add('export', 'app', L('palette.export'), () => a.event('export'));
+  if (signedIn) add('signout', 'app', L('palette.sign_out'), () => a.signOut());
+  for (const r of rows) add('set:' + r.key, 'setting', r.label, () => a.jump(r), r.area);
+  return out;
+}
+
+/** What Enter does with the text: a link previews, otherwise the best command. The list shown for the text. */
+export function optionsFor(cmds: Command[], text: string, preview: (link: string) => void, L: (k: string) => string): Command[] {
+  const link = asLink(text);
+  if (link) return [{ key: 'link', group: '', title: L('palette.preview_link'), sub: link.length > 80 ? link.slice(0, 77) + '...' : link, icon: 'link', run: () => preview(link) }];
+  return rank(cmds, text);
+}
