@@ -22,6 +22,7 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
 	"github.com/anandprtp/Antra/desktop/internal/job"
 	"github.com/anandprtp/Antra/desktop/internal/links"
+	"github.com/anandprtp/Antra/desktop/internal/lyrics"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -104,6 +105,7 @@ func newRig(t *testing.T) *rig {
 	dz := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(dz.Close)
 	r.a.dz = &meta.Deezer{HTTP: dz.Client(), Base: dz.URL}
+	r.a.lyr = &lyrics.Fetcher{HTTP: dz.Client(), LRCLIB: dz.URL, LRCRed: dz.URL, Boidu: dz.URL, LyricsPlus: []string{dz.URL}}
 	r.a.directSrc = map[string]direct.Source{}
 	for _, n := range []string{"youtube", "jiosaavn", "netease"} {
 		f := &fakeDirect{name: n}

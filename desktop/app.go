@@ -9,6 +9,7 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/account"
 	"github.com/anandprtp/Antra/desktop/internal/direct"
 	"github.com/anandprtp/Antra/desktop/internal/links"
+	"github.com/anandprtp/Antra/desktop/internal/lyrics"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -35,6 +36,7 @@ type App struct {
 	emit       func(name string, data any)
 	dz         *meta.Deezer             // Deezer used by enrich
 	directSrc  map[string]direct.Source // direct audio sources; nil = YouTube Music, JioSaavn, NetEase
+	lyr        *lyrics.Fetcher          // lyrics chain; nil = the real providers and the gateway
 }
 
 func NewApp() *App { return &App{} }

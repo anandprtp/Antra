@@ -4,9 +4,12 @@ package job
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
+	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -15,9 +18,15 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/download"
 	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
+	"github.com/anandprtp/Antra/desktop/internal/fsutil"
+	"github.com/anandprtp/Antra/desktop/internal/library"
+	"github.com/anandprtp/Antra/desktop/internal/loudness"
+	"github.com/anandprtp/Antra/desktop/internal/lyrics"
 	"github.com/anandprtp/Antra/desktop/internal/match"
 	"github.com/anandprtp/Antra/desktop/internal/media"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
+	"github.com/anandprtp/Antra/desktop/internal/naming"
+	"github.com/anandprtp/Antra/desktop/internal/tag"
 )
 
 var (
@@ -44,12 +53,22 @@ func (e *NoSourceError) Error() string {
 }
 func (e *NoSourceError) Is(t error) bool { return t == ErrNoSource }
 
-// Placer puts a finished .part into the library (implemented by the library package).
+// Placer decides where a track goes and puts a finished .part there (the library package).
 type Placer interface {
-	Place(ctx context.Context, t meta.Track, partPath, ext string) (finalPath string, err error)
-	PartPath(t meta.Track, ext string) (string, error)
-	Exists(t meta.Track, ext string) (string, bool)
+	Target(t meta.Track, out naming.Output) (path, existing string, skip bool, err error)
+	Place(ctx context.Context, t meta.Track, partPath string, out naming.Output) (string, error)
 	Tidy(t meta.Track)
+}
+
+// Library is a Placer that also keeps playlist folders (the library package).
+type Library interface {
+	Placer
+	EnsurePlaylistCopy(t meta.Track, canonical string) string
+	Renumber(name string, rows []library.Row) map[string]string
+	Orphans(name string, keep []string) []string
+	Prune(paths []string) error
+	WriteManifest(name string, paths []string) error
+	Leftovers(name string) []string
 }
 
 // Config is what the user asked for. FFmpeg "" means not found; Direct maps a direct source name to it.
@@ -58,6 +77,12 @@ type Config struct {
 	PreferExplicit, Strict, Allow16 bool
 	FFmpeg                          string
 	Direct                          map[string]direct.Source
+	Files                           Files
+	Lyrics                          *lyrics.Fetcher // nil = no lyrics lookups
+	HTTP                            *http.Client    // covers and fingerprint previews; nil = meta.Client()
+	Root                            string          // library root, for the post command
+	Complete                        bool            // the run covers the whole release (playlist prune/renumber)
+	memo                            *memo
 }
 
 type Result struct {
@@ -66,7 +91,11 @@ type Result struct {
 	Skipped      bool
 	DailyLimit   bool     // the gateway answered daily_limit; the file came from a direct source
 	Reasons      []string // short, user-facing, one per step: "<service>[:<quality>]: <why>"
+	Notes        []string // what went wrong after saving (tags, cover, lyrics, ReplayGain, post command)
 	Debug        []string // raw errors
+
+	loud *loudness.Measure // for album gain
+	gain *tag.Gain
 }
 
 // acceptFor says which sniffed bodies a job may keep fetching: lossless jobs FLAC or MP4 (the
@@ -163,16 +192,24 @@ func gatewayID(service string, ids freelane.IDs) string {
 // DownloadTrack walks the format's source ladder until one step gives a file it can place.
 func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Track, cfg Config, progress func(done, total int64)) (res Result, err error) {
 	ext := cfg.Format.Ext()
-	if path, ok := p.Exists(t, ext); ok {
-		if part, err := p.PartPath(t, ext); err == nil {
-			rmPart(part) // leftovers of an earlier run would otherwise stay forever
-		}
-		return Result{Path: path, Skipped: true}, nil
-	}
-	part, err := p.PartPath(t, ext)
+	target, existing, skip, err := p.Target(t, naming.Output{Ext: ext})
 	if err != nil {
 		return Result{}, err
 	}
+	if skip {
+		res := Result{Path: existing, Skipped: true}
+		if existing != "" { // leftovers of an earlier run under the same name would otherwise stay forever
+			rmPart(stem(existing) + ext + ".part")
+		}
+		if target != "" { // tag_only: the file at our own name gets the tags again
+			res.Notes, _, _ = finish(ctx, cfg, t, target, "", "", true)
+		}
+		return res, nil
+	}
+	if err := os.MkdirAll(fsutil.Long(filepath.Dir(target)), 0o755); err != nil {
+		return Result{}, err
+	}
+	part := target + ".part"
 	defer func() { // a failed track leaves no empty folders; a kept .part keeps its folder
 		if err != nil {
 			if _, serr := os.Stat(part); os.IsNotExist(serr) {
@@ -324,7 +361,7 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		}
 		claim(part, key)
 		claimed = true
-		if _, err := download.Fetch(ctx, open, part, accept, progress); err != nil {
+		if _, err := fetchBody(ctx, open, part, accept, progress); err != nil {
 			why := short(err)
 			var wb *download.WrongBodyError
 			if noFF && errors.As(err, &wb) && wb.Kind == media.MP4 {
@@ -335,7 +372,7 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			}
 			continue
 		}
-		out, flabel, err := prepare(ctx, cfg, t, s.Service, part)
+		out, flabel, o, err := convert(ctx, cfg, t, s.Service, part)
 		if err != nil {
 			if ctx.Err() != nil { // the finished part stays for the next run
 				return Result{Reasons: reasons, Debug: debug}, ctx.Err()
@@ -348,12 +385,25 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			fail(err, why)
 			continue
 		}
-		final, perr := p.Place(ctx, t, out, ext)
+		if cfg.Files.Verify {
+			v, _ := checkAudio(ctx, t, out, cfg.Files.VerifyThreshold, cfg.HTTP)
+			if ctx.Err() != nil {
+				return Result{Reasons: reasons, Debug: debug}, ctx.Err()
+			}
+			if v.Ran && !v.Match { // the wrong recording: next source, as for a wrong body
+				if out != part {
+					os.Remove(out)
+				}
+				fail(fmt.Errorf("fingerprint score %.2f", v.Score), "wrong song (fingerprint)")
+				continue
+			}
+		}
+		final, perr := p.Place(ctx, t, out, o)
 		if perr != nil && final == "" {
 			if out != part {
 				os.Remove(out)
 			}
-			if _, ok := p.Exists(t, ext); ok { // another run placed it meanwhile: the part is no use now
+			if _, _, sk, _ := p.Target(t, naming.Output{Ext: ext}); sk { // another run placed it meanwhile: the part is no use now
 				rmPart(part)
 			}
 			return Result{Reasons: reasons, Debug: debug}, perr
@@ -365,7 +415,9 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			os.Remove(part)
 		}
 		os.Remove(part + ".src")
-		return Result{Path: final, Source: s.Service, Format: flabel, DailyLimit: daily != nil, Reasons: reasons, Debug: debug}, nil
+		notes, m, g := finish(ctx, cfg, t, final, s.Service, flabel, false)
+		return Result{Path: final, Source: s.Service, Format: flabel, DailyLimit: daily != nil, Reasons: reasons, Debug: debug,
+			Notes: notes, loud: m, gain: g}, nil
 	}
 	if daily != nil {
 		return Result{Reasons: reasons, Debug: debug}, daily

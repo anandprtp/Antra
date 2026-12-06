@@ -1,0 +1,282 @@
+package job
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	"image/png"
+	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/anandprtp/Antra/desktop/internal/download"
+	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
+	"github.com/anandprtp/Antra/desktop/internal/format"
+	"github.com/anandprtp/Antra/desktop/internal/library"
+	"github.com/anandprtp/Antra/desktop/internal/loudness"
+	"github.com/anandprtp/Antra/desktop/internal/lyrics"
+	"github.com/anandprtp/Antra/desktop/internal/media"
+	"github.com/anandprtp/Antra/desktop/internal/meta"
+	"github.com/anandprtp/Antra/desktop/internal/naming"
+	"github.com/anandprtp/Antra/desktop/internal/postcmd"
+	"github.com/anandprtp/Antra/desktop/internal/sidecar"
+	"github.com/anandprtp/Antra/desktop/internal/tag"
+	"github.com/anandprtp/Antra/desktop/internal/verify"
+)
+
+// recPlacer is a Library that records what the job asked of it.
+type recPlacer struct {
+	dir   string
+	rec   *[]string
+	skip  bool
+	calls []string // release-level calls, in order
+	orph  []string
+}
+
+func (p *recPlacer) Target(t meta.Track, out naming.Output) (string, string, bool, error) {
+	*p.rec = append(*p.rec, "target")
+	if p.skip {
+		return "", filepath.Join(p.dir, "have.flac"), true, nil
+	}
+	return filepath.Join(p.dir, t.RowID+"t"+out.Ext), "", false, nil
+}
+func (p *recPlacer) Place(_ context.Context, t meta.Track, part string, out naming.Output) (string, error) {
+	*p.rec = append(*p.rec, "place")
+	final := filepath.Join(p.dir, t.RowID+"t"+out.Ext)
+	return final, os.Rename(part, final)
+}
+func (p *recPlacer) Tidy(meta.Track) {}
+func (p *recPlacer) EnsurePlaylistCopy(_ meta.Track, c string) string {
+	p.calls = append(p.calls, "copy")
+	return c
+}
+func (p *recPlacer) Renumber(string, []library.Row) map[string]string {
+	p.calls = append(p.calls, "renumber")
+	return nil
+}
+func (p *recPlacer) Orphans(string, []string) []string {
+	p.calls = append(p.calls, "orphans")
+	return p.orph
+}
+func (p *recPlacer) Prune([]string) error { p.calls = append(p.calls, "prune"); return nil }
+func (p *recPlacer) WriteManifest(string, []string) error {
+	p.calls = append(p.calls, "manifest")
+	return nil
+}
+func (p *recPlacer) Leftovers(string) []string { return nil }
+
+func pngBytes() []byte {
+	var b bytes.Buffer
+	png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4)))
+	return b.Bytes()
+}
+
+// hooks replaces every step with a recorder; each test restores them.
+func hooks(t *testing.T, rec *[]string) {
+	t.Helper()
+	oFetch, oConv, oArt, oLyr, oTags, oFile, oAn, oRG, oRun, oBatch, oVer, oPlan, oWX, oCaps :=
+		fetchBody, convert, fetchArt, lyricsFor, writeTags, writeFile, analyse, writeRG, runTrackCmd, runBatchCmd, checkAudio, planExtra, writeExtra, ffCaps
+	t.Cleanup(func() {
+		fetchBody, convert, fetchArt, lyricsFor, writeTags, writeFile, analyse, writeRG, runTrackCmd, runBatchCmd, checkAudio, planExtra, writeExtra, ffCaps =
+			oFetch, oConv, oArt, oLyr, oTags, oFile, oAn, oRG, oRun, oBatch, oVer, oPlan, oWX, oCaps
+	})
+	fetchBody = func(ctx context.Context, open download.Opener, part string, accept func(media.Kind) bool, p func(int64, int64)) (int64, error) {
+		*rec = append(*rec, "download")
+		return oFetch(ctx, open, part, accept, p)
+	}
+	convert = func(ctx context.Context, cfg Config, t meta.Track, source, part string) (string, string, naming.Output, error) {
+		*rec = append(*rec, "convert")
+		b, _ := os.ReadFile(part)
+		os.WriteFile(part+".out", b, 0o644)
+		return part + ".out", "Opus 160kbps", naming.Output{Ext: cfg.Format.Ext(), Kbps: 160, Source: source}, nil
+	}
+	fetchArt = func(context.Context, *http.Client, string) ([]byte, error) { return pngBytes(), nil }
+	lyricsFor = func(context.Context, *lyrics.Fetcher, meta.Track) lyrics.Result {
+		return lyrics.Result{Plain: "hi", Synced: "[00:01.00]hi", Provider: "x"}
+	}
+	writeTags = func(string, tag.Fields, tag.Options) error { *rec = append(*rec, "tag"); return nil }
+	writeFile = func(p string, b []byte) error {
+		switch filepath.Ext(p) {
+		case ".jpg", ".png":
+			*rec = append(*rec, "cover_file")
+		case ".lrc", ".txt":
+			*rec = append(*rec, "lyrics_file")
+		}
+		return os.WriteFile(p, b, 0o644)
+	}
+	analyse = func(context.Context, string, string) (loudness.Measure, error) {
+		*rec = append(*rec, "rg")
+		return loudness.Measure{Blocks: []float64{-20, -20, -20, -20, -20}, Peak: 0.5}, nil
+	}
+	writeRG = func(string, *tag.Gain, *tag.Gain) error { return nil }
+	runTrackCmd = func(context.Context, postcmd.Config, map[string]string, string) string {
+		*rec = append(*rec, "post")
+		return ""
+	}
+	runBatchCmd = func(context.Context, postcmd.Config, map[string]string, string) string {
+		*rec = append(*rec, "post_batch")
+		return ""
+	}
+	checkAudio = func(context.Context, meta.Track, string, float64, *http.Client) (verify.Verdict, error) {
+		*rec = append(*rec, "verify")
+		return verify.Verdict{Ran: true, Match: true, Score: 0.1}, nil
+	}
+	planExtra = func([]sidecar.Entry, bool, bool, bool, string, time.Time) []sidecar.File { return nil }
+	writeExtra = func([]sidecar.File) []error { return nil }
+	ffCaps = func(context.Context, string) (ffmpeg.Caps, error) {
+		return ffmpeg.Caps{Encoders: map[string]bool{"pcm_f32le": true}, Muxers: map[string]bool{"wav": true}}, nil
+	}
+}
+
+func fullFiles() Files {
+	return Files{Naming: naming.Defaults(), Lyrics: true, ReplayGain: true, Verify: true, VerifyThreshold: 0.35,
+		CoverFile: true, CoverTemplate: "cover", LocalArtFormat: "jpg", EmbedSize: 1000, JPEGQuality: 90,
+		Post: postcmd.Config{Enabled: true, Confirmed: true, Template: "x {path}"}}
+}
+
+var ogg = append([]byte("OggS"), make([]byte, 4000)...)
+
+func TestPipelineOrder(t *testing.T) {
+	c, fk, _ := setup(t)
+	var rec []string
+	hooks(t, &rec)
+	fk.Stream("deezer", "111", ogg, "audio/ogg")
+	p := &recPlacer{dir: t.TempDir(), rec: &rec}
+	cfg := Config{Format: format.Opus, FFmpeg: "ff", Files: fullFiles()}
+	tr := track
+	tr.ArtURL = "https://art.example/x.png"
+	res, err := DownloadTrack(ctx, c, p, tr, cfg, nil)
+	if err != nil {
+		t.Fatalf("%v %+v", err, res)
+	}
+	want := []string{"target", "download", "convert", "verify", "place", "tag", "cover_file", "lyrics_file", "rg", "post"}
+	if !reflect.DeepEqual(rec, want) {
+		t.Fatalf("order\n got %v\nwant %v", rec, want)
+	}
+	if res.loud == nil || res.gain == nil {
+		t.Fatal("track measure not kept for album gain")
+	}
+}
+
+func TestTagFailureIsANoteNotAFailure(t *testing.T) {
+	c, fk, _ := setup(t)
+	var rec []string
+	hooks(t, &rec)
+	writeTags = func(string, tag.Fields, tag.Options) error { return errors.New("disk full") }
+	fk.Stream("deezer", "111", flac(5000), "audio/flac")
+	p := &recPlacer{dir: t.TempDir(), rec: &rec}
+	cfg := Config{Format: format.FLAC16, Files: Files{Naming: naming.Defaults()}}
+	var evs []RowEvent
+	tr := track
+	tr.RowID = "r1"
+	s := DownloadRelease(ctx, c, p, []meta.Track{tr}, cfg, func(e RowEvent) { evs = append(evs, e) })
+	e, _ := final(evs, "r1")
+	if s.Done != 1 || e.State != "done" {
+		t.Fatalf("%+v %+v", s, e)
+	}
+	if !contains(e.Notes, "Saved, but its tags could not be written") {
+		t.Fatalf("notes %v", e.Notes)
+	}
+}
+
+func contains(xs []string, want string) bool {
+	for _, x := range xs {
+		if strings.Contains(x, want) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestVerifyMismatchMovesToNextSource(t *testing.T) {
+	c, fk, _ := setup(t)
+	var rec []string
+	hooks(t, &rec)
+	n := 0
+	checkAudio = func(context.Context, meta.Track, string, float64, *http.Client) (verify.Verdict, error) {
+		n++
+		return verify.Verdict{Ran: true, Match: n > 1, Score: 0.5}, nil
+	}
+	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
+	fk.Stream("deezer", "111", flac(5000), "audio/flac")
+	fk.Stream("tidal", "222", flac(6000), "audio/flac")
+	p := &recPlacer{dir: t.TempDir(), rec: &rec}
+	cfg := Config{Format: format.FLAC16, Files: Files{Naming: naming.Defaults(), Verify: true, VerifyThreshold: 0.35}}
+	res, err := DownloadTrack(ctx, c, p, track, cfg, nil)
+	if err != nil || res.Source != "tidal" {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if !contains(res.Reasons, "deezer:lossless: wrong song") {
+		t.Fatalf("reasons %v", res.Reasons)
+	}
+}
+
+func albumRows(n, total int) []meta.Track {
+	var ts []meta.Track
+	for i := 1; i <= n; i++ {
+		ts = append(ts, meta.Track{RowID: string(rune('a' + i)), Title: "T", Album: "Alb", AlbumArtist: "A", TrackNumber: i, TrackTotal: total, Kind: "album"})
+	}
+	return ts
+}
+
+func albumGains(t *testing.T, tracks []meta.Track) int {
+	var rec []string
+	hooks(t, &rec)
+	albums := 0
+	writeRG = func(_ string, _, album *tag.Gain) error {
+		if album != nil {
+			albums++
+		}
+		return nil
+	}
+	stub(t, func(_ context.Context, tr meta.Track, _ func(d, tot int64)) (Result, error) {
+		m := loudness.Measure{Blocks: []float64{-20, -21, -19, -20, -20}, Peak: 0.6}
+		return Result{Path: tr.RowID + ".flac", loud: &m, gain: &tag.Gain{DB: 2, Peak: 0.6}}, nil
+	})
+	DownloadRelease(ctx, nil, nil, tracks, Config{Files: Files{ReplayGain: true}}, func(RowEvent) {})
+	return albums
+}
+
+func TestAlbumGainOnlyForWholeAlbum(t *testing.T) {
+	if n := albumGains(t, albumRows(2, 3)); n != 0 {
+		t.Fatalf("partial album got %d album gains", n)
+	}
+	if n := albumGains(t, albumRows(3, 3)); n != 3 {
+		t.Fatalf("whole album got %d album gains, want 3", n)
+	}
+}
+
+func playlistRun(t *testing.T, complete bool, prune string) (*recPlacer, Summary) {
+	var rec []string
+	hooks(t, &rec)
+	stub(t, func(_ context.Context, tr meta.Track, _ func(d, tot int64)) (Result, error) {
+		return Result{Path: filepath.Join("lib", "PL", tr.RowID+".flac")}, nil
+	})
+	p := &recPlacer{rec: &rec, orph: []string{filepath.Join("lib", "PL", "gone.flac")}}
+	tracks := []meta.Track{{RowID: "a", Title: "A", PlaylistName: "PL", PlaylistPosition: 1, Kind: "playlist"},
+		{RowID: "b", Title: "B", PlaylistName: "PL", PlaylistPosition: 2, Kind: "playlist"}}
+	s := DownloadRelease(ctx, nil, p, tracks, Config{Complete: complete, Files: Files{Prune: prune}}, func(RowEvent) {})
+	return p, s
+}
+
+func TestPartialPlaylistDoesNotPruneOrRenumber(t *testing.T) {
+	p, _ := playlistRun(t, false, "auto")
+	for _, c := range p.calls {
+		if c == "orphans" || c == "prune" || c == "renumber" || c == "manifest" {
+			t.Fatalf("partial run called %s (%v)", c, p.calls)
+		}
+	}
+	p, s := playlistRun(t, true, "ask")
+	want := []string{"copy", "copy", "orphans", "prune", "renumber", "manifest"}
+	if !reflect.DeepEqual(p.calls, want) {
+		t.Fatalf("complete run %v, want %v", p.calls, want)
+	}
+	if !reflect.DeepEqual(s.Orphans, []string{"gone.flac"}) {
+		t.Fatalf("orphans %v", s.Orphans)
+	}
+}

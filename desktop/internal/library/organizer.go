@@ -29,9 +29,7 @@ type Options struct {
 	Prune        string // playlist_prune_orphans: ask | auto | off
 }
 
-// Library is the organizer of one library root. A Library from New (C2) only
-// knows the fixed RelPath layout; one from Open uses the templates and the
-// identity index.
+// Library is the organizer of one library root: templates and the identity index.
 type Library struct {
 	root string
 	org  bool
@@ -44,8 +42,6 @@ type Library struct {
 	folderIndex map[string]map[string]string // playlist folder pathKey -> identity key -> path
 	noSave      bool                         // a corrupt state file could not be moved aside
 }
-
-func New(root string) *Library { return &Library{root: root} }
 
 func pick(v string, ok ...string) string {
 	v = strings.ToLower(strings.TrimSpace(v))
@@ -264,11 +260,10 @@ func (l *Library) target(t meta.Track, out naming.Output) (string, string, bool,
 	return l.counter(base, ext), "", false, nil
 }
 
-// PlaceOut moves a finished .part to its target. It never replaces a file
+// Place moves a finished .part to its target. It never replaces a file
 // unless the conflict behaviour is overwrite, and records the placed file in
 // the state and index for the rest of the run. Tagging is the caller's job.
-// shortcut: named PlaceOut while job.Placer still needs C2's Place(ext); Task 9 renames it.
-func (l *Library) PlaceOut(ctx context.Context, t meta.Track, partPath string, out naming.Output) (string, error) {
+func (l *Library) Place(ctx context.Context, t meta.Track, partPath string, out naming.Output) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}

@@ -16,6 +16,8 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
 	"github.com/anandprtp/Antra/desktop/internal/freelane/freelanetest"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
+	"github.com/anandprtp/Antra/desktop/internal/naming"
+	"github.com/anandprtp/Antra/desktop/internal/tag"
 )
 
 var ctx = context.Background()
@@ -27,16 +29,20 @@ type placer struct {
 	partErr error
 }
 
-func (p *placer) PartPath(_ meta.Track, _ string) (string, error) {
-	return filepath.Join(p.dir, "t.part"), p.partErr
-}
-func (p *placer) Exists(_ meta.Track, _ string) (string, bool) {
-	return filepath.Join(p.dir, "t.flac"), p.exists
+func (p *placer) Target(_ meta.Track, out naming.Output) (string, string, bool, error) {
+	final := filepath.Join(p.dir, "t"+out.Ext)
+	if p.partErr != nil {
+		return "", "", false, p.partErr
+	}
+	if p.exists {
+		return "", final, true, nil
+	}
+	return final, "", false, nil
 }
 func (*placer) Tidy(meta.Track) {}
-func (p *placer) Place(_ context.Context, _ meta.Track, part, _ string) (string, error) {
+func (p *placer) Place(_ context.Context, _ meta.Track, part string, out naming.Output) (string, error) {
 	p.placed++
-	final := filepath.Join(p.dir, "t.flac")
+	final := filepath.Join(p.dir, "t"+out.Ext)
 	return final, os.Rename(part, final)
 }
 
@@ -52,6 +58,9 @@ func setup(t *testing.T) (*freelane.Client, *freelanetest.Server, *placer) {
 	if err := c.Activate(ctx, freelanetest.GoodAT, "pc"); err != nil {
 		t.Fatal(err)
 	}
+	old := writeTags // these tests compare file bytes; tagging has its own tests
+	writeTags = func(string, tag.Fields, tag.Options) error { return nil }
+	t.Cleanup(func() { writeTags = old })
 	return c, fk, &placer{dir: t.TempDir()}
 }
 
@@ -126,7 +135,7 @@ func TestNeedsConversionReasons(t *testing.T) {
 		ns.Reasons[0] != "deezer:lossless: not available" || ns.Reasons[1] != "tidal:lossless: needs FFmpeg (not found)" || p.placed != 0 {
 		t.Fatalf("%v", err)
 	}
-	if _, e := os.Stat(filepath.Join(p.dir, "t.part")); !os.IsNotExist(e) {
+	if _, e := os.Stat(filepath.Join(p.dir, "t.flac.part")); !os.IsNotExist(e) {
 		t.Fatal("part left")
 	}
 }
@@ -141,7 +150,7 @@ func TestDailyLimitStopsAtOnce(t *testing.T) {
 		p.placed != 0 || fk.Hits["/go/v1/free/ids"] != 0 || fk.Hits["/go/v1/free/stream/tidal/222"] != 0 {
 		t.Fatalf("%v", err)
 	}
-	if _, e := os.Stat(filepath.Join(p.dir, "t.part")); !os.IsNotExist(e) {
+	if _, e := os.Stat(filepath.Join(p.dir, "t.flac.part")); !os.IsNotExist(e) {
 		t.Fatal("part left")
 	}
 }
@@ -177,7 +186,7 @@ func TestCancelKeepsPart(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("%v", err)
 	}
-	if fi, e := os.Stat(filepath.Join(p.dir, "t.part")); e != nil || fi.Size() == 0 {
+	if fi, e := os.Stat(filepath.Join(p.dir, "t.flac.part")); e != nil || fi.Size() == 0 {
 		t.Fatalf("part not kept: %v", e)
 	}
 }
@@ -235,8 +244,8 @@ func TestSecondRateLimitedFailsOver(t *testing.T) {
 }
 
 func partFiles(p *placer) (part, marker bool) {
-	_, e1 := os.Stat(filepath.Join(p.dir, "t.part"))
-	_, e2 := os.Stat(filepath.Join(p.dir, "t.part.src"))
+	_, e1 := os.Stat(filepath.Join(p.dir, "t.flac.part"))
+	_, e2 := os.Stat(filepath.Join(p.dir, "t.flac.part.src"))
 	return e1 == nil, e2 == nil
 }
 
@@ -275,7 +284,7 @@ func TestIDsFailureReportedForEverySource(t *testing.T) {
 
 func TestPartNeverResumedByAnotherSource(t *testing.T) {
 	c, fk, p := setup(t)
-	part := filepath.Join(p.dir, "t.part")
+	part := filepath.Join(p.dir, "t.flac.part")
 	os.WriteFile(part, append([]byte("fLaC"), bytes.Repeat([]byte("D"), 100)...), 0o600)
 	os.WriteFile(part+".src", []byte("deezer:lossless:111"), 0o600)
 	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
@@ -291,7 +300,7 @@ func TestSameSourceResumes(t *testing.T) {
 	c, fk, p := setup(t)
 	body := flac(5000)
 	fk.Stream("deezer", "111", body, "audio/flac")
-	part := filepath.Join(p.dir, "t.part")
+	part := filepath.Join(p.dir, "t.flac.part")
 	os.WriteFile(part, body[:2000], 0o600)
 	os.WriteFile(part+".src", []byte("deezer:lossless:111"), 0o600)
 	r, err := DownloadTrack(ctx, c, p, track, cfg16, nil)
@@ -310,7 +319,7 @@ func TestMissingMarkerDeletesPart(t *testing.T) {
 	c, fk, p := setup(t)
 	body := flac(5000)
 	fk.Stream("deezer", "111", body, "audio/flac")
-	part := filepath.Join(p.dir, "t.part")
+	part := filepath.Join(p.dir, "t.flac.part")
 	os.WriteFile(part, []byte("fLaCgarbagegarbage"), 0o600)
 	r, err := DownloadTrack(ctx, c, p, track, cfg16, nil)
 	if got, _ := os.ReadFile(r.Path); err != nil || !bytes.Equal(got, body) {
@@ -338,11 +347,11 @@ type tidyPlacer struct {
 }
 
 func (p *tidyPlacer) Tidy(meta.Track) { p.tidied++ }
-func (p *tidyPlacer) Place(_ context.Context, _ meta.Track, part, _ string) (string, error) {
+func (p *tidyPlacer) Place(_ context.Context, _ meta.Track, part string, out naming.Output) (string, error) {
 	if p.perr != nil {
 		return p.final, p.perr
 	}
-	return p.placer.Place(ctx, track, part, ".flac")
+	return p.placer.Place(ctx, track, part, out)
 }
 
 func TestFailedTrackTidiesFolders(t *testing.T) {
@@ -368,7 +377,7 @@ func TestPlacedButPartNotRemovedIsSuccess(t *testing.T) {
 func TestSignedOutKeepsPart(t *testing.T) {
 	c, fk, p := setup(t)
 	fk.Stream("deezer", "111", flac(5000), "audio/flac")
-	part := filepath.Join(p.dir, "t.part")
+	part := filepath.Join(p.dir, "t.flac.part")
 	os.WriteFile(part, flac(100), 0o644)
 	os.WriteFile(part+".src", []byte("deezer:lossless:111"), 0o600)
 	fk.RevokeAll()

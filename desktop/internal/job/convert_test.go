@@ -19,6 +19,7 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/library"
 	"github.com/anandprtp/Antra/desktop/internal/match"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
+	"github.com/anandprtp/Antra/desktop/internal/naming"
 )
 
 // fakeSource is a direct.Source serving one body for every result it returns.
@@ -70,7 +71,11 @@ const sine = "sine=f=440:d=2"
 func libSetup(t *testing.T) (*freelane.Client, *freelanetest.Server, *library.Library, string) {
 	c, fk, _ := setup(t)
 	root := t.TempDir()
-	return c, fk, library.New(root), root
+	l, err := library.Open(library.Options{Root: root, Naming: naming.Defaults(), Renumber: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c, fk, l, root
 }
 
 func probe(t *testing.T, ff, p string) ffmpeg.Info {

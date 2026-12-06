@@ -7,7 +7,10 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -15,19 +18,170 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
 	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/job"
+	"github.com/anandprtp/Antra/desktop/internal/library"
+	"github.com/anandprtp/Antra/desktop/internal/lyrics"
+	"github.com/anandprtp/Antra/desktop/internal/meta"
+	"github.com/anandprtp/Antra/desktop/internal/naming"
+	"github.com/anandprtp/Antra/desktop/internal/postcmd"
+	"github.com/anandprtp/Antra/desktop/internal/tag"
+	"github.com/anandprtp/Antra/desktop/internal/verify"
 )
 
-// Settings is what the user chose; the zero value of a key missing from settings.json means its default.
+// Settings is what the user chose. JSON keys are the Python names (Settings table of the
+// C5 plan), so C7's config import maps 1:1. A missing key means its default; an unknown or
+// malformed value means its default too, never a failure.
 type Settings struct {
 	Library        string `json:"library"`
 	Format         string `json:"format"`
 	PreferExplicit bool   `json:"prefer_explicit"`
 	StrictMatching bool   `json:"strict_matching"`
 	Allow16        bool   `json:"allow_16bit_fallback"`
+
+	FolderStructureTemplate     string `json:"folder_structure_template"`
+	AlbumTrackFilenameTemplate  string `json:"album_track_filename_template"`
+	SingleTrackFilenameTemplate string `json:"single_track_filename_template"`
+	SingleTrackStructure        string `json:"single_track_structure"`
+	MultiDiscHandling           string `json:"multi_disc_handling"`
+	TrackNumberPadding          int    `json:"track_number_padding"`
+	IllegalCharacterReplacement string `json:"illegal_character_replacement"`
+	WhitespaceHandling          string `json:"whitespace_handling"`
+	TitleCasing                 string `json:"title_casing"`
+	ArtistCasing                string `json:"artist_casing"`
+	FeaturedArtistsMode         string `json:"featured_artists_mode"`
+	RemoveAlbumVersion          bool   `json:"remove_album_version"`
+	RemoveDuplicateArtists      bool   `json:"remove_duplicate_artists"`
+	MultiArtistSeparator        string `json:"multi_artist_separator"`
+	AlbumVariousArtists         bool   `json:"album_various_artists"`
+	FilenameConflictBehavior    string `json:"filename_conflict_behavior"`
+
+	LibraryMode          string `json:"library_mode"`
+	PlaylistStorageMode  string `json:"playlist_storage_mode"`
+	PlaylistRenumber     bool   `json:"playlist_renumber"`
+	PlaylistPruneOrphans string `json:"playlist_prune_orphans"`
+
+	DisabledTags        []string `json:"disabled_tags"`
+	WriteAntraTags      bool     `json:"write_antra_tags"`
+	DateFormat          string   `json:"date_format"`
+	WriteID3v1          bool     `json:"write_id3v1"`
+	EmbeddedArtworkSize int      `json:"embedded_artwork_size"`
+	EmbeddedArtworkPNG  bool     `json:"embedded_artwork_png"`
+	JPEGImageQuality    int      `json:"jpeg_image_quality"`
+	SaveCoverArtSidecar bool     `json:"save_cover_art_sidecar"`
+	LocalArtworkSize    int      `json:"local_artwork_size"`
+	LocalArtworkFormat  string   `json:"local_artwork_format"`
+	CoverImageTemplate  string   `json:"cover_image_template"`
+	SaveArtistImage     bool     `json:"save_artist_image"`
+	ArtistImageTemplate string   `json:"artist_image_template"`
+
+	FetchLyrics          bool    `json:"fetch_lyrics"`
+	ReplayGain           bool    `json:"replaygain"`
+	VerifyAudio          bool    `json:"verify_audio"`
+	VerifyAudioThreshold float64 `json:"verify_audio_threshold"`
+	SidecarCUE           bool    `json:"sidecar_cue"`
+	SidecarNFO           bool    `json:"sidecar_nfo"`
+	SidecarJSON          bool    `json:"sidecar_json"`
+
+	PostCommandEnabled   bool   `json:"post_command_enabled"`
+	PostCommandConfirmed bool   `json:"post_command_confirmed"`
+	PostCommand          string `json:"post_command"`
+	PostCommandMode      string `json:"post_command_mode"`
+	PostCommandTimeout   int    `json:"post_command_timeout"`
 }
 
 func defaultSettings() Settings {
-	return Settings{Format: string(format.FLAC), PreferExplicit: true, Allow16: true}
+	d := naming.Defaults()
+	return Settings{Format: string(format.FLAC), PreferExplicit: true, Allow16: true,
+		FolderStructureTemplate: d.FolderStructureTemplate, AlbumTrackFilenameTemplate: d.AlbumTrackFilenameTemplate,
+		SingleTrackFilenameTemplate: d.SingleTrackFilenameTemplate, SingleTrackStructure: d.SingleTrackStructure,
+		MultiDiscHandling: d.MultiDiscHandling, TrackNumberPadding: d.TrackNumberPadding,
+		IllegalCharacterReplacement: d.IllegalCharacterReplacement, WhitespaceHandling: d.WhitespaceHandling,
+		TitleCasing: d.TitleCasing, ArtistCasing: d.ArtistCasing, FeaturedArtistsMode: d.FeaturedArtistsMode,
+		RemoveAlbumVersion: d.RemoveAlbumVersion, RemoveDuplicateArtists: d.RemoveDuplicateArtists,
+		MultiArtistSeparator: d.MultiArtistSeparator, AlbumVariousArtists: d.AlbumVariousArtists,
+		FilenameConflictBehavior: d.FilenameConflictBehavior,
+		LibraryMode:              "smart_dedup", PlaylistStorageMode: "playlist_folder", PlaylistRenumber: true, PlaylistPruneOrphans: "ask",
+		DisabledTags: []string{}, WriteAntraTags: true, DateFormat: "iso", WriteID3v1: true, EmbeddedArtworkSize: 1000,
+		JPEGImageQuality: 90, LocalArtworkFormat: "jpg", CoverImageTemplate: "cover", ArtistImageTemplate: "folder",
+		FetchLyrics: true, VerifyAudio: true, VerifyAudioThreshold: verify.DefaultThreshold,
+		PostCommandMode: "track", PostCommandTimeout: 30}
+}
+
+// UnmarshalJSON starts from the defaults: a missing key keeps its default, a wrongly typed
+// value keeps its default (json carries on past it), only broken JSON is an error.
+func (s *Settings) UnmarshalJSON(b []byte) error {
+	type plain Settings
+	q := plain(defaultSettings())
+	var te *json.UnmarshalTypeError
+	if err := json.Unmarshal(b, &q); err != nil && !errors.As(err, &te) {
+		return err
+	}
+	*s = Settings(q)
+	s.normalize()
+	return nil
+}
+
+func oneOf(v, def string, ok ...string) string {
+	v = strings.ToLower(strings.TrimSpace(v))
+	for _, o := range ok {
+		if v == o {
+			return v
+		}
+	}
+	return def
+}
+
+// prefs is the naming part of the settings, normalized.
+func (s Settings) prefs() naming.Prefs {
+	b, _ := json.Marshal(s)
+	p := naming.Defaults()
+	json.Unmarshal(b, &p) // the keys are the same
+	return naming.Normalize(p)
+}
+
+// normalize turns every unknown or out-of-range value into its default.
+func (s *Settings) normalize() {
+	d := defaultSettings()
+	s.Format = string(format.Parse(s.Format))
+	if p, err := json.Marshal(s.prefs()); err == nil { // write the normalized naming values back
+		type plain Settings // not Settings: its UnmarshalJSON would reset the other keys
+		json.Unmarshal(p, (*plain)(s))
+	}
+	s.LibraryMode = oneOf(s.LibraryMode, d.LibraryMode, "smart_dedup", "full_albums")
+	s.PlaylistStorageMode = oneOf(s.PlaylistStorageMode, d.PlaylistStorageMode, "playlist_folder", "library")
+	s.PlaylistPruneOrphans = oneOf(s.PlaylistPruneOrphans, d.PlaylistPruneOrphans, "ask", "auto", "off")
+	s.DateFormat = oneOf(s.DateFormat, d.DateFormat, "iso", "year", "dmy", "mdy")
+	s.LocalArtworkFormat = oneOf(s.LocalArtworkFormat, d.LocalArtworkFormat, "jpg", "png", "both")
+	s.PostCommandMode = oneOf(s.PostCommandMode, d.PostCommandMode, "track", "batch")
+	known := map[string]bool{}
+	for _, id := range tag.Toggles {
+		known[id] = true
+	}
+	tags := []string{}
+	for _, id := range s.DisabledTags {
+		if id = strings.ToLower(strings.TrimSpace(id)); known[id] && !slices.Contains(tags, id) {
+			tags = append(tags, id)
+		}
+	}
+	s.DisabledTags = tags
+	if s.EmbeddedArtworkSize < 0 {
+		s.EmbeddedArtworkSize = d.EmbeddedArtworkSize
+	}
+	if s.LocalArtworkSize < 0 {
+		s.LocalArtworkSize = d.LocalArtworkSize
+	}
+	if s.JPEGImageQuality < 50 || s.JPEGImageQuality > 100 {
+		s.JPEGImageQuality = d.JPEGImageQuality
+	}
+	if s.PostCommandTimeout < 1 || s.PostCommandTimeout > 600 {
+		s.PostCommandTimeout = d.PostCommandTimeout
+	}
+	s.VerifyAudioThreshold = min(max(s.VerifyAudioThreshold, 0.20), 0.45)
+	if strings.TrimSpace(s.CoverImageTemplate) == "" {
+		s.CoverImageTemplate = d.CoverImageTemplate
+	}
+	if strings.TrimSpace(s.ArtistImageTemplate) == "" {
+		s.ArtistImageTemplate = d.ArtistImageTemplate
+	}
 }
 
 func (a *App) settingsPath() (string, error) {
@@ -49,7 +203,7 @@ func (a *App) Settings() Settings {
 			}
 		}
 	}
-	s.Format = string(format.Parse(s.Format))
+	s.normalize()
 	return s
 }
 
@@ -67,7 +221,7 @@ func (a *App) SetSettings(s Settings) error {
 			return errors.New("that folder does not exist")
 		}
 	}
-	s.Format = string(format.Parse(s.Format))
+	s.normalize()
 	p, err := a.settingsPath()
 	if err != nil {
 		return err
@@ -151,8 +305,44 @@ func (a *App) jobConfig() (job.Config, string) {
 	if src == nil {
 		src = map[string]direct.Source{"youtube": direct.NewYouTube(), "jiosaavn": direct.NewJioSaavn(), "netease": direct.NewNetEase()}
 	}
-	return job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff,
-		Direct: src}, ff
+	disabled := map[string]bool{}
+	for _, id := range st.DisabledTags {
+		disabled[id] = true
+	}
+	files := job.Files{Naming: st.prefs(), Tags: tag.Options{Disabled: disabled, DateFormat: st.DateFormat, ID3v1: st.WriteID3v1},
+		Provenance: st.WriteAntraTags, Version: a.Version(), EmbedSize: st.EmbeddedArtworkSize, EmbedPNG: st.EmbeddedArtworkPNG,
+		JPEGQuality: st.JPEGImageQuality, CoverFile: st.SaveCoverArtSidecar, LocalArtSize: st.LocalArtworkSize,
+		LocalArtFormat: st.LocalArtworkFormat, CoverTemplate: st.CoverImageTemplate, Lyrics: st.FetchLyrics,
+		ReplayGain: st.ReplayGain, Verify: st.VerifyAudio, VerifyThreshold: st.VerifyAudioThreshold,
+		CUE: st.SidecarCUE, NFO: st.SidecarNFO, JSON: st.SidecarJSON, PlaylistMode: st.PlaylistStorageMode,
+		Prune: st.PlaylistPruneOrphans,
+		Post: postcmd.Config{Enabled: st.PostCommandEnabled, Confirmed: st.PostCommandConfirmed, Template: st.PostCommand,
+			Mode: st.PostCommandMode, Timeout: time.Duration(st.PostCommandTimeout) * time.Second}}
+	cfg := job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff,
+		Direct: src, Files: files, Root: st.Library}
+	if st.FetchLyrics {
+		cfg.Lyrics = a.lyricsFetcher()
+	}
+	return cfg, ff
+}
+
+// libraryOptions are the organizer settings.
+func (a *App) libraryOptions(st Settings) library.Options {
+	return library.Options{Root: st.Library, Naming: st.prefs(), Conflict: st.FilenameConflictBehavior, LibraryMode: st.LibraryMode,
+		PlaylistMode: st.PlaylistStorageMode, Renumber: st.PlaylistRenumber, Prune: st.PlaylistPruneOrphans}
+}
+
+// lyricsFetcher is the provider chain with the gateway's Apple/Deezer lyrics and the cache in
+// the app data dir; a.lyr replaces it in tests.
+func (a *App) lyricsFetcher() *lyrics.Fetcher {
+	if a.lyr != nil {
+		return a.lyr
+	}
+	s, err := a.acct()
+	if err != nil {
+		return &lyrics.Fetcher{}
+	}
+	return &lyrics.Fetcher{Gateway: s.lane.Lyrics, Cache: lyrics.OpenCache(filepath.Join(s.dir, "lyrics_cache.json")), HTTP: meta.Client()}
 }
 
 func (a *App) CancelDownload() {

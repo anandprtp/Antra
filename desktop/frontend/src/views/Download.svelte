@@ -32,14 +32,17 @@
         const info = e.Kind === 'no_ffmpeg' ? 'This format needs FFmpeg. Install FFmpeg and try again.'
           : e.Kind === 'signed_out' ? 'signed out' : e.Kind === 'daily_limit' ? "today's free limit reached"
           : e.State === 'failed' ? e.Err : e.Result ? (e.Result.Skipped ? 'already in library' : [e.Result.Source, e.Result.Format].filter(Boolean).join(', ')) : ''
-        rows[e.RowID] = { state: e.State, pct: e.Total > 0 ? Math.round((100 * e.Done) / e.Total) : 0, info }
+        const notes = (e.Notes ?? []).join('. ') // saved, but something after saving went wrong
+        rows[e.RowID] = { state: e.State, pct: e.Total > 0 ? Math.round((100 * e.Done) / e.Total) : 0, info: notes ? (info ? info + '. ' : '') + notes : info }
       }),
       onSummary((s) => {
         if (s.Cancelled) for (const [id, r] of Object.entries(rows)) if (r.state === 'waiting' || r.state === 'downloading') rows[id] = { state: 'cancelled', pct: 0, info: '' }
         summary = `${s.Cancelled ? 'Cancelled. ' : ''}Saved ${s.Done}, already in library ${s.Skipped}, failed ${s.Failed}.` +
           (s.DailyLimit ? ` ${s.DailyLimit} ${s.DailyLimit === 1 ? 'track' : 'tracks'} hit today's free limit.` : '') +
           (s.Reset ? ` The limit resets at ${new Date(s.Reset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })} (your local time).` : '') +
-          (s.SignedOut ? ' You are signed out. Sign in again.' : '')
+          (s.SignedOut ? ' You are signed out. Sign in again.' : '') +
+          ((s.Notes ?? []).length ? ' ' + (s.Notes ?? []).join('. ') + '.' : '') +
+          ((s.Orphans ?? []).length ? ` No longer in the playlist (not deleted): ${(s.Orphans ?? []).join(', ')}.` : '')
         running = ''
         onfinished()
       }),

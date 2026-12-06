@@ -282,6 +282,7 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 	a.prevMu.Lock()
 	r := a.previews[releaseID]
 	var tracks []meta.Track
+	complete := false
 	if r != nil {
 		want := map[string]bool{}
 		for _, id := range rowIDs {
@@ -292,6 +293,7 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 				tracks = append(tracks, t)
 			}
 		}
+		complete = len(tracks) == len(r.Tracks) && !r.Truncated // the whole release: playlist prune/renumber may run
 	}
 	a.prevMu.Unlock()
 	if r == nil {
@@ -308,6 +310,10 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 	if err != nil {
 		return err
 	}
+	lb, err := library.Open(a.libraryOptions(a.Settings()))
+	if err != nil {
+		return err
+	}
 	ctx, release, err := a.claim()
 	if err != nil {
 		return err
@@ -315,8 +321,9 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 	go func() {
 		defer release()
 		cfg, _ := a.jobConfig()
+		cfg.Complete = complete
 		var last time.Time
-		sum := job.DownloadRelease(ctx, s.lane, library.New(lib), tracks, cfg, func(e job.RowEvent) {
+		sum := job.DownloadRelease(ctx, s.lane, lb, tracks, cfg, func(e job.RowEvent) {
 			if e.Total > 0 && e.Done < e.Total { // progress tick: at most one per 100 ms; state changes always go out
 				if time.Since(last) < 100*time.Millisecond {
 					return

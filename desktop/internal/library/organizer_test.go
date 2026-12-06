@@ -72,7 +72,7 @@ func download(t *testing.T, l *Library, tk meta.Track) (final string, skipped bo
 		return ex, true, ex
 	}
 	tagged(t, p+".part", tk)
-	final, err = l.PlaceOut(context.Background(), tk, p+".part", outFLAC)
+	final, err = l.Place(context.Background(), tk, p+".part", outFLAC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestConflictBehaviours(t *testing.T) {
 		changed.Album = "Changed"
 		tagged(t, p+".part", changed)
 		want, _ := os.ReadFile(p + ".part")
-		final, err := l.PlaceOut(context.Background(), tk, p+".part", outFLAC)
+		final, err := l.Place(context.Background(), tk, p+".part", outFLAC)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -458,32 +458,6 @@ func TestCorruptStateRenamed(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(root, stateFile))
 	if err := json.Unmarshal(b, &st); err != nil || st["TRACK:isrc:usabc0000001"] == nil {
 		t.Fatalf("fresh state %s %v", b, err)
-	}
-}
-
-// The C2 methods keep working on an opened library until Task 9 switches the job.
-func TestC2WrappersOverOrganizer(t *testing.T) {
-	root := t.TempDir()
-	l := mustOpen(t, opts(root))
-	tk := trk("Song", "A", "Alb", "USABC0000001", 3)
-	if _, ok := l.Exists(tk, ".flac"); ok {
-		t.Fatal("exists before place")
-	}
-	p, err := l.PartPath(tk, ".flac")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := os.ReadFile("testdata/tiny.flac")
-	os.WriteFile(p, b, 0o644)
-	final, err := l.Place(context.Background(), tk, p, ".flac")
-	if err != nil || !strings.HasSuffix(filepath.ToSlash(final), "A/2004 - Alb/03 - Song.flac") {
-		t.Fatalf("%q %v", final, err)
-	}
-	if f, err := tag.Read(final); err != nil || f.ISRC != "USABC0000001" {
-		t.Fatalf("FLAC tags not written: %+v %v", f, err)
-	}
-	if ex, ok := mustOpen(t, opts(root)).Exists(tk, ".flac"); !ok || !samePath(ex, final) {
-		t.Fatal("Exists does not see it")
 	}
 }
 

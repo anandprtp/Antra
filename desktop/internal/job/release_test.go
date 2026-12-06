@@ -187,4 +187,3 @@ func TestCancel(t *testing.T) {
 		t.Fatalf("%+v", e)
 	}
 }
-

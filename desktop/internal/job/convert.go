@@ -11,6 +11,7 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/media"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
+	"github.com/anandprtp/Antra/desktop/internal/naming"
 	goflac "github.com/go-flac/go-flac"
 )
 
@@ -124,57 +125,65 @@ func streamInfo(p string) (bits, rate int, err error) {
 }
 
 // prepare turns a fetched part into the file to place: the part itself (raw FLAC for a FLAC
-// target) or a converted sibling part+".out". It returns a *refusal, or the context error on cancel.
-func prepare(ctx context.Context, cfg Config, t meta.Track, source, part string) (path, label string, err error) {
+// target) or a converted sibling part+".out", with the output facts naming needs. It returns a
+// *refusal, or the context error on cancel.
+func prepare(ctx context.Context, cfg Config, t meta.Track, source, part string) (path, label string, o naming.Output, err error) {
+	o = naming.Output{Ext: cfg.Format.Ext(), Source: source}
+	path, label, bits, rate, kbps, err := prepareFile(ctx, cfg, t, source, part)
+	o.Bits, o.Rate, o.Kbps = bits, rate, kbps
+	return path, label, o, err
+}
+
+func prepareFile(ctx context.Context, cfg Config, t meta.Track, source, part string) (path, label string, obits, orate, okbps int, err error) {
 	f := cfg.Format
 	enc := encoders[f]
 	fh, err := os.Open(part)
 	if err != nil {
-		return "", "", refuse("unreadable body", err)
+		return "", "", 0, 0, 0, refuse("unreadable body", err)
 	}
 	head := make([]byte, 12)
 	n, _ := io.ReadFull(fh, head)
 	st, serr := fh.Stat()
 	fh.Close()
 	if n < len(head) || serr != nil { // a body this short slipped past Fetch's sniff
-		return "", "", refuse("unreadable body", serr)
+		return "", "", 0, 0, 0, refuse("unreadable body", serr)
 	}
 	kind := media.Sniff(head)
 	if kind == media.FLAC && source == "netease" && st.Size() < direct.MinFLACBytes {
-		return "", "", refuse("too small, refused", nil)
+		return "", "", 0, 0, 0, refuse("too small, refused", nil)
 	}
 	if kind == media.FLAC && enc.probe == "flac" { // raw FLAC for a FLAC target: STREAMINFO, no FFmpeg
 		bits, rate, err := streamInfo(part)
 		if err != nil {
-			return "", "", refuse("unreadable body", err)
+			return "", "", 0, 0, 0, refuse("unreadable body", err)
 		}
 		if err := only16(cfg, bits); err != nil {
-			return "", "", err
+			return "", "", 0, 0, 0, err
 		}
 		if !needsDown(f, bits, rate) {
-			return part, losslessLabel("FLAC", bits, rate), nil
+			return part, losslessLabel("FLAC", bits, rate), bits, rate, 0, nil
 		}
 	}
 	if cfg.FFmpeg == "" {
-		return "", "", refuse("needs FFmpeg (not found)", nil)
+		return "", "", 0, 0, 0, refuse("needs FFmpeg (not found)", nil)
 	}
 	in, err := probeFF(ctx, cfg.FFmpeg, part)
 	if ctx.Err() != nil {
-		return "", "", ctx.Err()
+		return "", "", 0, 0, 0, ctx.Err()
 	}
 	if err != nil {
-		return "", "", refuse("unreadable body", err)
+		return "", "", 0, 0, 0, refuse("unreadable body", err)
 	}
 	srcLossless := in.Codec == "flac" || in.Codec == "alac"
 	j := ffmpeg.Job{In: part, Out: part + ".out", Codec: enc.codec, Muxer: enc.muxer, Tags: ffmpeg.TagsFor(t)}
 	switch {
 	case f.Lossless():
 		if !srcLossless {
-			return "", "", refuse("lossy, refused", nil)
+			return "", "", 0, 0, 0, refuse("lossy, refused", nil)
 		}
 		bits, rate := in.Bits, in.SampleRate
 		if err := only16(cfg, bits); err != nil {
-			return "", "", err
+			return "", "", 0, 0, 0, err
 		}
 		if needsDown(f, bits, rate) {
 			j.Codec = "flac"
@@ -191,31 +200,37 @@ func prepare(ctx context.Context, cfg Config, t meta.Track, source, part string)
 		} else if in.Codec == enc.probe {
 			j.Codec = "copy"
 		}
+		obits, orate = bits, rate
 		name := "FLAC"
 		if f == format.ALAC {
 			name = "ALAC"
 		}
 		label = losslessLabel(name, bits, rate)
 	case in.Codec == enc.probe:
-		j.Codec, label = "copy", lossyLabel(f, in.Kbps)
+		j.Codec, label, okbps = "copy", lossyLabel(f, in.Kbps), in.Kbps
 	case srcLossless:
-		j.Kbps, label = enc.kbps, lossyLabel(f, enc.kbps)
+		j.Kbps, label, okbps = enc.kbps, lossyLabel(f, enc.kbps), enc.kbps
 	case source == "youtube" || source == "jiosaavn":
 		j.Kbps = capKbps(enc.kbps, in.Kbps)
 		shown := j.Kbps
 		if in.Kbps > 0 {
 			shown = min(shown, in.Kbps) // QLABEL-1
 		}
-		label = lossyLabel(f, shown)
+		label, okbps = lossyLabel(f, shown), shown
 	default:
-		return "", "", refuse("would re-encode lossy, refused", nil)
+		return "", "", 0, 0, 0, refuse("would re-encode lossy, refused", nil)
+	}
+	if j.Codec != "copy" {
+		if c := cfg.memo.capsOf(ctx, cfg.FFmpeg); c != nil && !c.Can(j.Codec, j.Muxer) {
+			return "", "", 0, 0, 0, refuse("FFmpeg here cannot do "+j.Codec+" in "+j.Muxer, nil)
+		}
 	}
 	os.Remove(j.Out)
 	if err := runFF(ctx, cfg.FFmpeg, j); err != nil {
 		if ctx.Err() != nil {
-			return "", "", ctx.Err()
+			return "", "", 0, 0, 0, ctx.Err()
 		}
-		return "", "", refuse("conversion failed", err)
+		return "", "", 0, 0, 0, refuse("conversion failed", err)
 	}
-	return j.Out, label, nil
+	return j.Out, label, obits, orate, okbps, nil
 }
