@@ -58,25 +58,26 @@ func (l *Library) Tidy(t meta.Track) {
 	}
 }
 
+var linkFile = os.Link
+
 var errExists = errors.New("library: file already exists")
 
 // publish makes final appear with tmp's content, failing if final exists (never overwrites).
 func publish(tmp, final string) error {
-	err := os.Link(tmp, final)
+	err := linkFile(tmp, final)
 	if err == nil {
 		return nil
 	}
 	if _, serr := os.Lstat(final); serr == nil {
 		return fmt.Errorf("%w: %s", errExists, final)
 	}
-	// no hard links here (FAT, other volume): exclusive create, copy, fsync
-	out, err := os.OpenFile(final, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	// no hard links here (FAT, other volume): copy to a sibling temp, fsync,
+	// then rename, so a kill mid-copy never leaves a short file at final
+	out, err := os.CreateTemp(filepath.Dir(final), ".antra-pub-*.tmp")
 	if err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return fmt.Errorf("%w: %s", errExists, final)
-		}
 		return err
 	}
+	temp := out.Name()
 	in, err := os.Open(tmp)
 	if err == nil {
 		_, err = io.Copy(out, in)
@@ -88,8 +89,15 @@ func publish(tmp, final string) error {
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
+	if err == nil {
+		if _, serr := os.Lstat(final); serr == nil { // rename would replace it
+			err = fmt.Errorf("%w: %s", errExists, final)
+		} else {
+			err = renameFile(temp, final)
+		}
+	}
 	if err != nil {
-		os.Remove(final)
+		os.Remove(temp)
 	}
 	return err
 }

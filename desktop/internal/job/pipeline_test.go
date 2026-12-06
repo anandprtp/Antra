@@ -319,7 +319,46 @@ func TestFinishAfterCancelIsQuiet(t *testing.T) {
 	tr := track
 	tr.ArtURL = "https://x/y.png"
 	notes, _, _ := finish(c, Config{FFmpeg: "ff", Files: fullFiles()}, tr, filepath.Join(t.TempDir(), "a.flac"), "deezer", "", false)
-	if len(notes) != 0 || len(rec) != 0 {
-		t.Fatalf("notes %v steps %v", notes, rec)
+	// the file is already placed: tags are still written with what is in hand,
+	// only the network steps (cover, lyrics) and later steps are skipped
+	if len(notes) != 0 || !reflect.DeepEqual(rec, []string{"tag"}) {
+		t.Fatalf("notes %v steps %v, want only tag", notes, rec)
+	}
+}
+
+func TestAutoPruneSkippedWhenARowFailed(t *testing.T) {
+	// A row that failed this run has no path in keep, so its old copy looks
+	// like an orphan: auto must report, not delete, on such a run.
+	var rec []string
+	hooks(t, &rec)
+	stub(t, func(_ context.Context, tr meta.Track, _ func(d, tot int64)) (Result, error) {
+		if tr.RowID == "b" {
+			return Result{}, errors.New("no source")
+		}
+		return Result{Path: filepath.Join("lib", "PL", tr.RowID+".flac")}, nil
+	})
+	p := &recPlacer{rec: &rec, orph: []string{filepath.Join("lib", "PL", "02 - B.flac")}}
+	tracks := []meta.Track{{RowID: "a", Title: "A", PlaylistName: "PL", PlaylistPosition: 1, Kind: "playlist"},
+		{RowID: "b", Title: "B", PlaylistName: "PL", PlaylistPosition: 2, Kind: "playlist"}}
+	s := DownloadRelease(ctx, nil, p, tracks, Config{Complete: true, Files: Files{Prune: "auto"}}, func(RowEvent) {})
+	if s.Failed != 1 || contains(p.calls, "prune") || s.Pruned != nil {
+		t.Fatalf("failed=%d calls %v pruned %v", s.Failed, p.calls, s.Pruned)
+	}
+	if !reflect.DeepEqual(s.Orphans, []string{"02 - B.flac"}) {
+		t.Fatalf("orphans %v", s.Orphans)
+	}
+}
+
+func TestCoverFileUsesNormalizedReplacement(t *testing.T) {
+	// A stored replacement holding a separator is normalized to "_" everywhere
+	// else; the cover file name must use that same value.
+	var rec []string
+	hooks(t, &rec)
+	writeFile = func(p string, b []byte) error { rec = append(rec, filepath.Base(p)); return nil }
+	n := naming.Defaults()
+	n.IllegalCharacterReplacement = "/"
+	coverFiles(t.TempDir(), pngBytes(), Files{CoverTemplate: "a?b", Naming: n})
+	if !reflect.DeepEqual(rec, []string{"a_b.jpg"}) {
+		t.Fatalf("wrote %v, want a_b.jpg", rec)
 	}
 }

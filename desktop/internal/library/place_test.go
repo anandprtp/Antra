@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -141,5 +142,44 @@ func TestBadExtension(t *testing.T) {
 		if _, _, _, err := l.Target(tr, naming.Output{Ext: ext}); err == nil && ext != "flac" {
 			t.Fatalf("%q accepted", ext)
 		}
+	}
+}
+
+func TestPublishFallbackGoesThroughTemp(t *testing.T) {
+	// No hard links (FAT/exFAT): the copy must never sit at the final name
+	// until it is complete, and a failure must leave nothing behind.
+	oldLink, oldRen := linkFile, renameFile
+	defer func() { linkFile, renameFile = oldLink, oldRen }()
+	linkFile = func(string, string) error { return errors.New("no hard links") }
+	dir := t.TempDir()
+	src, final := filepath.Join(dir, "a.part"), filepath.Join(dir, "01 - A.flac")
+	if err := os.WriteFile(src, []byte("audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var sawFinal bool
+	renameFile = func(a, b string) error {
+		_, err := os.Lstat(b)
+		sawFinal = sawFinal || err == nil
+		return errors.New("killed")
+	}
+	if publish(src, final) == nil {
+		t.Fatal("failed rename reported success")
+	}
+	es, _ := os.ReadDir(dir)
+	if sawFinal || len(es) != 1 {
+		t.Fatalf("final present during copy=%v, dir=%d entries (want only the source)", sawFinal, len(es))
+	}
+	renameFile = oldRen
+	if err := publish(src, final); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(final); string(b) != "audio" {
+		t.Fatalf("final=%q", b)
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 2 {
+		t.Fatalf("temp left behind: %d entries", len(es))
+	}
+	if !errors.Is(publish(src, final), errExists) {
+		t.Fatal("existing final not refused")
 	}
 }

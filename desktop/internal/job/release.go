@@ -159,7 +159,11 @@ func releaseEnd(ctx context.Context, p Library, tracks []meta.Track, results []*
 	}
 	if name != "" && p != nil {
 		if cfg.Complete {
-			playlistEnd(p, name, tracks, results, f.Prune, s)
+			mode := f.Prune
+			if mode == "auto" && s.Failed > 0 { // a failed row's old copy is not an orphan: report, never delete
+				mode = "ask"
+			}
+			playlistEnd(p, name, tracks, results, mode, s)
 		}
 		for _, l := range p.Leftovers(name) {
 			s.Notes = append(s.Notes, "Left over from an interrupted renumber, check it: "+filepath.Base(l))

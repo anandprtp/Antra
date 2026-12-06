@@ -599,3 +599,16 @@ func TestManifestSkipsOutsideRoot(t *testing.T) {
 		t.Fatalf("m3u %q", b)
 	}
 }
+
+func TestRenumberDuplicateRow(t *testing.T) {
+	// The same song twice in a playlist is one file: the second row must not
+	// add a second move from it (that failed and rolled the batch back forever).
+	root := t.TempDir()
+	a, b, c := trk("Alpha", "X", "A1", "USXXX0000001", 1), trk("Bravo", "Y", "B1", "USXXX0000002", 1), trk("Charlie", "Z", "C1", "USXXX0000003", 1)
+	playlistRun(t, root, []meta.Track{a, b})
+	playlistRun(t, root, []meta.Track{c, a, b, b})
+	want := []string{"01 - Charlie.flac", "02 - Alpha.flac", "03 - Bravo.flac"}
+	if got := audioIn(t, filepath.Join(root, "Liked")); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("names %v", got)
+	}
+}

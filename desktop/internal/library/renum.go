@@ -25,7 +25,7 @@ func (l *Library) Renumber(name string, rows []Row) map[string]string {
 	l.recoverRenum(dir)
 	type move struct{ from, to string }
 	var plan []move
-	sources, claimed := map[string]bool{}, map[string]bool{}
+	sources, claimed, seen := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, r := range rows {
 		if r.Path == "" || !inFolder(r.Path, dir) || !exists(r.Path) {
 			continue
@@ -38,6 +38,10 @@ func (l *Library) Renumber(name string, rows []Row) map[string]string {
 		}
 		want := filepath.Join(dir, naming.PlaylistStem(r.Track, l.o.Naming, out)) + ext
 		ck, wk := pathKey(cur), pathKey(want)
+		if seen[ck] { // the same song twice is one file: the first row decides
+			continue
+		}
+		seen[ck] = true
 		if ck == wk || claimed[wk] { // already right, or the name went to an earlier row
 			claimed[ck] = true
 			continue

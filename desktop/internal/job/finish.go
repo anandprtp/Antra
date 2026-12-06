@@ -240,12 +240,10 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 	f := cfg.Files
 	tf := fields(t, f, source, label)
 	var raw []byte
-	if ctx.Err() != nil { // cancelled: no network steps and no notes about them
-		return nil, nil, nil
-	}
-	if t.ArtURL != "" && (!f.Tags.Disabled["cover"] || f.CoverFile) {
+	// cancelled: no network steps and no notes about them, but the placed file is still tagged
+	if t.ArtURL != "" && ctx.Err() == nil && (!f.Tags.Disabled["cover"] || f.CoverFile) {
 		b, err := cfg.memo.cover(ctx, cfg.HTTP, t.ArtURL)
-		if err != nil {
+		if err != nil && ctx.Err() == nil {
 			notes = append(notes, "Cover could not be downloaded")
 		}
 		raw = b
@@ -312,7 +310,7 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 
 // coverFiles writes cover_image_template.(jpg|png) next to the file unless it exists.
 func coverFiles(dir string, raw []byte, f Files) string {
-	name := naming.SanitizeSegment(f.CoverTemplate, f.Naming.IllegalCharacterReplacement, 80)
+	name := naming.SanitizeSegment(f.CoverTemplate, naming.Normalize(f.Naming).IllegalCharacterReplacement, 80)
 	if strings.TrimSpace(f.CoverTemplate) == "" {
 		name = "cover"
 	}

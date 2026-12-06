@@ -322,7 +322,7 @@ func (a *App) jobConfigFor(st Settings) (job.Config, string) {
 		Post: postcmd.Config{Enabled: st.PostCommandEnabled, Confirmed: st.PostCommandConfirmed, Template: st.PostCommand,
 			Mode: st.PostCommandMode, Timeout: time.Duration(st.PostCommandTimeout) * time.Second}}
 	cfg := job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff,
-		Direct: src, Files: files, Root: st.Library}
+		Direct: src, Files: files, Root: st.Library, HTTP: meta.Client()}
 	if st.FetchLyrics {
 		cfg.Lyrics = a.lyricsFetcher()
 	}

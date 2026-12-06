@@ -445,3 +445,11 @@ func TestSetSettingsEmptyLibraryKeepsFolder(t *testing.T) {
 		t.Fatalf("got %+v, want library %q format mp3", got, lib)
 	}
 }
+
+func TestJobConfigUsesSharedClient(t *testing.T) {
+	// verify and the cover fetch need the C4 client with its timeouts, not http.DefaultClient
+	cfg, _ := (&App{}).jobConfigFor(Settings{})
+	if cfg.HTTP != meta.Client() {
+		t.Fatalf("cfg.HTTP = %v, want meta.Client()", cfg.HTTP)
+	}
+}
