@@ -375,16 +375,18 @@ func TestCoverFileUsesNormalizedReplacement(t *testing.T) {
 func TestPriorRowsJoinPlaylistEnd(t *testing.T) {
 	var rec []string
 	hooks(t, &rec)
+	d := t.TempDir()
+	f := func(id string) string { p := filepath.Join(d, id+".flac"); os.WriteFile(p, nil, 0o644); return p } // prior files must exist
 	stub(t, func(_ context.Context, tr meta.Track, _ func(d, tot int64)) (Result, error) {
-		return Result{Path: tr.RowID + ".flac"}, nil
+		return Result{Path: f(tr.RowID)}, nil
 	})
 	pl := func(id string, pos int) meta.Track {
 		return meta.Track{RowID: id, Title: id, PlaylistName: "PL", PlaylistPosition: pos, Kind: "playlist"}
 	}
 	p := &recPlacer{rec: &rec}
-	prior := []Prior{{Track: pl("a", 1), Path: "a.flac"}, {Track: pl("b", 2), Path: "b.flac"}}
+	prior := []Prior{{Track: pl("a", 1), Path: f("a")}, {Track: pl("b", 2), Path: f("b")}}
 	DownloadRelease(ctx, nil, p, []meta.Track{pl("c", 3)}, Config{Complete: true, Prior: prior, Files: Files{Prune: "ask"}}, func(RowEvent) {})
-	if !reflect.DeepEqual(p.m3u, []string{"a.flac", "b.flac", "c.flac"}) || !reflect.DeepEqual(p.keep, p.m3u) {
+	if !reflect.DeepEqual(p.m3u, []string{f("a"), f("b"), f("c")}) || !reflect.DeepEqual(p.keep, p.m3u) {
 		t.Fatalf("m3u %v keep %v", p.m3u, p.keep)
 	}
 	p = &recPlacer{rec: &rec, orph: []string{"old.flac"}}

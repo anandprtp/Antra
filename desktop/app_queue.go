@@ -56,8 +56,13 @@ func (a *App) runJob(qctx context.Context, w queue.Work, qev func(job.RowEvent))
 		}
 		return job.Summary{Failed: len(w.Tracks)}
 	}
-	if fi, err := os.Stat(st.Library); st.Library == "" || err != nil || !fi.IsDir() {
-		return job.Summary{NoLibrary: true} // the queue pauses with a reason; no row is touched (I3)
+	isDir := func(p string) bool { fi, err := os.Stat(p); return p != "" && err == nil && fi.IsDir() }
+	if !isDir(st.Library) { // the job's folder is gone: the folder chosen since (Settings, banner) takes over (R1)
+		if cur := a.Library(); isDir(cur) {
+			st.Library = cur
+		} else {
+			return job.Summary{NoLibrary: true} // the queue pauses with a reason; no row is touched (I3)
+		}
 	}
 	acc, err := a.acct()
 	if err != nil {
@@ -74,7 +79,7 @@ func (a *App) runJob(qctx context.Context, w queue.Work, qev func(job.RowEvent))
 		return job.Summary{NoLibrary: true}
 	}
 	cfg, _ := a.jobConfigFor(st)
-	cfg.Complete, cfg.Prior, cfg.PriorFailed = w.Complete, w.Prior, w.PriorFailed
+	cfg.Complete, cfg.Prior, cfg.PriorFailed, cfg.NoAutoPrune = w.Complete, w.Prior, w.PriorFailed, w.NoAutoPrune
 	var last time.Time
 	sum := job.DownloadRelease(ctx, acc.lane, lb, w.Tracks, cfg, func(e job.RowEvent) {
 		qev(e)

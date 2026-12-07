@@ -41,6 +41,7 @@ type Work struct {
 	Prior    []job.Prior // rows of the release saved earlier (resume, retry): the playlist end sees them too
 	// PriorFailed counts rows of the release that failed earlier (auto prune then only reports).
 	PriorFailed int
+	NoAutoPrune bool            // the job lost rows (Dismiss): orphans are only reported
 	Settings    json.RawMessage // the Settings value the job was enqueued with (Review Focus 5)
 }
 
@@ -112,6 +113,7 @@ type jobRec struct {
 	Complete  bool            `json:"complete"`
 	Settings  json.RawMessage `json:"settings"`
 	Prior     []job.Prior     `json:"prior,omitempty"` // saved rows of the release moved out by Retry
+	Lost      bool            `json:"lost,omitempty"`  // a row was dismissed: its old copy is not ours to auto-delete
 	Rows      []*row          `json:"rows"`
 	Summary   *job.Summary    `json:"summary,omitempty"`
 	OrphanSet string          `json:"orphan_set,omitempty"`
@@ -280,10 +282,10 @@ func (q *Queue) Close() {
 
 // Add enqueues one job and starts it unless the queue is paused or busy.
 func (q *Queue) Add(name, art, kind string, tracks []meta.Track, complete bool, settings json.RawMessage) (string, error) {
-	return q.add(name, art, kind, tracks, complete, settings, nil)
+	return q.add(name, art, kind, tracks, complete, settings, nil, false)
 }
 
-func (q *Queue) add(name, art, kind string, tracks []meta.Track, complete bool, settings json.RawMessage, prior []job.Prior) (string, error) {
+func (q *Queue) add(name, art, kind string, tracks []meta.Track, complete bool, settings json.RawMessage, prior []job.Prior, lost bool) (string, error) {
 	if len(tracks) == 0 {
 		return "", errors.New("no tracks selected")
 	}
@@ -293,7 +295,7 @@ func (q *Queue) add(name, art, kind string, tracks []meta.Track, complete bool, 
 	if ro {
 		return "", errors.New("the download list could not be read. Restart Antra and try again")
 	}
-	j := &jobRec{ID: newID(), Name: name, Art: art, Kind: kind, State: "queued", Complete: complete, Settings: settings, Prior: prior}
+	j := &jobRec{ID: newID(), Name: name, Art: art, Kind: kind, State: "queued", Complete: complete, Settings: settings, Prior: prior, Lost: lost}
 	for _, t := range tracks {
 		j.Rows = append(j.Rows, &row{Track: t, State: "queued"})
 	}
@@ -338,7 +340,7 @@ func (q *Queue) loop() {
 		ctx, cancel := context.WithCancel(context.Background())
 		q.running, q.cancel = j.ID, cancel
 		j.State = "running"
-		w := Work{JobID: j.ID, Settings: j.Settings, Complete: j.Complete, Prior: append([]job.Prior(nil), j.Prior...)}
+		w := Work{JobID: j.ID, Settings: j.Settings, Complete: j.Complete, Prior: append([]job.Prior(nil), j.Prior...), NoAutoPrune: j.Lost}
 		for _, r := range j.Rows {
 			switch {
 			case r.State == "queued":
@@ -368,6 +370,18 @@ func (q *Queue) loop() {
 			q.saveLocked()
 			q.mu.Unlock()
 			continue
+		}
+		for old, nw := range sum.Moved { // renumbered files: the rows keep the real name (a later retry's Prior)
+			for _, r := range j.Rows {
+				if r.Path == old {
+					r.Path = nw
+				}
+			}
+			for i := range j.Prior {
+				if j.Prior[i].Path == old {
+					j.Prior[i].Path = nw
+				}
+			}
 		}
 		j.Summary = &sum
 		if j.State == "running" {
@@ -561,6 +575,7 @@ func (q *Queue) Dismiss(rowID string) error {
 		return errors.New("that row is not a failed download")
 	}
 	j.Rows = append(j.Rows[:i], j.Rows[i+1:]...)
+	j.Lost = true
 	q.saveLocked()
 	return nil
 }
@@ -629,7 +644,7 @@ func restOf(j *jobRec) ([]job.Prior, bool) {
 }
 
 func (q *Queue) addRetry(src *jobRec, tracks []meta.Track, complete bool, prior []job.Prior) error {
-	_, err := q.add(src.Name, src.Art, src.Kind, tracks, complete, q.settingsFor(src), prior)
+	_, err := q.add(src.Name, src.Art, src.Kind, tracks, complete, q.settingsFor(src), prior, src.Lost)
 	return err
 }
 

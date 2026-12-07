@@ -582,3 +582,70 @@ func TestSnapshotKeepsLateFailedRows(t *testing.T) {
 		t.Fatalf("rows %d more %d", len(j.Rows), j.MoreRows)
 	}
 }
+
+// TestMovedPathsStoredAndDismissBlocksAutoPrune (R2): paths moved by a renumber are written back to the rows, so a
+// later retry carries the new name; a job that lost a row (Dismiss) never auto-prunes in its retry.
+func TestMovedPathsStoredAndDismissBlocksAutoPrune(t *testing.T) {
+	runs := 0
+	var got Work
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		runs++
+		if runs > 1 {
+			got = w
+			return job.Summary{}
+		}
+		for i, tr := range w.Tracks {
+			if i >= 2 {
+				ev(job.RowEvent{RowID: tr.RowID, State: "failed", Kind: "no_source"})
+				continue
+			}
+			ev(job.RowEvent{RowID: tr.RowID, State: "done", Result: &job.Result{Path: "old-" + tr.RowID}})
+		}
+		return job.Summary{Failed: 2, Moved: map[string]string{"old-p-1": "new-p-1"}}
+	}}
+	q, _ := open(t, s)
+	id, _ := q.Add("P", "", "playlist", tracks("p", 4), true, nil)
+	q.Wait()
+	if err := q.RetryFailed(id); err != nil {
+		t.Fatal(err)
+	}
+	q.Wait()
+	if !got.Complete || got.NoAutoPrune || len(got.Prior) != 2 || got.Prior[1].Path != "new-p-1" {
+		t.Fatalf("%+v", got)
+	}
+	// second job: one row fails again, the user dismisses it, then retries the other failure
+	runs = 0
+	s.fn = func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		runs++
+		if runs > 1 {
+			got = w
+			return job.Summary{}
+		}
+		for i, tr := range w.Tracks {
+			if i >= 1 {
+				ev(job.RowEvent{RowID: tr.RowID, State: "failed", Kind: "no_source"})
+				continue
+			}
+			ev(job.RowEvent{RowID: tr.RowID, State: "done", Result: &job.Result{Path: tr.RowID}})
+		}
+		return job.Summary{}
+	}
+	id2, _ := q.Add("Q", "", "playlist", tracks("q", 3), true, nil)
+	q.Wait()
+	var dismiss string
+	for _, j := range q.Snapshot().Jobs {
+		if j.ID == id2 {
+			dismiss = j.Rows[2].ID
+		}
+	}
+	if err := q.Dismiss(dismiss); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.RetryFailed(id2); err != nil {
+		t.Fatal(err)
+	}
+	q.Wait()
+	if !got.NoAutoPrune {
+		t.Fatalf("retry after dismiss may auto-prune: %+v", got)
+	}
+}

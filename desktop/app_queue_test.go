@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -138,5 +139,31 @@ func TestMissingLibraryPausesQueue(t *testing.T) {
 		if j.State != "queued" || j.Counts.Failed != 0 {
 			t.Fatalf("%+v", j)
 		}
+	}
+}
+
+// TestNoLibraryFixedByChoosingAnother (R1): after a no_library pause, choosing another folder and resuming runs the
+// waiting job into the new folder.
+func TestNoLibraryFixedByChoosingAnother(t *testing.T) {
+	r := newRig(t)
+	old := r.setLib(t)
+	r.a.DownloadPause()
+	r.run(t, 0)
+	os.RemoveAll(old)
+	r.a.DownloadResume()
+	waitQueue(t, r)
+	if sn := r.a.DownloadStatus(); sn.Reason != "no_library" {
+		t.Fatalf("%+v", sn)
+	}
+	lib := r.setLib(t)
+	r.a.DownloadResume()
+	waitQueue(t, r)
+	sn := r.a.DownloadStatus()
+	if sn.Paused || sn.Jobs[0].State != "done" || sn.Jobs[0].Counts.Done != 1 {
+		t.Fatalf("%+v", sn)
+	}
+	q, _ := r.a.queue()
+	if p := q.Path(sn.Jobs[0].Rows[0].ID); p == "" || !strings.HasPrefix(p, lib) {
+		t.Fatalf("saved to %q, want under %q", p, lib)
 	}
 }

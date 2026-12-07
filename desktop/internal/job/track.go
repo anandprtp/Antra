@@ -84,6 +84,7 @@ type Config struct {
 	Complete                        bool            // the run covers the whole release (playlist prune/renumber)
 	Prior                           []Prior         // rows of this release saved by an earlier run (resume, retry)
 	PriorFailed                     int             // rows of this release that failed in an earlier run
+	NoAutoPrune                     bool            // the job lost rows (Dismiss): orphans are only reported
 	memo                            *memo
 }
 
