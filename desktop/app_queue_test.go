@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -113,5 +114,29 @@ func TestShowInFolderOnlyInsideLibrary(t *testing.T) {
 	r.setLib(t) // another library: the row's file is now outside it
 	if err := r.a.ShowInFolder(r.a.DownloadStatus().Jobs[0].Rows[0].ID); err == nil || opened {
 		t.Fatal("opened a folder outside the current library")
+	}
+}
+
+// TestMissingLibraryPausesQueue: an unplugged music folder pauses the queue with a reason instead of failing every
+// row of every job (I3).
+func TestMissingLibraryPausesQueue(t *testing.T) {
+	r := newRig(t)
+	lib := r.setLib(t)
+	r.a.DownloadPause()
+	r.run(t, 0)
+	r.run(t, 1)
+	if err := os.RemoveAll(lib); err != nil {
+		t.Fatal(err)
+	}
+	r.a.DownloadResume()
+	waitQueue(t, r)
+	sn := r.a.DownloadStatus()
+	if !sn.Paused || sn.Reason != "no_library" || len(sn.Jobs) != 2 {
+		t.Fatalf("%+v", sn)
+	}
+	for _, j := range sn.Jobs {
+		if j.State != "queued" || j.Counts.Failed != 0 {
+			t.Fatalf("%+v", j)
+		}
 	}
 }

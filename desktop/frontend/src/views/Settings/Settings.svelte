@@ -1,7 +1,7 @@
 <script lang="ts">
   // Settings (Antra-GO's two-column layout): a quiet area list on the left, the area's rows on the right, every row
   // rendered from lib/settingsCatalog.ts (the palette searches the same table). Controls save themselves; a change
-  // made while a job runs applies to the next one (the job keeps its own copy), and the screen says so.
+  // applies to downloads added afterwards (every queued job keeps its own copy), and the screen says so while jobs wait or run.
   import { onMount, tick } from 'svelte';
   import { go } from '../../lib/route';
   import { t } from '../../lib/i18n';
@@ -9,6 +9,7 @@
   import { CATALOG, AREAS, TAGS, TOKENS, NAMING_DEFAULTS, parseTarget, choiceLabel, type SettingRow } from '../../lib/settingsCatalog';
   import { Settings as getSettings, SetSettings, PickLibrary, NamingPreview } from '../../lib/api';
   import { downloads } from '../Downloads/store';
+  import { finished } from '../../lib/downloads';
   import { flashSetting } from '../../lib/palette';
   import { RANGE, parseNumber, mergeStored, serialSaver } from '../../lib/settingsSave';
   import Row from '../../components/settings/Row.svelte';
@@ -26,9 +27,9 @@
   type Prefs = Record<string, any>;
   let prefs = $state<Prefs | null>(null);
   let saved = $state<Record<string, number>>({});
-  // the "next download" note reads the app's one queue poll (lib/downloads: 500 ms while work exists, else 5 s)
+  // the "applies to new downloads" note reads the app's one queue poll (lib/downloads: 500 ms while work exists, else 5 s)
   const { queue } = downloads;
-  const running = $derived($queue.jobs.some((j) => j.state === 'running'));
+  const pending = $derived($queue.jobs.some((j) => !finished(j)));
   let preview = $state<string[]>([]);
   let gate = $state(false); // the post-command confirm dialog
 
@@ -173,7 +174,7 @@
     <header>
       <h2 class="t-22">{cur.label}</h2>
       {#if cur.lead}<p class="t-14 ink-2">{cur.lead}</p>{/if}
-      {#if running}<p class="note t-14" role="status">{t('settings.applies_next')}</p>{/if}
+      {#if pending}<p class="note t-14" role="status">{t('settings.applies_next')}</p>{/if}
     </header>
     {#key cur.id}
       <div class="rows">

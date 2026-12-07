@@ -110,6 +110,7 @@ export function banner(s: Snapshot): Banner {
       return { reason: 'daily_limit', text: time ? t('downloads.banner.daily_limit', { time }) : t('downloads.banner.daily_limit_unknown'), action: 'resume', warn: true };
     }
     case 'unreadable': return { reason: 'unreadable', text: t('downloads.banner.unreadable'), warn: true };
+    case 'no_library': return { reason: 'no_library', text: t('downloads.banner.no_library'), action: 'resume', warn: true };
   }
   return { reason: 'user', text: t('downloads.banner.user'), action: 'resume', warn: false };
 }
@@ -271,3 +272,13 @@ export function createDownloads(deps: DownloadDeps) {
     retryFailed: act((id: string) => deps.retryFailed(id)), dismiss: act((id: string) => deps.dismiss(id)),
   };
 }
+
+/** Copy for a failed enqueue: Go answers exactly "no_library" when there is no music folder (offer the picker);
+ *  anything else is the generic line, never the raw text. */
+export function queueErrorCopy(err: unknown): { text: string; folder: boolean } {
+  const m = typeof err === 'string' ? err : typeof (err as { message?: unknown })?.message === 'string' ? (err as { message: string }).message : '';
+  return m === 'no_library' ? { text: t('downloads.preview.no_library'), folder: true } : { text: t('downloads.preview.queue_failed'), folder: false };
+}
+
+/** A job counts toward the sponsor toast only if it ended normally and saved something. */
+export const sponsorWorthy = (j: Job): boolean => j.state === 'done' && j.counts.done + j.counts.skipped > 0;

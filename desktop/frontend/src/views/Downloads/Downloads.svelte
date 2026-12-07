@@ -11,8 +11,8 @@
   import LogPanel from '../../components/downloads/LogPanel.svelte';
   import SummaryDialog from '../../components/downloads/SummaryDialog.svelte';
   import { downloads, unseen } from './store';
-  import { banner, finished, linkErrorCopy, createPace, createRates, nextSummary, pruneUnseen, deleteOutcome } from '../../lib/downloads';
-  import { previewLinks, pickPlaylistFile, cancelPreview, onPreviewProgress, downloadSelection, type PreviewResult, type ReleaseView } from '../../lib/account';
+  import { banner, finished, linkErrorCopy, createPace, createRates, nextSummary, pruneUnseen, deleteOutcome, queueErrorCopy } from '../../lib/downloads';
+  import { pickLibrary, previewLinks, pickPlaylistFile, cancelPreview, onPreviewProgress, downloadSelection, type PreviewResult, type ReleaseView } from '../../lib/account';
   import { stopPreview } from '../../lib/player.svelte';
   import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans } from '../../lib/api';
   import { toast } from '../../lib/toast';
@@ -51,8 +51,15 @@
   const preview = () => { if (text.trim() && !loading) void load(() => previewLinks(text)); };
   const importFile = () => { if (!loading) void load(pickPlaylistFile); };
   function drop(id: string) { stopPreview(); releases = releases.filter((r) => r.ID !== id); }
+  async function chooseFolder(): Promise<boolean> {
+    try { return !!(await pickLibrary()); } catch { toast(t('downloads.preview.queue_failed'), { tone: 'error' }); return false; }
+  }
   async function enqueue(id: string, rowIds: string[]) {
-    try { await downloadSelection(id, rowIds); } catch { toast(t('downloads.preview.queue_failed'), { tone: 'error' }); return; }
+    try { await downloadSelection(id, rowIds); } catch (e) {
+      const c = queueErrorCopy(e); // I4: no music folder -> say so and offer the picker, then add the release
+      toast(c.text, { tone: 'error', action: c.folder ? { label: t('downloads.preview.choose_folder'), run: () => void chooseFolder().then((ok) => { if (ok) void enqueue(id, rowIds); }) } : undefined });
+      return;
+    }
     drop(id);
     toast(t('downloads.preview.queued'));
     if (!releases.length) text = '';
@@ -149,8 +156,9 @@
 
   {#if b}
     <div class="banner" class:warn={b.warn} role={b.warn ? 'alert' : 'status'} transition:fade={{ duration: 200 }}>
-      <Icon name={b.reason === 'sign_in' ? 'key' : b.reason === 'daily_limit' ? 'history' : b.warn ? 'alert-triangle' : 'pause'} size={16} />
+      <Icon name={b.reason === 'sign_in' ? 'key' : b.reason === 'daily_limit' ? 'history' : b.reason === 'no_library' ? 'folder' : b.warn ? 'alert-triangle' : 'pause'} size={16} />
       <p class="t-14">{b.text}</p>
+      {#if b.reason === 'no_library'}<button class="btn quiet" onclick={() => void chooseFolder()}>{t('downloads.banner.choose_folder')}</button>{/if}
       {#if b.action === 'resume'}<button class="btn" onclick={() => downloads.resume()}>{t('downloads.queue.resume')}</button>{/if}
     </div>
   {/if}

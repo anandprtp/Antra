@@ -82,7 +82,15 @@ type Config struct {
 	HTTP                            *http.Client    // covers and fingerprint previews; nil = meta.Client()
 	Root                            string          // library root, for the post command
 	Complete                        bool            // the run covers the whole release (playlist prune/renumber)
+	Prior                           []Prior         // rows of this release saved by an earlier run (resume, retry)
+	PriorFailed                     int             // rows of this release that failed in an earlier run
 	memo                            *memo
+}
+
+// Prior is a row an earlier run already saved, so the playlist end sees the whole release.
+type Prior struct {
+	Track meta.Track
+	Path  string
 }
 
 type Result struct {

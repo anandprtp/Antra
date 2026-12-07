@@ -1,6 +1,6 @@
 {
   "title": "Settings",
-  "applies_next": "Changes apply to the next download",
+  "applies_next": "Changes apply to downloads you add from now on. Downloads already in the queue keep their settings.",
   "load_failed": "Your settings could not be read. Showing nothing until they load.",
   "save_failed": "That setting could not be saved. Showing what is stored.",
   "restore": "Restore name defaults",

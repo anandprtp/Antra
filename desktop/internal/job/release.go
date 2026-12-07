@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +35,7 @@ type RowEvent struct {
 type Summary struct {
 	Done, Skipped, Failed, DailyLimit int
 	Cancelled, SignedOut              bool
+	NoLibrary                         bool       // the music folder is not there: nothing ran, the rows are untouched
 	Reset                             *time.Time // when the daily limit resets, if a row failed on it
 	Notes                             []string   // release-level problems (album gain, extra files, playlist, post command)
 	OrphanPaths                       []string   `json:"-"` // full paths of Orphans; never leave Go
@@ -161,10 +163,10 @@ func releaseEnd(ctx context.Context, p Library, tracks []meta.Track, results []*
 	if name != "" && p != nil {
 		if cfg.Complete {
 			mode := f.Prune
-			if mode == "auto" && s.Failed > 0 { // a failed row's old copy is not an orphan: report, never delete
+			if mode == "auto" && s.Failed+cfg.PriorFailed > 0 { // a failed row's old copy is not an orphan: report, never delete
 				mode = "ask"
 			}
-			playlistEnd(p, name, tracks, results, mode, s)
+			playlistEnd(p, name, tracks, results, cfg.Prior, mode, s)
 		}
 		for _, l := range p.Leftovers(name) {
 			s.Notes = append(s.Notes, "Left over from an interrupted renumber, check it: "+filepath.Base(l))
@@ -241,14 +243,22 @@ func albumGain(tracks []meta.Track, results []*Result, s *Summary) {
 
 // playlistEnd runs only for a complete playlist run: orphans by the prune mode,
 // then renumber, then the .m3u.
-func playlistEnd(p Library, name string, tracks []meta.Track, results []*Result, mode string, s *Summary) {
+func playlistEnd(p Library, name string, tracks []meta.Track, results []*Result, prior []Prior, mode string, s *Summary) {
 	var keep []string
 	var rows []library.Row
+	for _, r := range prior {
+		if r.Path != "" {
+			rows = append(rows, library.Row{Track: r.Track, Path: r.Path})
+		}
+	}
 	for i, r := range results {
 		if r != nil && r.Path != "" {
-			keep = append(keep, r.Path)
 			rows = append(rows, library.Row{Track: tracks[i], Path: r.Path})
 		}
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Track.PlaylistPosition < rows[j].Track.PlaylistPosition })
+	for _, r := range rows {
+		keep = append(keep, r.Path)
 	}
 	if mode != "off" {
 		orph := p.Orphans(name, keep)

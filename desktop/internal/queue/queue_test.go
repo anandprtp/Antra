@@ -141,8 +141,12 @@ func TestRestoreMidJob(t *testing.T) {
 	}
 	q2.Resume()
 	q2.Wait()
-	if len(got.Tracks) != 16 || got.Tracks[0].RowID != "t-4" || got.Complete || string(got.Settings) != `{"k":1}` {
+	// the run gets the rows already saved, so the playlist end (.m3u, renumber, orphans) sees the whole release (I2)
+	if len(got.Tracks) != 16 || got.Tracks[0].RowID != "t-4" || !got.Complete || string(got.Settings) != `{"k":1}` {
 		t.Fatalf("%+v", got)
+	}
+	if len(got.Prior) != 4 || got.Prior[0].Track.RowID != "t-0" || got.Prior[3].Path != "x" {
+		t.Fatalf("prior %+v", got.Prior)
 	}
 	close(stop)
 	q.Wait()
@@ -502,5 +506,79 @@ func TestRestartDropsOrphanSets(t *testing.T) {
 	defer q2.Close()
 	if j := q2.Snapshot().Jobs[0]; j.OrphanSet != "" || len(j.Summary.Orphans) != 1 {
 		t.Fatalf("restored a dead orphan set: %+v", j)
+	}
+}
+
+// TestRetryFailedOfCompletePlaylist: retrying the failed rows of a whole playlist still writes its .m3u (I2).
+func TestRetryFailedOfCompletePlaylist(t *testing.T) {
+	first := true
+	var got Work
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		if !first {
+			got = w
+			return job.Summary{}
+		}
+		first = false
+		for i, tr := range w.Tracks {
+			if i == 1 {
+				ev(job.RowEvent{RowID: tr.RowID, State: "failed", Kind: "no_source"})
+				continue
+			}
+			ev(job.RowEvent{RowID: tr.RowID, State: "done", Result: &job.Result{Path: tr.RowID}})
+		}
+		return job.Summary{}
+	}}
+	q, _ := open(t, s)
+	id, _ := q.Add("P", "", "playlist", tracks("p", 3), true, nil)
+	q.Wait()
+	if err := q.RetryFailed(id); err != nil {
+		t.Fatal(err)
+	}
+	q.Wait()
+	if !got.Complete || len(got.Tracks) != 1 || len(got.Prior) != 2 || got.Prior[1].Path != "p-2" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// TestNoLibraryPausesQueue: a missing music folder pauses the queue and leaves the jobs as they were (I3).
+func TestNoLibraryPausesQueue(t *testing.T) {
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		return job.Summary{NoLibrary: true}
+	}}
+	q, _ := open(t, s)
+	ended := 0
+	q.Finished = func(job.Summary) { ended++ }
+	q.Add("A", "", "album", tracks("a", 2), true, nil)
+	q.Add("B", "", "album", tracks("b", 2), true, nil)
+	q.Wait()
+	sn := q.Snapshot()
+	if !sn.Paused || sn.Reason != ReasonNoLibrary || len(s.order) != 1 || ended != 0 {
+		t.Fatalf("%+v runs %v ended %d", sn, s.order, ended)
+	}
+	for _, j := range sn.Jobs {
+		if j.State != "queued" || j.Summary != nil || j.Counts.Failed != 0 || j.Rows[0].State != "queued" {
+			t.Fatalf("%+v", j)
+		}
+	}
+}
+
+// TestSnapshotKeepsLateFailedRows: failed rows past the first 50 of a finished job stay visible (retry/dismiss), M8.
+func TestSnapshotKeepsLateFailedRows(t *testing.T) {
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		for i, tr := range w.Tracks {
+			st := "done"
+			if i == 60 || i == 90 {
+				st = "failed"
+			}
+			ev(job.RowEvent{RowID: tr.RowID, State: st, Result: &job.Result{Path: "x"}})
+		}
+		return job.Summary{}
+	}}
+	q, _ := open(t, s)
+	q.Add("A", "", "album", tracks("a", 100), true, nil)
+	q.Wait()
+	j := q.Snapshot().Jobs[0]
+	if len(j.Rows) != SnapshotRows+2 || j.MoreRows != 48 || j.Rows[SnapshotRows].State != "failed" || j.Rows[SnapshotRows+1].Title != "a90" {
+		t.Fatalf("rows %d more %d", len(j.Rows), j.MoreRows)
 	}
 }

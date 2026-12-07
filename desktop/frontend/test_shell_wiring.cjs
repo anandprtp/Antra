@@ -26,6 +26,12 @@ function checks(src) {
   ok('palette only signed in, with sign out', /\{#if paletteOpen && inApp\}<Palette .*onsignout=\{leave\}/.test(src.app));
   ok('one queue poll, started by the shell', /downloads\.start\(\)/.test(src.app) && !/downloads\.start\(/.test(src.set) && all.filter(([, s]) => /\bDownloadStatus\(/.test(s)).map(([p]) => p).join() === 'src/views/Downloads/store.ts');
   ok('job ends feed the sponsor toast', /downloads\.onEnd\([\s\S]*?jobFinished\(busy\)/.test(src.app));
+  ok('cover light takes only https art (M9)', /return art\.startsWith\('https:\/\/'\) \? art : undefined/.test(src.app));
+  ok('the minute account refresh skips a hidden window (M11)', /setInterval\(\(\) => \{ if \(!document\.hidden\) void refresh\(\); \}, 60_000\)/.test(src.app));
+  ok('BrowserOpenURL is used only by account.ts (M5)', all.filter(([, s]) => /BrowserOpenURL/.test(s)).map(([p]) => p).sort().join() === 'src/lib/account.ts,src/lib/api/index.ts');
+  ok('only jobs that saved something feed the sponsor toast (I3)', /if \(sponsorWorthy\(j\)\) jobFinished\(busy\)/.test(src.app));
+  ok('a failed enqueue goes through queueErrorCopy and can pick a folder (I4)', /const c = queueErrorCopy\(e\)/.test(src.dl) && /c\.folder \?/.test(src.dl) && /pickLibrary\(\)/.test(src.dl));
+  ok('no_library banner offers the folder picker (I3)', /b\.reason === 'no_library'\}<button[^\n]*chooseFolder/.test(src.dl));
   ok('cover light follows the running or newest finished job', /startArtworkTheme\(\(\) => \{[\s\S]*?state === 'running'[\s\S]*?find\(finished\)/.test(src.app));
   ok('sidebar counts unfinished jobs', /<Sidebar downloads=\{waiting\}/.test(src.app) && /!finished\(j\)\)\.length/.test(src.app));
   ok('gateway dot in the title strip only in the app', /\{#snippet status\(\)\}\{#if inApp\}<GatewayDot \/>/.test(src.app));
@@ -50,6 +56,8 @@ for (const [n, v] of base) { if (!v) { fail++; console.log('FAIL', n); } }
 const sab = [
   ['app', '!!acct?.signedIn && !firstRun', '!!acct?.signedIn'],
   ['app', 'jobFinished(busy)', 'void busy'],
+  ['app', 'if (sponsorWorthy(j)) jobFinished(busy)', 'jobFinished(busy)'],
+  ['dl', 'const c = queueErrorCopy(e)', 'const c = { text: "x", folder: false }'],
   ['app', 'downloads.start();', ''],
   ['app', "find((j) => j.state === 'running')", 'find(() => false)'],
   ['dot', "visibilityState !== 'visible' || ", ''],

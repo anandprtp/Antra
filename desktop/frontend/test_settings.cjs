@@ -81,9 +81,10 @@ ok('parseTarget unknown area falls back', C.parseTarget('nope').area === 'downlo
 // the view: note while a job runs, no HTML from data
 const view = read(path.join(__dirname, 'src/views/Settings/Settings.svelte'));
 const strings = JSON.parse(read(path.join(__dirname, 'src/locales/en/settings.json')));
-ok('the note text', strings.applies_next === 'Changes apply to the next download');
-ok('the note shows only while a job runs', /\{#if running\}[\s\S]*?t\('settings\.applies_next'\)/.test(view));
-ok('running comes from the shared queue poll (no second poller)', /from '\.\.\/Downloads\/store'/.test(view) && /'running'/.test(view) && !/DownloadStatus/.test(view));
+// I1: a waiting job keeps the settings it was added with, so the note must not promise "the next download"
+ok('the note text', strings.applies_next === 'Changes apply to downloads you add from now on. Downloads already in the queue keep their settings.', strings.applies_next);
+ok('the note shows while any job waits or runs', /\{#if pending\}[\s\S]*?t\('settings\.applies_next'\)/.test(view));
+ok('pending = any unfinished job from the shared queue poll (no second poller)', /from '\.\.\/Downloads\/store'/.test(view) && /const pending = \$derived\(\$queue\.jobs\.some\(\(j\) => !finished\(j\)\)\)/.test(view) && !/DownloadStatus/.test(view));
 ok('renders from the catalog', /CATALOG/.test(view));
 ok('Appearance area mounts Task 8\'s component', /<Appearance\b/.test(view));
 ok('preview comes from Go', /NamingPreview/.test(view) && !/preview\.ts/.test(view));

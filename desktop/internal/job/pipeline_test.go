@@ -37,6 +37,8 @@ type recPlacer struct {
 	skip  bool
 	calls []string // release-level calls, in order
 	orph  []string
+	keep  []string // what Orphans was told to keep
+	m3u   []string // what WriteManifest wrote
 }
 
 func (p *recPlacer) Target(t meta.Track, out naming.Output) (string, string, bool, error) {
@@ -60,13 +62,15 @@ func (p *recPlacer) Renumber(string, []library.Row) map[string]string {
 	p.calls = append(p.calls, "renumber")
 	return nil
 }
-func (p *recPlacer) Orphans(string, []string) []string {
+func (p *recPlacer) Orphans(_ string, keep []string) []string {
 	p.calls = append(p.calls, "orphans")
+	p.keep = keep
 	return p.orph
 }
 func (p *recPlacer) Prune([]string) error { p.calls = append(p.calls, "prune"); return nil }
-func (p *recPlacer) WriteManifest(string, []string) error {
+func (p *recPlacer) WriteManifest(_ string, paths []string) error {
 	p.calls = append(p.calls, "manifest")
+	p.m3u = paths
 	return nil
 }
 func (p *recPlacer) Leftovers(string) []string { return nil }
@@ -363,5 +367,29 @@ func TestCoverFileUsesNormalizedReplacement(t *testing.T) {
 	coverFiles(t.TempDir(), pngBytes(), Files{CoverTemplate: "a?b", Naming: n})
 	if !reflect.DeepEqual(rec, []string{"a_b.jpg"}) {
 		t.Fatalf("wrote %v, want a_b.jpg", rec)
+	}
+}
+
+// TestPriorRowsJoinPlaylistEnd: a resumed playlist run gets the rows saved earlier; the .m3u lists every file in
+// playlist order and none of them is an orphan (I2). A prior failure keeps auto prune from deleting.
+func TestPriorRowsJoinPlaylistEnd(t *testing.T) {
+	var rec []string
+	hooks(t, &rec)
+	stub(t, func(_ context.Context, tr meta.Track, _ func(d, tot int64)) (Result, error) {
+		return Result{Path: tr.RowID + ".flac"}, nil
+	})
+	pl := func(id string, pos int) meta.Track {
+		return meta.Track{RowID: id, Title: id, PlaylistName: "PL", PlaylistPosition: pos, Kind: "playlist"}
+	}
+	p := &recPlacer{rec: &rec}
+	prior := []Prior{{Track: pl("a", 1), Path: "a.flac"}, {Track: pl("b", 2), Path: "b.flac"}}
+	DownloadRelease(ctx, nil, p, []meta.Track{pl("c", 3)}, Config{Complete: true, Prior: prior, Files: Files{Prune: "ask"}}, func(RowEvent) {})
+	if !reflect.DeepEqual(p.m3u, []string{"a.flac", "b.flac", "c.flac"}) || !reflect.DeepEqual(p.keep, p.m3u) {
+		t.Fatalf("m3u %v keep %v", p.m3u, p.keep)
+	}
+	p = &recPlacer{rec: &rec, orph: []string{"old.flac"}}
+	s := DownloadRelease(ctx, nil, p, []meta.Track{pl("c", 3)}, Config{Complete: true, Prior: prior, PriorFailed: 1, Files: Files{Prune: "auto"}}, func(RowEvent) {})
+	if contains(p.calls, "prune") || len(s.Orphans) != 1 {
+		t.Fatalf("calls %v orphans %v", p.calls, s.Orphans)
 	}
 }

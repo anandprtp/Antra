@@ -275,6 +275,10 @@ func (a *App) store(rels []meta.Release) []ReleaseView {
 	return views
 }
 
+// ErrNoLibrary is the error DownloadSelection answers when no music folder is set or it is gone; the UI matches it
+// exactly and offers the folder picker (I4).
+const ErrNoLibrary = "no_library"
+
 // DownloadSelection downloads the chosen rows of a previewed release, in release order.
 // Row ids not in the release are ignored; none valid is refused.
 func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
@@ -303,7 +307,7 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 	}
 	lib := a.Library()
 	if fi, err := os.Stat(lib); lib == "" || err != nil || !fi.IsDir() {
-		return errors.New("choose an existing music folder first")
+		return errors.New(ErrNoLibrary)
 	}
 	q, err := a.queue()
 	if err != nil {
