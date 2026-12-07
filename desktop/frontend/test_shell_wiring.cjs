@@ -55,7 +55,7 @@ const sab = [
   ['dot', "visibilityState !== 'visible' || ", ''],
   ['dl', 'pendingLink.set(null); text = l; preview();', 'pendingLink.set(null);'],
   ['set', 'flashKey ?? where.key', 'where.key'],
-  ['main', 'initFont()\n', '\n'],
+  ['main', 'initFont()', ''], // no newline in the anchor: checkouts may be CRLF
   ['app', '{#if paletteOpen && inApp}', '{#if paletteOpen}'],
   ['app', 'offEnd(); stopArtworkTheme();', 'offEnd();'],
   ['dot', 'var(--positive)', '#3fbf7f'],
