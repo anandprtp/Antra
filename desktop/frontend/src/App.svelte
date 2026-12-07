@@ -11,7 +11,7 @@
   import Palette from './components/palette/Palette.svelte';
   import Downloads from './views/Downloads/Downloads.svelte';
   import { downloads } from './views/Downloads/store';
-  import { finished } from './lib/downloads';
+  import { finished, sponsorWorthy } from './lib/downloads';
   import { views, loadView, viewFor, preloadViews } from './lib/views';
   import { route, go, goBack, goForward, toHash, lastNav } from './lib/route';
   import { saveScroll, scrollFor } from './lib/pagecache';
@@ -64,15 +64,16 @@
     downloads.start();
     const offEnd = downloads.onEnd((jobs) => {
       const busy = get(queue).jobs.some((j) => !finished(j));
-      for (let i = 0; i < jobs.length; i++) jobFinished(busy); // C6-R8: every finished job counts; never shown during work
+      for (const j of jobs) if (sponsorWorthy(j)) jobFinished(busy); // C6-R8: a job that saved something counts; never shown during work
       void refresh(); // the day's usage moved
     });
     // C6-R5: the light follows the running job's cover, else the newest finished one
     startArtworkTheme(() => {
       const jobs = get(queue).jobs;
-      return (jobs.find((j) => j.state === 'running') ?? [...jobs].reverse().find(finished))?.art || undefined;
+      const art = (jobs.find((j) => j.state === 'running') ?? [...jobs].reverse().find(finished))?.art ?? '';
+      return art.startsWith('https://') ? art : undefined; // same rule as Group.svelte (M9)
     });
-    const timer = setInterval(refresh, 60_000);
+    const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 60_000); // the /me call obeys the visibility rule (M11)
     const idle = (window as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1200));
     idle(() => void preloadViews());
     const untip = installTooltips();

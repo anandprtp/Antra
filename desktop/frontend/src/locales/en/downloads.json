@@ -33,7 +33,9 @@
     "download": "Download now",
     "cancel": "Cancel",
     "queued": "Added to the queue.",
-    "queue_failed": "Couldn't add that to the queue."
+    "queue_failed": "Couldn't add that to the queue.",
+    "no_library": "Choose a music folder first.",
+    "choose_folder": "Choose folder"
   },
   "queue": {
     "heading": "Downloads",
@@ -58,7 +60,9 @@
     "sign_in": "You are signed out, so the queue is paused. Sign in again, then resume.",
     "daily_limit": "Today's free limit is reached, so the queue is paused. It resets at {time} (your local time).",
     "daily_limit_unknown": "Today's free limit is reached, so the queue is paused.",
-    "unreadable": "The saved queue could not be read. It was left as it is and nothing will be overwritten."
+    "unreadable": "The saved queue could not be read. It was left as it is and nothing will be overwritten.",
+    "no_library": "Your music folder is not available. Reconnect it or choose another in Settings, then resume.",
+    "choose_folder": "Choose folder"
   },
   "job": {
     "waiting": "Waiting its turn",

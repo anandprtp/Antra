@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -34,11 +35,13 @@ type RowEvent struct {
 type Summary struct {
 	Done, Skipped, Failed, DailyLimit int
 	Cancelled, SignedOut              bool
-	Reset                             *time.Time // when the daily limit resets, if a row failed on it
-	Notes                             []string   // release-level problems (album gain, extra files, playlist, post command)
-	OrphanPaths                       []string   `json:"-"` // full paths of Orphans; never leave Go
-	Orphans                           []string   // basenames of playlist files no longer in the playlist (prune "ask")
-	Pruned                            []string   // basenames of those files deleted (prune "auto")
+	NoLibrary                         bool              // the music folder is not there: nothing ran, the rows are untouched
+	Reset                             *time.Time        // when the daily limit resets, if a row failed on it
+	Notes                             []string          // release-level problems (album gain, extra files, playlist, post command)
+	OrphanPaths                       []string          `json:"-"` // full paths of Orphans; never leave Go
+	Orphans                           []string          // basenames of playlist files no longer in the playlist (prune "ask")
+	Pruned                            []string          // basenames of those files deleted (prune "auto")
+	Moved                             map[string]string `json:"-"` // old -> new path of files Renumber moved
 }
 
 // downloadTrack is DownloadTrack; a var so tests can stub it.
@@ -161,10 +164,10 @@ func releaseEnd(ctx context.Context, p Library, tracks []meta.Track, results []*
 	if name != "" && p != nil {
 		if cfg.Complete {
 			mode := f.Prune
-			if mode == "auto" && s.Failed > 0 { // a failed row's old copy is not an orphan: report, never delete
+			if mode == "auto" && (s.Failed+cfg.PriorFailed > 0 || cfg.NoAutoPrune) { // a failed row's old copy is not an orphan: report, never delete
 				mode = "ask"
 			}
-			playlistEnd(p, name, tracks, results, mode, s)
+			playlistEnd(p, name, tracks, results, cfg.Prior, mode, s)
 		}
 		for _, l := range p.Leftovers(name) {
 			s.Notes = append(s.Notes, "Left over from an interrupted renumber, check it: "+filepath.Base(l))
@@ -241,14 +244,32 @@ func albumGain(tracks []meta.Track, results []*Result, s *Summary) {
 
 // playlistEnd runs only for a complete playlist run: orphans by the prune mode,
 // then renumber, then the .m3u.
-func playlistEnd(p Library, name string, tracks []meta.Track, results []*Result, mode string, s *Summary) {
+func playlistEnd(p Library, name string, tracks []meta.Track, results []*Result, prior []Prior, mode string, s *Summary) {
 	var keep []string
 	var rows []library.Row
+	for _, r := range prior {
+		if r.Path == "" {
+			continue
+		}
+		if _, err := os.Lstat(fsutil.Long(r.Path)); err != nil {
+			// a file saved earlier is not where we last saw it (renamed or removed since): the keep list is no
+			// longer the truth, so this run never offers or deletes anything as an orphan
+			if mode != "off" {
+				s.Notes = append(s.Notes, "Some playlist files changed since the first run, so the folder was not checked for leftovers")
+			}
+			mode = "off"
+			continue
+		}
+		rows = append(rows, library.Row{Track: r.Track, Path: r.Path})
+	}
 	for i, r := range results {
 		if r != nil && r.Path != "" {
-			keep = append(keep, r.Path)
 			rows = append(rows, library.Row{Track: tracks[i], Path: r.Path})
 		}
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Track.PlaylistPosition < rows[j].Track.PlaylistPosition })
+	for _, r := range rows {
+		keep = append(keep, r.Path)
 	}
 	if mode != "off" {
 		orph := p.Orphans(name, keep)
@@ -270,6 +291,7 @@ func playlistEnd(p Library, name string, tracks []meta.Track, results []*Result,
 		}
 	}
 	moved := p.Renumber(name, rows)
+	s.Moved = moved
 	paths := make([]string, len(rows))
 	for i, r := range rows {
 		paths[i] = r.Path

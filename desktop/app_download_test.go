@@ -211,7 +211,7 @@ func TestDownloadBadLinkNoGatewayCall(t *testing.T) {
 func TestDownloadNoLibrary(t *testing.T) {
 	r := newRig(t)
 	rv := firstRelease(t, r)
-	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[0].RowID}); err == nil || !strings.Contains(err.Error(), "music folder") {
+	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[0].RowID}); err == nil || err.Error() != ErrNoLibrary {
 		t.Fatal(err)
 	}
 }
@@ -300,7 +300,7 @@ func TestLibraryDeletedAfterSet(t *testing.T) {
 	r := newRig(t)
 	os.RemoveAll(r.setLib(t))
 	rv := firstRelease(t, r)
-	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[0].RowID}); err == nil || !strings.Contains(err.Error(), "music folder") {
+	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[0].RowID}); err == nil || err.Error() != ErrNoLibrary {
 		t.Fatal(err)
 	}
 }

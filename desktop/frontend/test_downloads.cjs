@@ -224,6 +224,19 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   ok('link: anything else generic, never raw', D.linkErrorCopy('apple: web player page: dial tcp 1.2.3.4 (HTTP 502)') === D.linkErrorCopy('') && !D.linkErrorCopy('dial tcp 1.2.3.4').includes('1.2.3.4'));
 
   ok('export formats', D.EXPORT_FORMATS.join() === 'csv,txt,m3u8,xspf,json');
+
+  // I3: a missing music folder pauses the queue with its own banner (and a way to fix it)
+  { const b = D.banner(S([], { paused: true, reason: 'no_library' }));
+    ok('no_library banner', b && b.reason === 'no_library' && b.warn && b.action === 'resume' && b.text === 'Your music folder is not available. Reconnect it or choose another in Settings, then resume.', b); }
+  // I4: enqueue without a music folder says so and offers the folder picker; other errors keep the generic copy
+  { const c = D.queueErrorCopy('no_library');
+    ok('no folder copy', c.text === 'Choose a music folder first.' && c.folder === true, c);
+    const g = D.queueErrorCopy('that preview is gone');
+    ok('other errors stay generic', g.text === "Couldn't add that to the queue." && g.folder === false, g);
+    ok('error objects too', D.queueErrorCopy(new Error('no_library')).folder === true && D.queueErrorCopy(undefined).folder === false); }
+  // I3: an all-failed or never-run job does not count toward the sponsor toast
+  ok('sponsor counts a job that saved something', D.sponsorWorthy(J('x', 'done', [R('a', 'done'), R('b', 'failed')])));
+  ok('sponsor skips all-failed and cancelled jobs', !D.sponsorWorthy(J('x', 'done', [R('a', 'failed')])) && !D.sponsorWorthy(J('x', 'stopped', [R('a', 'done')])));
   console.log(fail ? `downloads: ${fail} of ${n} FAILED` : `downloads: ${n}/${n} ok`);
   process.exit(fail ? 1 : 0);
 })();
