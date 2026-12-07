@@ -157,7 +157,7 @@
     });
   });
 
-  onMount(() => { void load(); downloads.start(); return () => clearTimeout(timer); });
+  onMount(() => { void load(); return () => clearTimeout(timer); }); // the shell runs the shared queue poll
 </script>
 
 <div class="settings">

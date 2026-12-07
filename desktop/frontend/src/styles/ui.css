@@ -31,6 +31,8 @@
   --invert-bg: #fff;  /* primary control = inversion */
   --invert-ink: #000;
   --negative: #e5566f;
+  --positive: #3fbf7f; /* status: working */
+  --caution: #e0a43a;  /* status: slow */
   --scrim: rgb(0 0 0 / .62);
 
 
@@ -54,14 +56,14 @@
   color-scheme: light;
   --ground: #fff; --surface: #f4f4f4; --raised: #e6e6e6; --hover: #efefef; --rule: #ececec; --control: #c8c8c8;
   --ink: #000; --ink-2: #4f4f4f; --ink-3: #6b6b6b; --nav: #5a5a5a;
-  --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --scrim: rgb(255 255 255 / .7);
+  --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --positive: #1f8a52; --caution: #a86b00; --scrim: rgb(255 255 255 / .7);
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme='system'] {
     color-scheme: light;
     --ground: #fff; --surface: #f4f4f4; --raised: #e6e6e6; --hover: #efefef; --rule: #ececec; --control: #c8c8c8;
     --ink: #000; --ink-2: #4f4f4f; --ink-3: #6b6b6b; --nav: #5a5a5a;
-    --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --scrim: rgb(255 255 255 / .7);
+    --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --positive: #1f8a52; --caution: #a86b00; --scrim: rgb(255 255 255 / .7);
   }
 }
 

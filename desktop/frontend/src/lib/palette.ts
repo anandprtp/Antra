@@ -96,6 +96,8 @@ export function move(sel: number, key: PKey, n: number): number {
 }
 /** What Enter runs: the highlighted option; with none highlighted only a pasted link (its one option) runs. */
 export const runIndex = (sel: number, opts: Command[]): number => (sel >= 0 && sel < opts.length ? sel : opts.length && opts[0].key === 'link' ? 0 : -1);
+/** Highlight after the text changes: typing marks the first row (Enter runs it); empty text marks nothing. */
+export const firstSel = (text: string, n: number): number => (text.trim() && n > 0 ? 0 : -1);
 export const target = (sel: number, n: number): number => (n <= 0 ? -1 : sel >= 0 && sel < n ? sel : 0);
 
 /* ── the command list ────────────────────────────────────────────────────────────────────────────────────────────── */

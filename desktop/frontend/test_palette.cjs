@@ -114,6 +114,8 @@ ok('no highlight: Enter runs nothing', P.runIndex(-1, O) === -1);
 ok('highlight: Enter runs it', P.runIndex(2, O) === 2 && P.runIndex(0, O) === 0);
 ok('a link runs without a highlight', P.runIndex(-1, opts('https://deezer.com/album/1')) === 0);
 ok('empty list runs nothing', P.runIndex(0, []) === -1);
+ok('typing highlights the first row; empty text highlights nothing', P.firstSel('abc', 4) === 0 && P.firstSel('  ', 4) === -1 && P.firstSel('', 4) === -1 && P.firstSel('abc', 0) === -1);
+ok('palette highlight follows the text', comp.includes('sel = firstSel(text, opts.length)'));
 ok('the component uses runIndex', /runIndex\(sel, opts\)/.test(fs.readFileSync(path.join(SRC, 'components/palette/Palette.svelte'), 'utf8')));
 ok('setFormat is caught and toasted', /setFormat: .*\.catch\(\(\) => toast\(/.test(fs.readFileSync(path.join(SRC, 'components/palette/Palette.svelte'), 'utf8')));
 

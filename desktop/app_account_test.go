@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -33,8 +35,8 @@ func TestLocalURL(t *testing.T) {
 }
 
 func TestApplyDevOverridesGateway(t *testing.T) {
-	old := gatewayURL
-	t.Cleanup(func() { gatewayURL = old })
+	old, oldP := gatewayURL, profile
+	t.Cleanup(func() { gatewayURL, profile = old, oldP })
 	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 	applyDevOverrides(env(map[string]string{"ANTRA_FREE_GATEWAY": "https://go.example.com"}))
 	if gatewayURL != old {
@@ -47,5 +49,45 @@ func TestApplyDevOverridesGateway(t *testing.T) {
 	applyDevOverrides(env(map[string]string{"ANTRA_FREE_GATEWAY": "http://localhost:8790/"}))
 	if gatewayURL != "http://localhost:8790" {
 		t.Fatalf("gateway %s", gatewayURL)
+	}
+}
+
+// Any accepted dev override moves the device key, tokens, settings and queue to Antra/dev; a refused one does not.
+func TestDevOverrideUsesDevProfile(t *testing.T) {
+	oldG, oldP := gatewayURL, profile
+	t.Cleanup(func() { gatewayURL, profile = oldG, oldP })
+	profile = "Antra"
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	applyDevOverrides(env(map[string]string{"ANTRA_FREE_GATEWAY": "https://go.example.com", "ANTRA_FREE_SITE": "http://10.0.0.1:80"}))
+	if profile != "Antra" {
+		t.Fatalf("refused overrides changed the profile: %s", profile)
+	}
+	applyDevOverrides(env(map[string]string{"ANTRA_FREE_GATEWAY": "http://127.0.0.1:8790"}))
+	if profile != filepath.Join("Antra", "dev") {
+		t.Fatalf("gateway override kept profile %s", profile)
+	}
+	profile = "Antra"
+	applyDevOverrides(env(map[string]string{"ANTRA_FREE_SITE": "http://localhost:8790"}))
+	if profile != filepath.Join("Antra", "dev") {
+		t.Fatalf("site override kept profile %s", profile)
+	}
+	// the account state really lives there
+	tmp := t.TempDir()
+	t.Setenv("APPDATA", tmp)
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+	t.Setenv("HOME", tmp)
+	cfg, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewApp().acct()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.dir != filepath.Join(cfg, "Antra", "dev") {
+		t.Fatalf("account dir %s", s.dir)
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, "device.key")); err != nil {
+		t.Fatalf("device key not in the dev profile: %v", err)
 	}
 }

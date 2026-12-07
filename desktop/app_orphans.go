@@ -9,7 +9,8 @@ import (
 // queue summary) and returns how many were removed. A set works once.
 func (a *App) DeleteOrphans(set string) (int, error) {
 	n, err := orphans.Delete(set, a.Settings().Library)
-	a.withQueue(func(q *queue.Queue) error { q.ForgetOrphans(set, true); return nil })
+	// only a full delete drops the names; after a failure the summary still lists what is left
+	a.withQueue(func(q *queue.Queue) error { q.ForgetOrphans(set, err == nil); return nil })
 	return n, err
 }
 

@@ -8,7 +8,7 @@
   let level = $state<'ok' | 'slow' | 'down' | 'unknown'>('unknown');
   let last = 0;
   async function ask() {
-    if (document.visibilityState !== 'visible' || Date.now() - last < 30_000) return;
+    if (document.visibilityState !== 'visible' || Date.now() - last < 29_000) return; // 29 s so the 30 s timer's drift never skips a tick
     last = Date.now();
     try { level = (await GatewayStatus()).level as typeof level; } catch { /* keep the last answer */ }
   }
@@ -26,7 +26,7 @@
 
 <style>
   .gw { width: 8px; height: 8px; margin: 0 10px; border-radius: 50%; background: var(--ink-3); }
-  .ok { background: #3fbf7f; }
-  .slow { background: #e0a43a; }
+  .ok { background: var(--positive); }
+  .slow { background: var(--caution); }
   .down { background: var(--negative); }
 </style>

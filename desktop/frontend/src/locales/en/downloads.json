@@ -66,6 +66,7 @@
     "running": "Downloading “{title}”",
     "starting": "Starting",
     "saved": "Saved",
+    "in_library": "Already in your library",
     "stopped": "Cancelled",
     "failed_one": "{count} track couldn't be saved",
     "failed_other": "{count} tracks couldn't be saved",

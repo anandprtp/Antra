@@ -21,7 +21,7 @@
   import { accountStatus, signOut, getLibrary, type Status } from './lib/account';
   import { needsFirstRun } from './components/firstrun/firstrun';
   import { jobFinished } from './lib/sponsor';
-  import { startArtworkTheme } from './lib/artworkTheme';
+  import { startArtworkTheme, stop as stopArtworkTheme } from './lib/artworkTheme';
 
   let acct = $state<Status | null>(null);
   let firstRun = $state(false);
@@ -85,7 +85,7 @@
     const mouse = (e: MouseEvent) => { if (e.button === 3) goBack(); else if (e.button === 4) goForward(); };
     window.addEventListener('keydown', key);
     window.addEventListener('mouseup', mouse);
-    return () => { offEnd(); clearInterval(timer); untip(); window.removeEventListener('keydown', key); window.removeEventListener('mouseup', mouse); };
+    return () => { offEnd(); stopArtworkTheme(); clearInterval(timer); untip(); window.removeEventListener('keydown', key); window.removeEventListener('mouseup', mouse); };
   });
 </script>
 

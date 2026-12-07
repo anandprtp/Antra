@@ -19,6 +19,10 @@ import (
 // gatewayURL is the free lane; ANTRA_FREE_GATEWAY may replace it with a local dev stack (applyDevOverrides).
 var gatewayURL = "https://go.anandserver.cfd"
 
+// profile is the folder under the user config dir for the device key, tokens, settings and queue. Any dev override
+// switches to Antra/dev, so a live token never reaches a local test server and dev runs never touch the real profile.
+var profile = "Antra"
+
 // localURL accepts only http://127.0.0.1:<port> or http://localhost:<port> (no path, user or query).
 func localURL(raw string) (host, port string, ok bool) {
 	u, err := url.Parse(raw)
@@ -40,6 +44,7 @@ func applyDevOverrides(getenv func(string) string) {
 	if v := getenv("ANTRA_FREE_GATEWAY"); v != "" {
 		if h, p, ok := localURL(v); ok {
 			gatewayURL = "http://" + h + ":" + p
+			profile = filepath.Join("Antra", "dev")
 			log.Printf("dev: gateway is %s", gatewayURL)
 		} else {
 			log.Print("dev: ANTRA_FREE_GATEWAY ignored (only http://127.0.0.1:<port> or http://localhost:<port>)")
@@ -48,6 +53,7 @@ func applyDevOverrides(getenv func(string) string) {
 	if v := getenv("ANTRA_FREE_SITE"); v != "" {
 		if h, p, ok := localURL(v); ok {
 			account.UseLocalSite(h, p)
+			profile = filepath.Join("Antra", "dev")
 			log.Printf("dev: sign-in site is http://%s:%s", h, p)
 		} else {
 			log.Print("dev: ANTRA_FREE_SITE ignored (only http://127.0.0.1:<port> or http://localhost:<port>)")
@@ -103,7 +109,7 @@ func (a *App) acct() (*accountState, error) {
 		if err != nil {
 			return nil, err
 		}
-		if a.acc, err = newAccountState(gatewayURL, filepath.Join(cfg, "Antra")); err != nil {
+		if a.acc, err = newAccountState(gatewayURL, filepath.Join(cfg, profile)); err != nil {
 			return nil, err
 		}
 	}
