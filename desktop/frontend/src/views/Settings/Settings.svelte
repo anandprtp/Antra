@@ -7,7 +7,9 @@
   import { t } from '../../lib/i18n';
   import { toast } from '../../lib/toast';
   import { CATALOG, AREAS, TAGS, TOKENS, NAMING_DEFAULTS, parseTarget, choiceLabel, type SettingRow } from '../../lib/settingsCatalog';
-  import { Settings as getSettings, SetSettings, PickLibrary, NamingPreview, DownloadStatus } from '../../lib/api';
+  import { Settings as getSettings, SetSettings, PickLibrary, NamingPreview } from '../../lib/api';
+  import { downloads } from '../Downloads/store';
+  import { flashSetting } from '../../lib/palette';
   import { RANGE, parseNumber, mergeStored, serialSaver } from '../../lib/settingsSave';
   import Row from '../../components/settings/Row.svelte';
   import Segmented from '../../components/settings/Segmented.svelte';
@@ -24,7 +26,9 @@
   type Prefs = Record<string, any>;
   let prefs = $state<Prefs | null>(null);
   let saved = $state<Record<string, number>>({});
-  let running = $state(false);
+  // the "next download" note reads the app's one queue poll (lib/downloads: 500 ms while work exists, else 5 s)
+  const { queue } = downloads;
+  const running = $derived($queue.jobs.some((j) => j.state === 'running'));
   let preview = $state<string[]>([]);
   let gate = $state(false); // the post-command confirm dialog
 
@@ -134,17 +138,13 @@
   }
   const baseName = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
 
-  // the "next download" note: poll the queue, 500 ms while work exists, else every 5 s
-  let stop = false;
-  async function poll() {
-    if (stop) return;
-    try { running = ((await DownloadStatus())?.jobs ?? []).some((j) => j.state === 'running'); } catch { /* keep the last answer */ }
-    setTimeout(poll, running ? 500 : 5000);
-  }
+  // a palette jump hands over the catalog key (lib/palette flashSetting); the route carries the area
+  let flashKey = $state<string | null>(null);
+  onMount(() => flashSetting.subscribe((k) => { if (k) { flashSetting.set(null); flashKey = k; } }));
 
   // a palette jump (#/settings/<area>#<key>) scrolls to the row and flashes it
   $effect(() => {
-    const k = where.key;
+    const k = flashKey ?? where.key;
     if (!k || !prefs) return;
     void cur.id;
     tick().then(() => {
@@ -153,10 +153,11 @@
       const still = document.documentElement.dataset.motion === 'still' || matchMedia('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
       el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+      flashKey = null;
     });
   });
 
-  onMount(() => { void load(); void poll(); return () => { stop = true; clearTimeout(timer); }; });
+  onMount(() => { void load(); return () => clearTimeout(timer); }); // the shell runs the shared queue poll
 </script>
 
 <div class="settings">

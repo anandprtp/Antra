@@ -268,6 +268,13 @@ func (a *App) PickLibrary() string {
 	return dir
 }
 
+// testEvent feeds the test rig only: the UI polls DownloadStatus, so production emits no download:* events.
+func (a *App) testEvent(name string, data any) {
+	if a.emit != nil {
+		a.emit(name, data)
+	}
+}
+
 func (a *App) send(name string, data any) {
 	if a.emit != nil {
 		a.emit(name, data)

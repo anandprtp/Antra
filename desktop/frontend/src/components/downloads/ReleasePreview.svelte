@@ -56,7 +56,7 @@
         {:else}<span class="play"></span>{/if}
         <span class="tx">
           <bdi class="tt t-14" title={x.Title}>{x.Title}</bdi>
-          <span class="t-12 ink-2 sub"><bdi>{x.Artist}</bdi>{#if x.Explicit} · {t('downloads.preview.explicit')}{/if}{#if !x.HasISRC} · {t('downloads.preview.no_isrc')}{:else if x.Guessed} · {t('downloads.preview.guessed')}{/if}</span>
+          <span class="t-12 ink-2 sub"><bdi>{x.Artist}</bdi>{#if x.Explicit}{' · '}{t('downloads.preview.explicit')}{/if}{#if !x.HasISRC}{' · '}{t('downloads.preview.no_isrc')}{:else if x.Guessed}{' · '}{t('downloads.preview.guessed')}{/if}</span>
         </span>
         <span class="t-12 ink-3 num">{x.DurationMs ? clock(x.DurationMs) : ''}</span>
       </li>

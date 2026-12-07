@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/anandprtp/Antra/desktop/internal/export"
 	"github.com/anandprtp/Antra/desktop/internal/fsutil"
 	"github.com/anandprtp/Antra/desktop/internal/job"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
@@ -121,9 +122,9 @@ type file struct {
 // Queue is safe for concurrent use.
 type Queue struct {
 	// RegisterOrphans stores the playlist orphan paths of a finished job and returns an
-	// opaque id for the UI; nil gives "". Task 9 connects it.
+	// opaque id for the UI; nil gives "".
 	RegisterOrphans func(paths []string) string
-	// Finished is called after a job's end is saved (the old view's download:summary).
+	// Finished is called after a job's end is saved.
 	Finished func(job.Summary)
 	// NewSettings gives the current Settings for a retry job; nil reuses the original job's.
 	NewSettings func() json.RawMessage
@@ -151,9 +152,8 @@ type Queue struct {
 	idle     *sync.Cond
 }
 
-// orphanPaths reads the playlist orphan paths of a summary.
-// shortcut: returns nil until Task 3 adds Summary.OrphanPaths; Task 9 makes it return s.OrphanPaths.
-var orphanPaths = func(job.Summary) []string { return nil }
+// orphanPaths reads the playlist orphan paths of a summary (a var so tests can swap it).
+var orphanPaths = func(s job.Summary) []string { return s.OrphanPaths }
 
 // Open loads path (a corrupt file is kept as path+".corrupt" and the queue starts empty).
 // A restored queue with work left is paused with reason "restored" (C6-R2).
@@ -179,6 +179,7 @@ func Open(path string, run Runner) *Queue {
 	}
 	pending := false
 	for _, j := range q.f.Jobs {
+		j.OrphanSet = "" // orphan sets live in memory (internal/orphans): after a restart they are gone
 		if j.State == "running" {
 			j.State = "queued"
 		}
@@ -600,6 +601,43 @@ func (q *Queue) Path(rowID string) string {
 		return j.Rows[i].Path
 	}
 	return ""
+}
+
+// ForgetOrphans drops a job's orphan set once it was answered, so no view offers it again; a deleted
+// set also drops its file names from the summary (they no longer exist).
+func (q *Queue) ForgetOrphans(set string, deleted bool) {
+	if set == "" {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, j := range q.f.Jobs {
+		if j.OrphanSet == set {
+			j.OrphanSet = ""
+			if deleted && j.Summary != nil {
+				s := *j.Summary
+				s.Orphans = nil
+				j.Summary = &s
+			}
+			q.saveLocked()
+		}
+	}
+}
+
+// ExportRows is a job's tracklist (every row, with its saved file when it has one) and release name.
+func (q *Queue) ExportRows(jobID string) ([]export.Row, string, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, j := range q.f.Jobs {
+		if j.ID == jobID {
+			rows := make([]export.Row, len(j.Rows))
+			for i, r := range j.Rows {
+				rows[i] = export.Row{Track: r.Track, Path: r.Path}
+			}
+			return rows, j.Name, nil
+		}
+	}
+	return nil, "", errors.New("no such job")
 }
 
 // Busy says whether the run loop is active (a job is running or about to start).

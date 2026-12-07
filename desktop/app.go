@@ -37,7 +37,7 @@ type App struct {
 	dz         *meta.Deezer             // Deezer used by enrich
 	directSrc  map[string]direct.Source // direct audio sources; nil = YouTube Music, JioSaavn, NetEase
 	lyr        *lyrics.Fetcher          // lyrics chain; nil = the real providers and the gateway
-	exports    exportSource             // Task 9 sets the queue; ExportTracklist needs it
+	exports    exportSource             // nil = the queue
 	saveFile   func(title, name string) (string, error) // save dialog; nil = the native one
 	openURL    func(string)                               // nil = the OS browser
 }

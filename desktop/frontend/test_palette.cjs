@@ -63,6 +63,7 @@ ok('format commands use the offered formats', run('format:mp3')[1] === 'mp3' && 
 ok('open log and export are events', run('log')[1] === 'open-log' && run('export')[1] === 'export');
 ok('sign out is offered signed in only', cmds.some((c) => c.key === 'signout') && !P.buildCommands(A, L, ROWS, FORMATS, false).some((c) => c.key === 'signout'));
 ok('navigation', run('go:settings')[1] === 'settings' && run('go:download')[1] === 'download' && run('go:start')[1] === 'start');
+ok('account and about open their settings areas', run('go:account')[2] === 'account' && run('go:about')[2] === 'about');
 ok('every command has words', cmds.every((c) => c.title && !/^palette\./.test(c.title) && !/^palette\./.test(c.group)));
 ok('keys are unique', new Set(cmds.map((c) => c.key)).size === cmds.length);
 
@@ -113,6 +114,8 @@ ok('no highlight: Enter runs nothing', P.runIndex(-1, O) === -1);
 ok('highlight: Enter runs it', P.runIndex(2, O) === 2 && P.runIndex(0, O) === 0);
 ok('a link runs without a highlight', P.runIndex(-1, opts('https://deezer.com/album/1')) === 0);
 ok('empty list runs nothing', P.runIndex(0, []) === -1);
+ok('typing highlights the first row; empty text highlights nothing', P.firstSel('abc', 4) === 0 && P.firstSel('  ', 4) === -1 && P.firstSel('', 4) === -1 && P.firstSel('abc', 0) === -1);
+ok('palette highlight follows the text', comp.includes('sel = firstSel(text, opts.length)'));
 ok('the component uses runIndex', /runIndex\(sel, opts\)/.test(fs.readFileSync(path.join(SRC, 'components/palette/Palette.svelte'), 'utf8')));
 ok('setFormat is caught and toasted', /setFormat: .*\.catch\(\(\) => toast\(/.test(fs.readFileSync(path.join(SRC, 'components/palette/Palette.svelte'), 'utf8')));
 

@@ -1,13 +1,16 @@
 <script lang="ts">
   // First run (Antra-GO's FirstRun layout, free app): wordmark disc, one line, then two steps.
   // 1 sign in, 2 choose the music folder. Skip exists only at step 2, once signed in.
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import SignInStep from '../../components/firstrun/SignInStep.svelte';
   import Icon from '../../components/ui/Icon.svelte';
   import { accountStatus, getLibrary, pickLibrary } from '../../lib/account';
   import { go } from '../../lib/route';
   import { t } from '../../lib/i18n';
-  import { stepFor, canSkip, finishFirstRun } from '../../components/firstrun/firstrun';
+  import { stepFor, canSkip, finishFirstRun, firstRunDone } from '../../components/firstrun/firstrun';
+
+  // ondone: the shell re-reads the account and shows the app (first run finished, or a returning user signed in again)
+  let { ondone = () => {} }: { ondone?: () => void } = $props();
 
   let signedIn = $state<boolean | null>(null);
   let library = $state('');
@@ -16,13 +19,23 @@
   const name = $derived(library.split(/[\\/]/).filter(Boolean).pop() ?? '');
 
   async function load() { signedIn = (await accountStatus()).signedIn; library = await getLibrary(); }
+  // signed in again after a sign-out (first run already done): straight back to the app
+  async function signedInNow() { await load(); if (signedIn && firstRunDone()) done(); }
   onMount(() => void load());
+
+  // a step change destroys the focused button: hand keyboard focus to the new step's heading
+  let shownStep = '';
+  $effect(() => {
+    if (signedIn === null) return;
+    if (shownStep && shownStep !== step) void tick().then(() => document.getElementById('fr-step')?.focus());
+    shownStep = step;
+  });
 
   async function choose() {
     failed = false;
     try { const d = await pickLibrary(); if (d) library = d; } catch { failed = true; }
   }
-  function done() { finishFirstRun(); go('download'); }
+  function done() { finishFirstRun(); go('download'); ondone(); }
 </script>
 
 <main class="fr" aria-labelledby="fr-title">
@@ -35,10 +48,10 @@
       <section class="panel" aria-labelledby="fr-step">
         <p class="t-12 ink-3">{t('start.step', { n: step === 'signin' ? 1 : 2 })}</p>
         {#if step === 'signin'}
-          <h2 id="fr-step" class="t-20">{t('start.signin_title')}</h2>
-          <SignInStep onsignedin={load} />
+          <h2 id="fr-step" class="t-20" tabindex="-1">{t('start.signin_title')}</h2>
+          <SignInStep onsignedin={signedInNow} />
         {:else}
-          <h2 id="fr-step" class="t-20">{t('start.folder_title')}</h2>
+          <h2 id="fr-step" class="t-20" tabindex="-1">{t('start.folder_title')}</h2>
           <p class="t-14 ink-2">{t('start.folder_text')}</p>
           {#if library}<p class="t-14 ink-2" role="status"><Icon name="check" size={16} /> {t('start.folder_chosen', { name })}</p>{/if}
           {#if failed}<p class="t-14 err" role="alert">{t('start.folder_failed')}</p>{/if}

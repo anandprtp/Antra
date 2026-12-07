@@ -10,8 +10,8 @@ export const pendingLink = writable<string | null>(null);
 /** Hand-over to the Settings view: a "jump" command writes the catalog key here; the view scrolls to it, flashes it and
  *  sets it back to null. */
 export const flashSetting = writable<string | null>(null);
-/** Commands that live in other views are sent as a window event `antra:palette` with detail {cmd}: 'open-log' | 'export'. */
-export const PALETTE_EVENT = 'antra:palette';
+/** Hand-over to the Downloads view for commands that live there ('open-log' | 'export'); the view runs it and sets null. */
+export const pendingCmd = writable<'open-log' | 'export' | null>(null);
 
 /* ── sound preferences (read by Downloads when a whole job ends) ─────────────────────────────────────────────────── */
 export type SoundName = 'off' | 'crystal' | 'pluck' | 'blip';
@@ -96,6 +96,8 @@ export function move(sel: number, key: PKey, n: number): number {
 }
 /** What Enter runs: the highlighted option; with none highlighted only a pasted link (its one option) runs. */
 export const runIndex = (sel: number, opts: Command[]): number => (sel >= 0 && sel < opts.length ? sel : opts.length && opts[0].key === 'link' ? 0 : -1);
+/** Highlight after the text changes: typing marks the first row (Enter runs it); empty text marks nothing. */
+export const firstSel = (text: string, n: number): number => (text.trim() && n > 0 ? 0 : -1);
 export const target = (sel: number, n: number): number => (n <= 0 ? -1 : sel >= 0 && sel < n ? sel : 0);
 
 /* ── the command list ────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -121,6 +123,8 @@ export function buildCommands(a: Acts, L: (k: string, v?: Record<string, unknown
   add('go:download', 'go', L('palette.go_download'), () => a.go('download'));
   add('go:settings', 'go', L('palette.go_settings'), () => a.go('settings'));
   add('go:start', 'go', L('palette.go_start'), () => a.go('start'));
+  add('go:account', 'go', L('palette.go_account'), () => a.go('settings', 'account'));
+  add('go:about', 'go', L('palette.go_about'), () => a.go('settings', 'about'));
   for (const [id, label] of formats) add('format:' + id, 'format', L('palette.format', { name: label }), () => a.setFormat(id));
   for (const id of ['dark', 'light', 'system'] as const) add('theme:' + id, 'theme', L('palette.theme_' + id), () => a.setTheme(id));
   add('art:on', 'theme', L('palette.artwork_on'), () => a.setArtwork(true));

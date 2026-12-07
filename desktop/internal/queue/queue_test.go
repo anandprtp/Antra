@@ -436,3 +436,71 @@ func TestUnreadableFileNeverOverwritten(t *testing.T) {
 		t.Fatal("unreadable queue.json was replaced")
 	}
 }
+
+func TestOrphanPathsFromSummary(t *testing.T) {
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		return job.Summary{Orphans: []string{"x.flac"}, OrphanPaths: []string{"/lib/p/x.flac"}}
+	}}
+	q, _ := open(t, s)
+	var got []string
+	q.RegisterOrphans = func(p []string) string { got = p; return "set1" }
+	q.Add("P", "", "playlist", tracks("p", 1), true, nil)
+	q.Wait()
+	if q.Snapshot().Jobs[0].OrphanSet != "set1" || len(got) != 1 || got[0] != "/lib/p/x.flac" {
+		t.Fatalf("summary orphans not registered: %v", got)
+	}
+}
+
+func TestExportRows(t *testing.T) {
+	q, _ := open(t, &stub{})
+	id, _ := q.Add("Album", "", "album", tracks("a", 3), true, nil)
+	q.Wait()
+	rows, name, err := q.ExportRows(id)
+	if err != nil || name != "Album" || len(rows) != 3 || rows[1].Track.Title != "a1" || filepath.Base(rows[1].Path) != "a1.flac" {
+		t.Fatalf("%v %q %+v", err, name, rows)
+	}
+	if _, _, err := q.ExportRows("nope"); err == nil {
+		t.Fatal("unknown job exported")
+	}
+}
+
+func TestForgetOrphans(t *testing.T) {
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		return job.Summary{Orphans: []string{"x.flac"}, OrphanPaths: []string{"/lib/p/x.flac"}}
+	}}
+	q, _ := open(t, s)
+	q.RegisterOrphans = func([]string) string { return "set1" }
+	q.Add("P", "", "playlist", tracks("p", 1), true, nil)
+	q.Add("Q", "", "playlist", tracks("q", 1), true, nil)
+	q.Wait()
+	q.ForgetOrphans("set1", true) // both jobs carry set1 here; a real registry gives each its own
+	for _, j := range q.Snapshot().Jobs {
+		if j.OrphanSet != "" || len(j.Summary.Orphans) != 0 {
+			t.Fatalf("deleted set still offered: %+v", j)
+		}
+	}
+	q2, _ := open(t, s)
+	q2.RegisterOrphans = func([]string) string { return "set2" }
+	q2.Add("P", "", "playlist", tracks("p", 1), true, nil)
+	q2.Wait()
+	q2.ForgetOrphans("set2", false)
+	if j := q2.Snapshot().Jobs[0]; j.OrphanSet != "" || len(j.Summary.Orphans) != 1 {
+		t.Fatalf("kept set: %+v", j)
+	}
+}
+
+func TestRestartDropsOrphanSets(t *testing.T) {
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		return job.Summary{Orphans: []string{"x.flac"}, OrphanPaths: []string{"/lib/p/x.flac"}}
+	}}
+	q, p := open(t, s)
+	q.RegisterOrphans = func([]string) string { return "set1" }
+	q.Add("P", "", "playlist", tracks("p", 1), true, nil)
+	q.Wait()
+	q.Close()
+	q2 := Open(p, s.run)
+	defer q2.Close()
+	if j := q2.Snapshot().Jobs[0]; j.OrphanSet != "" || len(j.Summary.Orphans) != 1 {
+		t.Fatalf("restored a dead orphan set: %+v", j)
+	}
+}

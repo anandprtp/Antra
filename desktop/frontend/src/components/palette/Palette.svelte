@@ -8,7 +8,7 @@
   import { toast } from '../../lib/toast';
   import { go } from '../../lib/route';
   import { CATALOG } from '../../lib/settingsCatalog';
-  import { buildCommands, optionsFor, paletteKey, move, runIndex, pendingLink, flashSetting, PALETTE_EVENT, setSound, setSoundVol, getSound, getSoundVol, type Acts } from '../../lib/palette';
+  import { buildCommands, optionsFor, paletteKey, move, runIndex, firstSel, pendingLink, flashSetting, pendingCmd, setSound, setSoundVol, getSound, getSoundVol, type Acts } from '../../lib/palette';
   import { setThemePref } from '../../lib/theme';
   import { setMotionPref } from '../../lib/motion';
   import { setFont } from '../../lib/fonts';
@@ -32,12 +32,12 @@
     setVolume: (v) => { setSoundVol(v); const n = getSound(); if (n !== 'off') preview(n, v); },
     setFormat: (id) => void getSettings().then((p) => saveSettings({ ...p, format: id })).catch(() => toast(t('palette.format_failed'), { tone: 'error' })),
     signOut: () => (onsignout ? onsignout() : void signOut().finally(() => location.reload())),
-    event: (cmd) => window.dispatchEvent(new CustomEvent(PALETTE_EVENT, { detail: { cmd } })),
+    event: (cmd) => { pendingCmd.set(cmd); go('download'); },
     jump: (r) => { flashSetting.set(r.key); go('settings', r.area); },
   };
   const cmds = buildCommands(acts, t, CATALOG, FORMATS);
   const opts = $derived(optionsFor(cmds, text, (link) => { pendingLink.set(link); go('download'); }, t));
-  $effect(() => { void opts; sel = move(sel, null, opts.length); });
+  $effect(() => { sel = firstSel(text, opts.length); }); // reruns on text/opts only, so arrows keep their place
 
   function done() { onclose(); back?.focus?.(); }
 

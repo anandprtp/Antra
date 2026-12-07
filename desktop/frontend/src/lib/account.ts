@@ -18,17 +18,15 @@ export function resetText(iso: string): string {
   return isNaN(+d) ? '' : `Resets at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
 }
 
-import { Library, PickLibrary, SetLibrary, CancelDownload, Settings, SetSettings, FFmpegFound, EventsOn } from './api'
+import { Library, PickLibrary, SetLibrary, Settings, SetSettings, EventsOn } from './api'
 
 export const getLibrary = () => Library()
 export const pickLibrary = async () => { const d = await PickLibrary(); if (d) await SetLibrary(d); return d }
-export const cancelDownload = () => CancelDownload()
 
 // keys match Settings' JSON tags in Go
 export type Prefs = { library: string; format: string; prefer_explicit: boolean; strict_matching: boolean; allow_16bit_fallback: boolean }
 export const getSettings = (): Promise<Prefs> => Settings()
 export const saveSettings = (p: Prefs) => SetSettings(p as any)
-export const ffmpegFound = (): Promise<boolean> => FFmpegFound()
 export const FORMATS: [string, string][] = [
   ['flac', 'FLAC (best available)'], ['flac24', 'FLAC 24-bit'], ['flac16', 'FLAC 16-bit'],
   ['alac', 'ALAC'], ['aac', 'AAC'], ['opus', 'Opus'], ['mp3', 'MP3'],

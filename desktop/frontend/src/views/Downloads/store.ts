@@ -3,6 +3,7 @@
 import { writable } from 'svelte/store';
 import { createDownloads, type Job } from '../../lib/downloads';
 import { playJobEnd } from '../../lib/sfx';
+import { getSound, getSoundVol } from '../../lib/palette';
 import {
   DownloadStatus, DownloadPause, DownloadResume, DownloadCancel, DownloadCancelAll, DownloadClearFinished, DownloadRetry,
   DownloadRetryFailed, DownloadDismiss,
@@ -20,6 +21,6 @@ export const downloads = createDownloads({
 export const unseen = writable<string[]>([]);
 
 downloads.onEnd((jobs: Job[]) => {
-  playJobEnd(); // C6-R9: once when jobs end (Cancel all ending several in one poll is still one sound), never per track
+  playJobEnd(getSound(), getSoundVol()); // C6-R9: once when jobs end (Cancel all ending several in one poll is still one sound), never per track
   unseen.update((l) => [...l, ...jobs.map((j) => j.id).filter((id) => !l.includes(id))]);
 });

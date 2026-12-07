@@ -23,10 +23,15 @@ func (a *App) ExportTracklist(jobID, format string) (string, error) {
 	if !ok {
 		return "", errors.New("that export format is not supported")
 	}
-	if a.exports == nil {
-		return "", errors.New("nothing to export yet")
+	src := a.exports
+	if src == nil {
+		q, err := a.queue()
+		if err != nil {
+			return "", errors.New("nothing to export yet")
+		}
+		src = q
 	}
-	rows, release, err := a.exports.ExportRows(jobID)
+	rows, release, err := src.ExportRows(jobID)
 	if err != nil {
 		return "", errors.New("that download is no longer available to export")
 	}

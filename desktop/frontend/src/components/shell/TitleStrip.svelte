@@ -1,6 +1,6 @@
 <script lang="ts">
   // The 40px title strip (from Antra-GO's): drag region, history, the command palette trigger, a status slot, the
-  // usage chip slot and window buttons (only when the window is frameless).
+  // window buttons (only when the window is frameless). Signed out there is no palette trigger.
   import type { Snippet } from 'svelte';
   import Icon from '../ui/Icon.svelte';
   import Mark from './Mark.svelte';
@@ -9,7 +9,7 @@
   import { t } from '../../lib/i18n';
   import { onMount } from 'svelte';
 
-  let { onpalette, status, chip }: { onpalette: () => void; status?: Snippet; chip?: Snippet } = $props();
+  let { onpalette, status }: { onpalette?: () => void; status?: Snippet } = $props();
   let os = $state('windows');
   let maxed = $state(false);
   const syncMax = () => void isMaximised().then((m) => (maxed = !!m));
@@ -31,14 +31,13 @@
     <button class="icon-btn sm" aria-label={t('shell.back')} disabled={!back} onclick={goBack}><Icon name="chevron-left" size={18} /></button>
     <button class="icon-btn sm" aria-label={t('shell.forward')} disabled={!ahead} onclick={goForward}><Icon name="chevron-right" size={18} /></button>
   </nav>
-  <button class="omni t-14" style="--wails-draggable: no-drag" onclick={onpalette} aria-keyshortcuts={mac ? 'Meta+K' : 'Control+K'}>
+  {#if onpalette}<button class="omni t-14" style="--wails-draggable: no-drag" onclick={onpalette} aria-keyshortcuts={mac ? 'Meta+K' : 'Control+K'}>
     <Icon name="search" size={16} />
     <span class="ph">{t('shell.palette')}</span>
     <kbd class="t-12">{hint}</kbd>
-  </button>
+  </button>{/if}
   <span class="grow"></span>
   {#if status}<div class="slot" style="--wails-draggable: no-drag">{@render status()}</div>{/if}
-  {#if chip}<div class="slot" style="--wails-draggable: no-drag">{@render chip()}</div>{/if}
   {#if FRAMELESS && !mac}
     <div class="win" style="--wails-draggable: no-drag">
       <button aria-label={t('shell.win.minimise')} onclick={minimise}><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" /></svg></button>

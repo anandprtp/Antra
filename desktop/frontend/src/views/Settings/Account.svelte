@@ -32,7 +32,7 @@
   <Row label={t('settings.acct_status')}>
     {#if status?.signedIn}
       <p class="t-14">{t('settings.acct_signed_in')}</p>
-      <p class="t-12 ink-3 num">{usageText(status)}{#if status.usageKnown && resetText(status.resetsAt)} · {resetText(status.resetsAt)}{/if}</p>
+      <p class="t-12 ink-3 num">{usageText(status)}{#if status.usageKnown && resetText(status.resetsAt)}{' · '}{resetText(status.resetsAt)}{/if}</p>
       <div><button class="btn quiet" onclick={out}>{t('settings.signout')}</button></div>
     {:else}
       <p class="t-14 ink-2">{t('settings.acct_signed_out')}</p>

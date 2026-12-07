@@ -1,11 +1,11 @@
 // Views that are not first paint load as their own chunks (from Antra-GO's lib/views.ts): fetched when the app is idle,
-// and at the latest when their route opens. Wave B replaces each stub in place, so this table does not change.
+// and at the latest when their route opens.
 import { writable } from 'svelte/store';
 import type { Component } from 'svelte';
 
 const LOADERS = {
-  settings: () => import('../views/SettingsStub.svelte'),
-  start: () => import('../views/StartStub.svelte'),
+  settings: () => import('../views/Settings/Settings.svelte'),
+  start: () => import('../views/Start/Start.svelte'),
 };
 export type ViewKey = keyof typeof LOADERS;
 

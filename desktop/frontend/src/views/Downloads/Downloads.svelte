@@ -16,9 +16,9 @@
   import { stopPreview } from '../../lib/player.svelte';
   import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans } from '../../lib/api';
   import { toast } from '../../lib/toast';
+  import { pendingLink, pendingCmd } from '../../lib/palette';
   import { t } from '../../lib/i18n';
 
-  let { onfinished = () => {} }: { onfinished?: () => void } = $props();
   const { queue } = downloads;
 
   // ── paste and preview ──
@@ -32,9 +32,11 @@
 
   onMount(() => {
     downloads.start();
-    const offEnd = downloads.onEnd(() => onfinished());
     const offProg = onPreviewProgress((p) => { if (loading) progress = p; });
-    return () => { offEnd(); offProg(); stopPreview(); };
+    // palette hand-overs (C6-R4): a link to preview, or a command that lives here
+    const offLink = pendingLink.subscribe((l) => { if (l) { pendingLink.set(null); text = l; preview(); } });
+    const offCmd = pendingCmd.subscribe((c) => { if (c) { pendingCmd.set(null); runCmd(c); } });
+    return () => { offProg(); offLink(); offCmd(); stopPreview(); };
   });
 
   function show(r: PreviewResult) {
@@ -52,6 +54,7 @@
   async function enqueue(id: string, rowIds: string[]) {
     try { await downloadSelection(id, rowIds); } catch { toast(t('downloads.preview.queue_failed'), { tone: 'error' }); return; }
     drop(id);
+    toast(t('downloads.preview.queued'));
     if (!releases.length) text = '';
     void downloads.refresh();
   }
@@ -105,6 +108,11 @@
   // ── summary: opens by itself for a job that just ended, or from the job's Summary button ──
   let opened = $state('');
   const summaryJob = $derived(nextSummary($queue.jobs, opened, $unseen));
+  function runCmd(c: 'open-log' | 'export') {
+    if (c === 'open-log') { logOpen = true; return; }
+    const last = [...$queue.jobs].reverse().find((j) => j.summary); // export lives in the newest summary
+    if (last) opened = last.id; else toast(t('downloads.palette_nothing'));
+  }
   function closeSummary() {
     const id = summaryJob?.id;
     opened = '';

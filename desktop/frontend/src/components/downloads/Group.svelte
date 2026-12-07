@@ -26,7 +26,11 @@
 
   const line = $derived.by(() => {
     if (job.state === 'stopped') return t('downloads.job.stopped');
-    if (over) return c.failed ? t('downloads.job.failed', { count: c.failed }) : t('downloads.job.saved');
+    if (over) {
+      if (c.failed) return t('downloads.job.failed', { count: c.failed });
+      // every track was already there: say so, like the summary does
+      return job.counts.done === 0 && job.counts.skipped > 0 ? t('downloads.job.in_library') : t('downloads.job.saved');
+    }
     if (job.state === 'queued') return paused ? t('downloads.job.paused') : t('downloads.job.waiting');
     if (!c.running) return t('downloads.job.starting');
     const eta = paceMs ? etaText(paceMs * c.left - sinceMs) : '';
