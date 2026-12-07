@@ -7,7 +7,7 @@ const safe = <T>(f: () => T, d: T): T => { try { return f(); } catch { return d;
 
 export const minimise = () => safe(() => WindowMinimise(), undefined);
 export const toggleMaximise = () => safe(() => WindowToggleMaximise(), undefined);
-export const isMaximised = () => safe(() => WindowIsMaximised(), Promise.resolve(false)).catch(() => false);
+export const isMaximised = () => Promise.resolve(safe<Promise<boolean> | boolean>(() => WindowIsMaximised(), false)).catch(() => false);
 export const quit = () => safe(() => Quit(), undefined);
 /** 'windows' | 'darwin' | 'linux'; macOS keeps its own traffic lights, so the strip leaves room instead of drawing buttons. */
 export async function platform(): Promise<string> {

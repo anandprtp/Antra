@@ -16,6 +16,7 @@
   let anchor = $state<HTMLElement | null>(null);
   // orphan sets already answered (Delete or Keep): keyed by set id, so a poll that hands over a new job object never re-offers them
   let handled = $state<string[]>([]);
+  let deleted = $state<string[]>([]); // deleted sets drop their "not deleted" list (the toast says what happened)
   const pending = $derived(job?.orphan_set && !handled.includes(job.orphan_set) ? job.orphan_set : '');
   $effect(() => { open = !!job; });
   const s = $derived(summaryLines(job?.summary ?? null));
@@ -25,6 +26,7 @@
     const set = pending;
     if (!set) return;
     handled = [...handled, set];
+    if (del) deleted = [...deleted, set];
     await (del ? ondeleteorphans(set, job?.summary?.Orphans?.length ?? 0) : ondismissorphans(set));
   }
   // closing without choosing keeps the files and lets Go forget the set
@@ -42,7 +44,7 @@
     <h3 class="t-14 sub">{t('downloads.summary.notes')}</h3>
     <ul class="t-14 list">{#each s.notes as n, i (i)}<li><bdi>{n}</bdi></li>{/each}</ul>
   {/if}
-  {#if s.orphans.length}
+  {#if s.orphans.length && !(job?.orphan_set && deleted.includes(job.orphan_set))}
     <h3 class="t-14 sub">{t('downloads.summary.orphans')}</h3>
     <ul class="t-14 list">{#each s.orphans as n, i (i)}<li><bdi>{n}</bdi></li>{/each}</ul>
     {#if pending}

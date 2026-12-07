@@ -179,6 +179,7 @@ func Open(path string, run Runner) *Queue {
 	}
 	pending := false
 	for _, j := range q.f.Jobs {
+		j.OrphanSet = "" // orphan sets live in memory (internal/orphans): after a restart they are gone
 		if j.State == "running" {
 			j.State = "queued"
 		}
@@ -600,6 +601,27 @@ func (q *Queue) Path(rowID string) string {
 		return j.Rows[i].Path
 	}
 	return ""
+}
+
+// ForgetOrphans drops a job's orphan set once it was answered, so no view offers it again; a deleted
+// set also drops its file names from the summary (they no longer exist).
+func (q *Queue) ForgetOrphans(set string, deleted bool) {
+	if set == "" {
+		return
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, j := range q.f.Jobs {
+		if j.OrphanSet == set {
+			j.OrphanSet = ""
+			if deleted && j.Summary != nil {
+				s := *j.Summary
+				s.Orphans = nil
+				j.Summary = &s
+			}
+			q.saveLocked()
+		}
+	}
 }
 
 // ExportRows is a job's tracklist (every row, with its saved file when it has one) and release name.
