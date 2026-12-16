@@ -1,6 +1,10 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+
+	"github.com/anandprtp/Antra/desktop/internal/history"
 	"testing"
 	"time"
 )
@@ -39,5 +43,29 @@ func TestAutoSyncTickFiresOnce(t *testing.T) {
 	}
 	if res := r.a.AutoSyncStatus(); res.Playlists == nil {
 		t.Fatal("status needs a non-nil list")
+	}
+}
+
+func TestHistoryUsesFreeFileAndLeavesOldOne(t *testing.T) {
+	r := newRig(t)
+	s, err := r.a.historyStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := r.a.acc.dir
+	old := filepath.Join(dir, "history.json")
+	os.WriteFile(old, []byte("OLD APP"), 0o600)
+	if err := s.Add(history.Entry{Date: "d", Link: "l"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, history.FileName)); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(old); string(b) != "OLD APP" {
+		t.Fatalf("old app's history.json touched: %q", b)
+	}
+	r.a.ClearHistory()
+	if b, _ := os.ReadFile(old); string(b) != "OLD APP" {
+		t.Fatal("clear touched the old file")
 	}
 }

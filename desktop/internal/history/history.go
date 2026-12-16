@@ -73,7 +73,7 @@ func (s *Store) readyLocked() error {
 		s.load()
 	}
 	if s.readErr != nil {
-		return fmt.Errorf("history.json could not be read: %w", s.readErr)
+		return fmt.Errorf("the history file could not be read: %w", s.readErr)
 	}
 	return nil
 }
