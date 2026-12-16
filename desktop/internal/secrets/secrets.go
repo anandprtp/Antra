@@ -120,22 +120,32 @@ func (s *Store) Clear(name string) error {
 }
 
 type guard struct {
-	next  http.RoundTripper
-	hosts map[string]bool
+	next    http.RoundTripper
+	hosts   map[string]bool // bare names: https, port 443 only
+	origins map[string]bool // "scheme://host:port" entries, matched exactly (tests, dev overrides)
 }
 
-// HostGuard refuses, before dialling, any request that is not https to one of allowed
-// (checked on every redirect hop, since the client calls RoundTrip per hop).
+// HostGuard refuses, before dialling, any request that is not on the allow list
+// (checked on every redirect hop, since the client calls RoundTrip per hop). A bare
+// name allows https on the default port only; an entry with "://" is an exact origin.
 func HostGuard(next http.RoundTripper, allowed ...string) http.RoundTripper {
-	g := guard{next: next, hosts: map[string]bool{}}
+	g := guard{next: next, hosts: map[string]bool{}, origins: map[string]bool{}}
 	for _, h := range allowed {
-		g.hosts[strings.ToLower(h)] = true
+		if strings.Contains(h, "://") {
+			g.origins[strings.ToLower(h)] = true
+		} else {
+			g.hosts[strings.ToLower(h)] = true
+		}
 	}
 	return g
 }
 
 func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.URL.Scheme != "https" || !g.hosts[strings.ToLower(r.URL.Hostname())] {
+	u := r.URL
+	port := u.Port()
+	ok := g.origins[strings.ToLower(u.Scheme+"://"+u.Host)] ||
+		(u.Scheme == "https" && (port == "" || port == "443") && g.hosts[strings.ToLower(u.Hostname())])
+	if !ok {
 		if r.Body != nil {
 			r.Body.Close()
 		}

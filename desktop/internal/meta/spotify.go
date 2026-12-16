@@ -111,6 +111,15 @@ func (s *Spotify) client() *http.Client {
 	return newClient()
 }
 
+// authClient is the client for requests that carry this instance's identity: the
+// guarded credClient for a user instance, the normal one for an anonymous one.
+func (s *Spotify) authClient() *http.Client {
+	if s.SpDC == "" {
+		return s.client()
+	}
+	return credClient(s.client(), s.Web, s.API, s.SPClient, s.ClientTokenBase)
+}
+
 func orDefault(v, def string) string {
 	if v == "" {
 		return def
@@ -164,7 +173,16 @@ func (s *Spotify) accessToken(ctx context.Context, stale string) (string, error)
 		IsAnonymous bool   `json:"isAnonymous"`
 		ClientID    string `json:"clientId"`
 	}
-	if err := getJSON(ctx, s.client(), orDefault(s.Web, spotifyWeb)+"/api/token?"+q.Encode(), hdr, &v); err != nil {
+	st, b, err := fetch(ctx, s.authClient(), http.MethodGet, orDefault(s.Web, spotifyWeb)+"/api/token?"+q.Encode(), hdr, nil)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("spotify: token: %w", err)
+	case s.SpDC != "" && (st == 401 || st == 403):
+		return "", ErrSpotifyCookie
+	case st < 200 || st > 299:
+		return "", fmt.Errorf("spotify: token: HTTP %d", st)
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
 		return "", fmt.Errorf("spotify: token: %w", err)
 	}
 	if s.SpDC != "" && v.IsAnonymous {
@@ -195,7 +213,7 @@ func (s *Spotify) clientToken(ctx context.Context) (string, error) {
 		"js_sdk_data": map[string]any{"device_brand": "unknown", "device_model": "unknown", "os": "windows",
 			"os_version": "NT 10.0", "device_id": hex.EncodeToString(dev[:]), "device_type": "computer"}}})
 	hdr := http.Header{"Content-Type": {"application/json"}, "Accept": {"application/json"}, "User-Agent": {spotifyUA}}
-	st, b, err := fetch(ctx, s.client(), http.MethodPost, orDefault(s.ClientTokenBase, spotifyCTHost)+"/v1/clienttoken", hdr, body)
+	st, b, err := fetch(ctx, s.authClient(), http.MethodPost, orDefault(s.ClientTokenBase, spotifyCTHost)+"/v1/clienttoken", hdr, body)
 	if err != nil {
 		return "", fmt.Errorf("spotify: client token: %w", err)
 	}
@@ -343,7 +361,7 @@ func (s *Spotify) Query(ctx context.Context, op string, vars map[string]any, out
 			}
 			hdr.Set("client-token", ct)
 		}
-		st, b, err := fetch(ctx, s.client(), http.MethodPost, orDefault(s.API, spotifyAPI)+path, hdr, body)
+		st, b, err := fetch(ctx, s.authClient(), http.MethodPost, orDefault(s.API, spotifyAPI)+path, hdr, body)
 		if err != nil {
 			return fmt.Errorf("spotify: %w", err)
 		}
@@ -787,7 +805,7 @@ func (s *Spotify) isrc(ctx context.Context, id string, throttled *atomic.Int32) 
 			return ""
 		}
 		hdr := http.Header{"Authorization": {"Bearer " + tok}, "Accept": {"application/json"}, "User-Agent": {spotifyUA}}
-		st, b, err := fetch(ctx, s.client(), http.MethodGet,
+		st, b, err := fetch(ctx, s.authClient(), http.MethodGet,
 			orDefault(s.SPClient, spotifySPClient)+"/metadata/4/track/"+gid+"?market=from_token", hdr, nil)
 		if err != nil {
 			return ""

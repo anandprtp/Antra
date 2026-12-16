@@ -145,7 +145,11 @@ func (a *Apple) AMP(ctx context.Context, u string, out any) (int, error) {
 		if a.UserToken != "" && strings.HasPrefix(pu.Path, "/v1/me/") {
 			hdr.Set("Music-User-Token", a.UserToken)
 		}
-		st, b, err := fetch(ctx, a.client(), http.MethodGet, u, hdr, nil)
+		c := a.client()
+		if a.UserToken != "" { // the user's token rides on this request: guard hosts and redirects
+			c = credClient(c, a.AMPBase)
+		}
+		st, b, err := fetch(ctx, c, http.MethodGet, u, hdr, nil)
 		if err != nil {
 			return 0, err
 		}

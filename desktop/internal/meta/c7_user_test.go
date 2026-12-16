@@ -231,3 +231,75 @@ func TestReleaseLinkAndEpisode(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+// redirectTarget is a second server that must never be reached by a credential.
+func redirectTarget(t *testing.T) (*httptest.Server, *int32) {
+	var hits int32
+	mu := sync.Mutex{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		hits++
+		mu.Unlock()
+		w.WriteHeader(200)
+		fmt.Fprint(w, `{"data":[]}`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &hits
+}
+
+func TestAppleUserTokenNeverFollowsCrossHostRedirect(t *testing.T) {
+	evil, hits := redirectTarget(t)
+	f := newApFake(t)
+	f.handler = func(w http.ResponseWriter, r *http.Request) bool {
+		http.Redirect(w, r, evil.URL+"/steal", http.StatusFound)
+		return true
+	}
+	a := f.apple()
+	a.UserToken = "FakeUserTok123"
+	var out apPage
+	if _, err := a.AMP(context.Background(), f.srv.URL+"/v1/me/library/songs", &out); err == nil {
+		t.Fatal("redirect to another host followed")
+	}
+	if *hits != 0 {
+		t.Fatalf("second server got %d requests", *hits)
+	}
+}
+
+func TestSpotifyCookieNeverFollowsCrossHostRedirect(t *testing.T) {
+	evil, hits := redirectTarget(t)
+	f := newSpUserFake(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/token", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, evil.URL+"/steal", http.StatusFound)
+	})
+	f.srv.Config.Handler = mux
+	var out map[string]any
+	if err := f.client("x").Query(context.Background(), "libraryV3", nil, &out, QueryOpts{V1: true}); err == nil {
+		t.Fatal("redirect followed")
+	}
+	if *hits != 0 {
+		t.Fatalf("second server got %d requests", *hits)
+	}
+}
+
+func TestSpotifyCookieRefusedStatus(t *testing.T) {
+	for _, st := range []int{401, 403} {
+		f := newSpUserFake(t)
+		mux := http.NewServeMux()
+		mux.HandleFunc("/api/token", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "no", st) })
+		f.srv.Config.Handler = mux
+		var out map[string]any
+		if err := f.client("x").Query(context.Background(), "libraryV3", nil, &out, QueryOpts{V1: true}); !errors.Is(err, ErrSpotifyCookie) {
+			t.Errorf("%d: %v", st, err)
+		}
+	}
+	// a server error is not a cookie verdict
+	f := newSpUserFake(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/token", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "down", 503) })
+	f.srv.Config.Handler = mux
+	var out map[string]any
+	if err := f.client("x").Query(context.Background(), "libraryV3", nil, &out, QueryOpts{}); err == nil || errors.Is(err, ErrSpotifyCookie) {
+		t.Errorf("503: %v", err)
+	}
+}

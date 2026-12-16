@@ -49,6 +49,7 @@ func TestSecretsHostAllowList(t *testing.T) {
 		"https://feeds.example.com/rss",
 		"http://api.music.apple.com/v1/me/library/songs", // plain http is refused too
 		"https://api.music.apple.com.evil.tld/x",
+		"https://api.music.apple.com:8443/x", // a bare host means port 443 only
 	} {
 		req, _ := http.NewRequest("GET", u, nil)
 		req.Header.Set("Music-User-Token", "secret-value")
@@ -134,4 +135,23 @@ type countDialer struct {
 func (d *countDialer) dial(ctx context.Context, _, _ string) (net.Conn, error) {
 	d.n.Add(1)
 	return net.Dial("tcp", d.addr)
+}
+
+func TestHostGuardOrigin(t *testing.T) {
+	rec := &recordRT{}
+	c := &http.Client{Transport: HostGuard(rec, "http://127.0.0.1:5000", "api.music.apple.com")}
+	for u, ok := range map[string]bool{
+		"http://127.0.0.1:5000/x":           true,
+		"http://127.0.0.1:5001/x":           false,
+		"https://127.0.0.1:5000/x":          false,
+		"https://api.music.apple.com:443/x": true,
+	} {
+		resp, err := c.Get(u)
+		if ok != (err == nil) {
+			t.Errorf("%s: %v", u, err)
+		}
+		if resp != nil {
+			resp.Body.Close()
+		}
+	}
 }
