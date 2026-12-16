@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"path/filepath"
 	"testing"
 	"time"
@@ -386,5 +387,39 @@ func TestSignedOutKeepsPart(t *testing.T) {
 	}
 	if _, e := os.Stat(part); e != nil {
 		t.Fatal("part removed on sign-out")
+	}
+}
+
+func TestDisabledSourcesSkipsTidal(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": "B0X"}
+	fk.Stream("tidal", "222", flac(5000), "audio/flac")
+	cfg := cfg16
+	cfg.DisabledSources = []string{"tidal", "youtube"}
+	_, err := DownloadTrack(ctx, c, p, track, cfg, nil)
+	var ns *NoSourceError
+	if !errors.As(err, &ns) {
+		t.Fatalf("tidal was disabled but it still downloaded: %v", err)
+	}
+	for _, r := range ns.Reasons {
+		if strings.HasPrefix(r, "tidal") {
+			t.Errorf("tidal step ran: %v", ns.Reasons)
+		}
+	}
+}
+
+func TestAllSourcesDisabledNote(t *testing.T) {
+	c, _, p := setup(t)
+	cfg := cfg16
+	cfg.DisabledSources = []string{"deezer", "tidal", "amazon", "netease"}
+	_, err := DownloadTrack(ctx, c, p, track, cfg, nil)
+	var ns *NoSourceError
+	if !errors.As(err, &ns) || len(ns.Reasons) != 1 || !strings.Contains(ns.Reasons[0], "turned off") {
+		t.Fatalf("%v", err)
+	}
+	stub(t, func(context.Context, meta.Track, func(d, tot int64)) (Result, error) { return Result{}, err })
+	s := DownloadRelease(ctx, c, nil, []meta.Track{track}, cfg, func(RowEvent) {})
+	if len(s.Notes) == 0 || !strings.Contains(s.Notes[0], "turned off") {
+		t.Fatalf("summary notes %v", s.Notes)
 	}
 }

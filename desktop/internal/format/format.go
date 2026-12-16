@@ -33,7 +33,8 @@ type Step struct {
 
 // Options tunes the ladder.
 type Options struct {
-	Allow16 bool
+	Allow16  bool
+	Disabled map[string]bool // service or direct-source names whose steps are skipped (C7-R13)
 }
 
 // Parse maps a string to a Format. Unknown or empty values give FLAC.
@@ -83,8 +84,22 @@ var flac16Steps = []Step{
 	direct("netease"),
 }
 
-// Ladder returns the steps to try for f, in order.
+// Ladder returns the steps to try for f, in order, without the disabled sources.
 func Ladder(f Format, o Options) []Step {
+	all := ladder(f, o)
+	if len(o.Disabled) == 0 {
+		return all
+	}
+	kept := all[:0:0]
+	for _, s := range all {
+		if !o.Disabled[s.Service] {
+			kept = append(kept, s)
+		}
+	}
+	return kept
+}
+
+func ladder(f Format, o Options) []Step {
 	switch f {
 	case FLAC16:
 		return append([]Step(nil), flac16Steps...)

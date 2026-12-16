@@ -108,3 +108,25 @@ func TestLossless(t *testing.T) {
 		}
 	}
 }
+
+func TestDisabledSources(t *testing.T) {
+	dis := map[string]bool{"tidal": true, "youtube": true}
+	for _, f := range []Format{FLAC, FLAC24, FLAC16, ALAC, AAC, Opus, MP3} {
+		var want []Step
+		for _, s := range Ladder(f, Options{Allow16: true}) {
+			if s.Service != "tidal" && s.Service != "youtube" {
+				want = append(want, s)
+			}
+		}
+		if got := Ladder(f, Options{Allow16: true, Disabled: dis}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: got %+v want %+v", f, got, want)
+		}
+		if got, want := Ladder(f, Options{Allow16: true, Disabled: map[string]bool{}}), Ladder(f, Options{Allow16: true}); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: empty set changed the ladder", f)
+		}
+	}
+	all := map[string]bool{"deezer": true, "tidal": true, "amazon": true, "apple": true, "netease": true, "youtube": true, "jiosaavn": true}
+	if got := Ladder(MP3, Options{Disabled: all}); len(got) != 0 {
+		t.Errorf("everything disabled: %+v", got)
+	}
+}
