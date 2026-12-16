@@ -507,6 +507,13 @@ func (x *Index) path(root, id, want string) (string, error) {
 		if want != "" {
 			return "", ErrBadID
 		}
+		rp, err := filepath.Abs(root)
+		if err != nil || !within(rp, e.release.path) || !plainDirs(rp, filepath.Dir(e.release.path)) {
+			return "", ErrBadID
+		}
+		if fi, err := os.Lstat(e.release.path); err != nil || fi.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return "", ErrBadID
+		}
 		return e.release.path, nil
 	}
 	p, ok := confine(root, e.rel)
@@ -535,6 +542,9 @@ func confine(root, rel string) (string, bool) {
 	if r, err := filepath.Rel(rootAbs, p); err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
 		return "", false
 	}
+	if !plainDirs(rootAbs, filepath.Dir(p)) {
+		return "", false
+	}
 	fi, err := os.Lstat(p)
 	if err != nil || !fi.Mode().IsRegular() {
 		return "", false
@@ -551,4 +561,31 @@ func confine(root, rel string) (string, bool) {
 		return "", false
 	}
 	return p, true
+}
+
+func within(root, p string) bool {
+	r, err := filepath.Rel(root, p)
+	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+}
+
+// plainDirs reports whether every directory from root down to dir is a real directory.
+// EvalSymlinks does not follow Windows junctions (Go 1.23+), which Lstat reports as irregular, so each
+// component is checked itself. shortcut: the file is still opened after this check, a swap in between wins the race.
+func plainDirs(root, dir string) bool {
+	if !within(root, dir) {
+		return false
+	}
+	r, _ := filepath.Rel(root, dir)
+	cur := root
+	for _, part := range strings.Split(r, string(filepath.Separator)) {
+		if part == "." || part == "" {
+			continue
+		}
+		cur = filepath.Join(cur, part)
+		fi, err := os.Lstat(cur)
+		if err != nil || !fi.IsDir() || fi.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return false
+		}
+	}
+	return true
 }

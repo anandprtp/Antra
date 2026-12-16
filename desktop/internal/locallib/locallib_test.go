@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -270,3 +271,80 @@ func TestMediaRange(t *testing.T) {
 		t.Errorf("whole: %d %d %v", w.Code, len(b), w.Header())
 	}
 }
+
+// link makes dst point at target: a symlink, or on Windows a junction if symlinks are not permitted.
+func link(t *testing.T, target, dst string, dir bool) bool {
+	t.Helper()
+	if err := os.Symlink(target, dst); err == nil {
+		return true
+	}
+	if dir && os.PathSeparator == '\\' {
+		if err := exec.Command("cmd", "/c", "mklink", "/J", dst, target).Run(); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// TestMediaParentSwap: a parent directory swapped for a link to an outside directory after the scan.
+func TestMediaParentSwap(t *testing.T) {
+	root := tree(t)
+	x := NewIndex()
+	rs, _ := x.Scan(root, naming.Defaults())
+	var ts []LocalTrack
+	for _, r := range rs {
+		if r.Title == "Big Album" {
+			ts, _ = x.Tracks(root, r.ID)
+		}
+	}
+	var id string
+	for _, tr := range ts {
+		if tr.Title == "One" {
+			id = tr.AudioID
+		}
+	}
+	h := x.Media(func() string { return root })
+	if get(h, "/local/a/"+id, nil).Code != 200 {
+		t.Fatal("baseline")
+	}
+	outside := t.TempDir()
+	cp(t, flac, filepath.Join(outside, "01 - One.flac"))
+	cd1 := filepath.Join(root, "Band", "2019 - Big Album", "CD1")
+	if err := os.RemoveAll(cd1); err != nil {
+		t.Fatal(err)
+	}
+	if !link(t, outside, cd1, true) {
+		t.Skip("neither a symlink nor a junction can be made here")
+	}
+	if w := get(h, "/local/a/"+id, nil); w.Code != 404 {
+		t.Errorf("swapped parent served: %d", w.Code)
+	}
+	if _, err := x.Path(root, id); err == nil {
+		t.Error("Path must refuse a swapped parent")
+	}
+}
+
+// TestMediaFileSwap: the file itself swapped for a symlink.
+func TestMediaFileSwap(t *testing.T) {
+	root := tree(t)
+	x := NewIndex()
+	rs, _ := x.Scan(root, naming.Defaults())
+	ts, _ := x.Tracks(root, rs[0].ID)
+	h := x.Media(func() string { return root })
+	var p string
+	for _, r := range rs {
+		_ = r
+	}
+	p = filepath.Join(root, filepath.FromSlash(mustRelOf(x, ts[0].ID)))
+	outside := filepath.Join(t.TempDir(), "s.flac")
+	put(t, outside, "secret")
+	os.Remove(p)
+	if err := os.Symlink(outside, p); err != nil {
+		t.Skipf("no symlink privilege: %v", err)
+	}
+	if w := get(h, "/local/a/"+ts[0].AudioID, nil); w.Code != 404 {
+		t.Errorf("file symlink served: %d", w.Code)
+	}
+}
+
+func mustRelOf(x *Index, id string) string { e, _ := x.get(id); return e.rel }
