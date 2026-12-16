@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/fsutil"
@@ -102,20 +104,20 @@ func (a *App) ImportOld(overwriteSettings bool) (rep ImportReport) {
 		}
 	}
 	var err1, err2 error
-	rep.Tracked, err1 = mergeFile(filepath.Join(st.dir, "tracked.json"), old.Tracked, func(t legacycfg.Tracked) string { return t.URL }, 0)
+	rep.Tracked, err1 = mergeFile(filepath.Join(st.dir, "tracked.json"), old.Tracked, []string{"url"}, 0)
 	for i := range old.History {
 		if old.History[i].Origin == "" {
 			old.History[i].Origin = "import"
 		}
 	}
-	rep.History, err2 = mergeFile(filepath.Join(st.dir, "history.json"), old.History, func(e legacycfg.Entry) string { return e.Date + "\x00" + e.Link }, 500)
+	rep.History, err2 = mergeFile(filepath.Join(st.dir, historyFile), old.History, []string{"date", "url"}, 500)
 	errs = append(errs, err1, err2)
 	if err := errors.Join(errs...); err != nil {
 		rep.Err = err.Error()
 		return
 	}
 	m, _ := json.Marshal(map[string]any{"at": time.Now().UTC().Format(time.RFC3339), "settings": rep.Settings, "history": rep.History, "tracked": rep.Tracked})
-	if err := fsutil.WriteAtomic(filepath.Join(st.dir, "imported.json"), m); err != nil {
+	if err := writeNew(filepath.Join(st.dir, "imported.json"), m); err != nil {
 		rep.Err = err.Error()
 	}
 	return
@@ -150,20 +152,43 @@ func (a *App) importSettings(path string, old map[string]any) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return n, fsutil.WriteAtomic(path, out)
+	return n, writeNew(path, out)
 }
 
-// mergeFile appends the items whose key is not already in the JSON array at path (existing first),
-// capping at max (0 = no cap), and returns how many were added. An unreadable existing file is left alone.
-func mergeFile[T any](path string, add []T, key func(T) string, max int) (int, error) {
+// historyFile must equal Task 5's history file name: the old app's history.json lives in the same
+// folder on macOS and Linux-style layouts, so the free app keeps its own name.
+const historyFile = "free-history.json"
+
+// oldAppFiles are the names the old app writes in its data folder (antra-wails getAppDataDir users).
+// The import never writes one of them, whichever folder it targets.
+var oldAppFiles = []string{"config.json", "history.json", "queue.json", "endpoint_manifest_cache.json", "support_status.json", "support_status_cache.json"}
+
+func writeNew(path string, b []byte) error {
+	if slices.Contains(oldAppFiles, strings.ToLower(filepath.Base(path))) {
+		return errors.New("refusing to write the old app's " + filepath.Base(path))
+	}
+	return fsutil.WriteAtomic(path, b)
+}
+
+// mergeFile appends the items whose key (the named JSON fields joined) is not already in the JSON
+// array at path (existing first, kept as raw objects so unknown fields survive), capping at max
+// (0 = no cap), and returns how many were added. An unreadable existing file is left alone.
+func mergeFile[T any](path string, add []T, keyFields []string, max int) (int, error) {
 	if len(add) == 0 {
 		return 0, nil
 	}
-	var cur []T
+	var cur []map[string]json.RawMessage
 	if b, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(b, &cur); err != nil {
 			return 0, errors.New(filepath.Base(path) + " exists but is unreadable; left alone")
 		}
+	}
+	key := func(m map[string]json.RawMessage) string {
+		var k []string
+		for _, f := range keyFields {
+			k = append(k, string(m[f]))
+		}
+		return strings.Join(k, "\x00")
 	}
 	seen := map[string]bool{}
 	for _, c := range cur {
@@ -171,9 +196,14 @@ func mergeFile[T any](path string, add []T, key func(T) string, max int) (int, e
 	}
 	n := 0
 	for _, x := range add {
-		if k := key(x); !seen[k] && (max == 0 || len(cur) < max) {
+		b, _ := json.Marshal(x)
+		var m map[string]json.RawMessage
+		if json.Unmarshal(b, &m) != nil {
+			continue
+		}
+		if k := key(m); !seen[k] && (max == 0 || len(cur) < max) {
 			seen[k] = true
-			cur = append(cur, x)
+			cur = append(cur, m)
 			n++
 		}
 	}
@@ -184,5 +214,5 @@ func mergeFile[T any](path string, add []T, key func(T) string, max int) (int, e
 	if err != nil {
 		return 0, err
 	}
-	return n, fsutil.WriteAtomic(path, b)
+	return n, writeNew(path, b)
 }

@@ -249,3 +249,50 @@ func TestPassthroughKeysExistInSettings(t *testing.T) {
 }
 
 func legacycfgSame() []string { return legacycfg.SameKeys() }
+
+func TestImportSameDirKeepsOldFiles(t *testing.T) { // macOS: old app dir == free app dir
+	a, old, _ := importRig(t, fullOld, oldHistory)
+	st, err := newAccountState("http://127.0.0.1:1", old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.acc = st
+	snap := func() map[string][]byte {
+		m := map[string][]byte{}
+		for _, n := range oldAppFiles {
+			if b, err := os.ReadFile(filepath.Join(old, n)); err == nil {
+				m[n] = b
+			}
+		}
+		return m
+	}
+	os.WriteFile(filepath.Join(old, "queue.json"), []byte(`{"old":1}`), 0o600)
+	before := snap()
+	if rep := a.ImportOld(true); rep.Err != "" || rep.History != 2 {
+		t.Fatalf("%+v", rep)
+	}
+	if after := snap(); !reflect.DeepEqual(before, after) {
+		t.Error("an old app file changed")
+	}
+	if !exists(filepath.Join(old, historyFile)) {
+		t.Error("history not written to the free file")
+	}
+	if err := writeNew(filepath.Join(old, "config.json"), []byte("x")); err == nil {
+		t.Error("writeNew accepted an old app file name")
+	}
+}
+
+func TestMergeKeepsUnknownFields(t *testing.T) {
+	a, _, dir := importRig(t, fullOld, oldHistory)
+	os.WriteFile(filepath.Join(dir, "tracked.json"), []byte(`[{"url":"https://open.spotify.com/playlist/abc","name":"Mine","extra_t":{"k":1}}]`), 0o600)
+	os.WriteFile(filepath.Join(dir, historyFile), []byte(`[{"date":"2026-11-02 10:00","url":"https://x/1","row_id":"r7"}]`), 0o600)
+	rep := a.ImportOld(false)
+	if rep.Err != "" || rep.Tracked != 1 || rep.History != 1 {
+		t.Fatalf("%+v", rep)
+	}
+	for f, want := range map[string]string{"tracked.json": `"extra_t":{"k":1}`, historyFile: `"row_id":"r7"`} {
+		if b, _ := os.ReadFile(filepath.Join(dir, f)); !strings.Contains(string(b), want) {
+			t.Errorf("%s lost %s: %s", f, want, b)
+		}
+	}
+}
