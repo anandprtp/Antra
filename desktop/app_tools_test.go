@@ -1,0 +1,217 @@
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/anandprtp/Antra/desktop/internal/analyzer"
+	"github.com/anandprtp/Antra/desktop/internal/availability"
+)
+
+func touch(t *testing.T, p string) string {
+	t.Helper()
+	os.MkdirAll(filepath.Dir(p), 0o755)
+	if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func noSep(t *testing.T, files []AnalyzerFile) {
+	t.Helper()
+	for _, f := range files {
+		if strings.ContainsAny(f.Name, `/\`) || f.ID == "" {
+			t.Fatalf("file %+v carries a path or no id", f)
+		}
+	}
+}
+
+func TestAnalyzerIDs(t *testing.T) {
+	dir := t.TempDir()
+	good := touch(t, filepath.Join(dir, "song.flac"))
+	touch(t, filepath.Join(dir, "notes.txt"))
+	os.Mkdir(filepath.Join(dir, "folder.flac"), 0o755)
+	a := &App{}
+	tl := a.tools()
+	tl.pickFiles = func() ([]string, error) {
+		return []string{good, filepath.Join(dir, "notes.txt"), "song.flac", filepath.Join(dir, "folder.flac"), filepath.Join(dir, "gone.mp3")}, nil
+	}
+	var got string
+	tl.findFF = func() (string, error) { return "ff", nil }
+	tl.analyze = func(_ context.Context, _, p string) (analyzer.Report, error) {
+		got = p
+		return analyzer.Report{Verdict: "lossless"}, nil
+	}
+	files := a.AnalyzerPick()
+	if len(files) != 1 || files[0].Name != "song.flac" {
+		t.Fatalf("issued %+v", files)
+	}
+	noSep(t, files)
+	if r := a.Analyze(files[0].ID); r.Err != "" || r.Report.Verdict != "lossless" || got != good {
+		t.Fatalf("analyze %+v path %q", r, got)
+	}
+	if r := a.Analyze("not-issued"); r.Err == "" || r.Report != nil {
+		t.Fatalf("unknown id answered %+v", r)
+	}
+	if r := a.Analyze(good); r.Err == "" { // a path is not an id
+		t.Fatal("a path was accepted as an id")
+	}
+	tl.findFF = func() (string, error) { return "", errors.New("none") }
+	if r := a.Analyze(files[0].ID); !strings.Contains(r.Err, "FFmpeg") {
+		t.Fatalf("no ffmpeg: %+v", r)
+	}
+	tl.findFF = func() (string, error) { return "ff", nil }
+	tl.analyze = func(context.Context, string, string) (analyzer.Report, error) {
+		return analyzer.Report{}, fmt.Errorf("decode %s failed", good)
+	}
+	if r := a.Analyze(files[0].ID); strings.Contains(r.Err, dir) {
+		t.Fatalf("error leaks the path: %q", r.Err)
+	}
+}
+
+func TestAnalyzerFolder(t *testing.T) {
+	dir := t.TempDir()
+	touch(t, filepath.Join(dir, "a.flac"))
+	touch(t, filepath.Join(dir, "sub", "b.MP3"))
+	touch(t, filepath.Join(dir, "sub", "cover.jpg"))
+	a := &App{}
+	a.tools().pickDir = func(string) (string, error) { return dir, nil }
+	files := a.AnalyzerFolder()
+	if len(files) != 2 {
+		t.Fatalf("got %+v", files)
+	}
+	noSep(t, files)
+	big := t.TempDir()
+	for i := 0; i < maxFolderFiles+10; i++ {
+		touch(t, filepath.Join(big, fmt.Sprintf("%03d.flac", i)))
+	}
+	a.tools().pickDir = func(string) (string, error) { return big, nil }
+	if n := len(a.AnalyzerFolder()); n != maxFolderFiles {
+		t.Fatalf("%d files, want the %d cap", n, maxFolderFiles)
+	}
+	a.tools().pickDir = func(string) (string, error) { return "", nil }
+	if f := a.AnalyzerFolder(); f == nil || len(f) != 0 {
+		t.Fatalf("cancel gave %v", f)
+	}
+}
+
+func TestAnalyzerDroppedAndLocal(t *testing.T) {
+	dir := t.TempDir()
+	song := touch(t, filepath.Join(dir, "x.m4a"))
+	a := &App{}
+	a.setDroppedFiles([]string{song, filepath.Join(dir, "readme.md")})
+	d := a.AnalyzerDropped()
+	if len(d) != 1 || d[0].Name != "x.m4a" {
+		t.Fatalf("dropped %+v", d)
+	}
+	noSep(t, d)
+	if f := a.AnalyzerLocal("lib1"); f.ID != "" {
+		t.Fatal("no resolver yet but got a file")
+	}
+	a.setLocalResolver(func(id string) (string, error) {
+		if id == "lib1" {
+			return song, nil
+		}
+		return "", errors.New("unknown")
+	})
+	if f := a.AnalyzerLocal("lib1"); f.ID == "" || f.Name != "x.m4a" {
+		t.Fatalf("local %+v", f)
+	}
+	if f := a.AnalyzerLocal("nope"); f.ID != "" {
+		t.Fatalf("unknown local id gave %+v", f)
+	}
+}
+
+func TestCancelAnalyze(t *testing.T) {
+	dir := t.TempDir()
+	a := &App{}
+	tl := a.tools()
+	tl.findFF = func() (string, error) { return "ff", nil }
+	started := make(chan struct{})
+	tl.analyze = func(ctx context.Context, _, _ string) (analyzer.Report, error) {
+		close(started)
+		<-ctx.Done()
+		return analyzer.Report{}, ctx.Err()
+	}
+	f := tl.issue([]string{touch(t, filepath.Join(dir, "a.wav"))})
+	done := make(chan AnalyzeResult)
+	go func() { done <- a.Analyze(f[0].ID) }()
+	<-started
+	a.CancelAnalyze()
+	select {
+	case r := <-done:
+		if r.Err != "Cancelled." {
+			t.Fatalf("got %+v", r)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("cancel did not stop the run")
+	}
+}
+
+var onePixelPNG = "data:image/png;base64," + base64.StdEncoding.EncodeToString(append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 20)...))
+
+func TestSaveAnalyzerPNG(t *testing.T) {
+	dir := t.TempDir()
+	a := &App{saveFile: func(_, name string) (string, error) {
+		if name != "Mr_Brightside.png" {
+			t.Errorf("default name %q", name)
+		}
+		return filepath.Join(dir, "out"), nil
+	}}
+	if _, err := a.SaveAnalyzerPNG("x", "data:image/png;base64,"+base64.StdEncoding.EncodeToString([]byte("GIF89a"))); err == nil {
+		t.Fatal("non-PNG accepted")
+	}
+	name, err := a.SaveAnalyzerPNG("Mr/Brightside.flac", onePixelPNG)
+	if err != nil || name != "out.png" {
+		t.Fatalf("%q %v", name, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "out.png")); err != nil {
+		t.Fatal(err)
+	}
+	a.saveFile = func(string, string) (string, error) { return "", nil }
+	if name, err := a.SaveAnalyzerPNG("x", onePixelPNG); name != "" || err != nil {
+		t.Fatalf("cancel: %q %v", name, err)
+	}
+}
+
+func TestSaveAnalyzerPNGs(t *testing.T) {
+	dir := t.TempDir()
+	touch(t, filepath.Join(dir, "a.png")) // never overwritten
+	a := &App{}
+	a.tools().pickDir = func(string) (string, error) { return dir, nil }
+	n, err := a.SaveAnalyzerPNGs([]PNGItem{{"a.flac", onePixelPNG}, {"../a.flac", onePixelPNG}, {"bad", "data:text/plain,hi"}})
+	if err != nil || n != 2 {
+		t.Fatalf("%d %v", n, err)
+	}
+	for _, f := range []string{"a (2).png", ".._a.png"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.png")); string(b) != "x" {
+		t.Fatal("existing file overwritten")
+	}
+}
+
+func TestAlbumAvailabilityBinding(t *testing.T) {
+	a := &App{}
+	a.tools().lookup = func(context.Context, string) (availability.Availability, error) {
+		return availability.Availability{}, availability.ErrUnsupported
+	}
+	if r := a.AlbumAvailability("x"); r.A != nil || !strings.Contains(r.Err, "album link") {
+		t.Fatalf("%+v", r)
+	}
+	a.tools().lookup = func(context.Context, string) (availability.Availability, error) {
+		return availability.Availability{Title: "T"}, nil
+	}
+	if r := a.AlbumAvailability("x"); r.A == nil || r.A.Title != "T" {
+		t.Fatalf("%+v", r)
+	}
+}
