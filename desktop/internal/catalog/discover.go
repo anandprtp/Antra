@@ -117,15 +117,20 @@ func (c *Catalog) Discover(ctx context.Context, source, reg, genreID string) Dis
 		return *e.Discover
 	}
 	var res DiscoverResult
+	var partial bool
 	var err error
 	if source == "spotify" {
-		res, err = c.spotifyDiscover(ctx, reg)
+		res, partial, err = c.spotifyDiscover(ctx, reg)
 	} else {
-		res, err = c.appleDiscover(ctx, reg, genreID)
+		res, partial, err = c.appleDiscover(ctx, reg, genreID)
 	}
 	res.TopAlbums, res.TopPlaylists, res.GenrePlaylists = nz(res.TopAlbums), nz(res.TopPlaylists), nz(res.GenrePlaylists)
 	if err != nil || len(res.TopAlbums)+len(res.TopPlaylists)+len(res.GenrePlaylists) == 0 {
 		res.Error = "Discover is not available right now. Check your connection and try again."
+		return res
+	}
+	if partial { // shown, but not kept for 3 days
+		res.Error = "Some of Discover could not be loaded. Try again later."
 		return res
 	}
 	res.CachedAt = c.now().UTC().Format("2006-01-02T15:04:05Z")
@@ -140,9 +145,9 @@ func nz(r []CatalogRow) []CatalogRow {
 	return r
 }
 
-func (c *Catalog) spotifyDiscover(ctx context.Context, reg string) (DiscoverResult, error) {
+func (c *Catalog) spotifyDiscover(ctx context.Context, reg string) (DiscoverResult, bool, error) {
 	if c.Spotify == nil {
-		return DiscoverResult{}, fmt.Errorf("no Spotify")
+		return DiscoverResult{}, false, fmt.Errorf("no Spotify")
 	}
 	name := regionName(reg)
 	queries := []string{"Today's Top Hits", "Top 50 Global", "New Music Friday", "RapCaviar"}
@@ -193,12 +198,13 @@ func (c *Catalog) spotifyDiscover(ctx context.Context, reg string) (DiscoverResu
 		}()
 	}
 	wg.Wait()
-	ok := chartErr == nil
+	ok, partial := chartErr == nil, chartErr != nil
 	for _, f := range failed {
 		ok = ok || !f
+		partial = partial || f
 	}
 	if !ok {
-		return DiscoverResult{}, chartErr
+		return DiscoverResult{}, false, chartErr
 	}
 	var res DiscoverResult
 	seen := map[string]bool{}
@@ -238,7 +244,7 @@ func (c *Catalog) spotifyDiscover(ctx context.Context, reg string) (DiscoverResu
 		}
 	}
 	res.TopAlbums, res.TopPlaylists = capRows(res.TopAlbums, 40), capRows(res.TopPlaylists, 40)
-	return res, nil
+	return res, partial, nil
 }
 
 // chartID is the region's Top 50 playlist; a region without one uses Global's.
@@ -297,14 +303,14 @@ func (c *Catalog) cards(d apCards, kind, sf string) []CatalogRow {
 	return out
 }
 
-func (c *Catalog) appleDiscover(ctx context.Context, reg, genreID string) (DiscoverResult, error) {
+func (c *Catalog) appleDiscover(ctx context.Context, reg, genreID string) (DiscoverResult, bool, error) {
 	if c.Apple == nil {
-		return DiscoverResult{}, fmt.Errorf("no Apple")
+		return DiscoverResult{}, false, fmt.Errorf("no Apple")
 	}
 	sf := appleSF(reg)
 	base := fmt.Sprintf("%s/v1/catalog/%s", c.amp(), sf)
 	if !sfRe.MatchString(sf) || (genreID != "" && strings.Trim(genreID, "0123456789") != "") {
-		return DiscoverResult{}, fmt.Errorf("bad region or genre")
+		return DiscoverResult{}, false, fmt.Errorf("bad region or genre")
 	}
 	var res DiscoverResult
 	var albums struct {
@@ -319,9 +325,7 @@ func (c *Catalog) appleDiscover(ctx context.Context, reg, genreID string) (Disco
 	actx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	_, err := c.Apple.AMP(actx, u, &albums)
 	cancel()
-	if err != nil {
-		return res, err
-	}
+	partial := err != nil // the playlists may still load
 	if len(albums.Results.Albums) > 0 {
 		res.TopAlbums = c.cards(albums.Results.Albums[0], "album", sf)
 	}
@@ -333,23 +337,29 @@ func (c *Catalog) appleDiscover(ctx context.Context, reg, genreID string) (Disco
 				Playlists []apCards `json:"playlists"`
 			} `json:"results"`
 		}
-		if _, err := c.Apple.AMP(pctx, base+"/charts?types=playlists&limit=20", &pl); err == nil && len(pl.Results.Playlists) > 0 {
+		if _, err := c.Apple.AMP(pctx, base+"/charts?types=playlists&limit=20", &pl); err != nil {
+			partial = true
+		} else if len(pl.Results.Playlists) > 0 {
 			res.TopPlaylists = c.cards(pl.Results.Playlists[0], "playlist", sf)
 		}
-		return res, nil
+		return res, partial, nil
 	}
+	found := false
 	for _, g := range c.Genres(ctx, "apple", reg) {
 		if g.ID != genreID {
 			continue
 		}
+		found = true
 		var s struct {
 			Results struct {
 				Playlists apCards `json:"playlists"`
 			} `json:"results"`
 		}
-		if _, err := c.Apple.AMP(pctx, base+"/search?types=playlists&limit=20&term="+url.QueryEscape(g.Name), &s); err == nil {
+		if _, err := c.Apple.AMP(pctx, base+"/search?types=playlists&limit=20&term="+url.QueryEscape(g.Name), &s); err != nil {
+			partial = true
+		} else {
 			res.GenrePlaylists = c.cards(s.Results.Playlists, "playlist", sf)
 		}
 	}
-	return res, nil
+	return res, partial || !found, nil
 }

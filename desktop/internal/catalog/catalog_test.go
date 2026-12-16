@@ -513,6 +513,50 @@ func TestDiscoverCacheCorrupt(t *testing.T) {
 	}
 }
 
+func TestDiscoverPartialNotCached(t *testing.T) {
+	f := appleFake(t)
+	base := f.amp
+	fail := true
+	f.amp = func(path, q string) (int, any) {
+		if fail && strings.Contains(q, "types=albums") {
+			return 500, ""
+		}
+		return base(path, q)
+	}
+	dir := t.TempDir()
+	c := f.cat(dir)
+	r := c.Discover(ctx(), "apple", "us", "")
+	if len(r.TopPlaylists) != 1 || len(r.TopAlbums) != 0 || r.Error == "" || r.CachedAt != "" {
+		t.Fatalf("albums error must not abort, nor be cached: %+v", r)
+	}
+	if _, err := os.Stat(fp.Join(dir, cacheFile)); err == nil {
+		t.Fatal("partial result cached")
+	}
+	fail = false
+	if r := c.Discover(ctx(), "apple", "us", ""); r.Error != "" || len(r.TopAlbums) != 1 || r.CachedAt == "" {
+		t.Fatalf("complete result expected: %+v", r)
+	}
+	// Spotify: one failed playlist search makes it partial
+	g := newFake(t)
+	g.sp = func(op string, v map[string]any) (int, any) {
+		if op == "fetchPlaylist" {
+			return 200, map[string]any{"playlistV2": map[string]any{"content": map[string]any{"items": []any{map[string]any{"itemV2": map[string]any{"data": map[string]any{
+				"albumOfTrack": map[string]any{"uri": spURI("album", idA), "name": "X"}}}}}}}}
+		}
+		if v["searchTerm"] == "RapCaviar" {
+			return 500, ""
+		}
+		return 200, map[string]any{"searchV2": map[string]any{}}
+	}
+	d2 := t.TempDir()
+	if r := g.cat(d2).Discover(ctx(), "spotify", "global", ""); len(r.TopAlbums) != 1 || r.Error == "" {
+		t.Fatalf("%+v", r)
+	}
+	if _, err := os.Stat(fp.Join(d2, cacheFile)); err == nil {
+		t.Fatal("partial spotify result cached")
+	}
+}
+
 func TestDiscoverEmptyNotCached(t *testing.T) {
 	f := newFake(t)
 	f.amp = func(path, q string) (int, any) {
@@ -569,6 +613,20 @@ func TestLive(t *testing.T) {
 	}
 	c := &Catalog{Spotify: &meta.Spotify{}, Apple: &meta.Apple{}}
 	for _, src := range []string{"spotify", "apple"} {
+		ar := c.Search(ctx(), "the weeknd", "artist", src)
+		if len(ar.Rows) == 0 {
+			t.Fatalf("%s artist search: %+v", src, ar)
+		}
+		d := c.Discography(ctx(), src, ar.Rows[0].ID)
+		t.Logf("%s discography %s: %d groups, error %q", src, d.Name, len(d.Groups), d.Error)
+		if d.Error != "" || len(d.Groups) == 0 {
+			t.Errorf("%s discography: %+v", src, d)
+		}
+		dc := c.Discover(ctx(), src, "us", "")
+		t.Logf("%s discover: %d albums, %d playlists, error %q", src, len(dc.TopAlbums), len(dc.TopPlaylists), dc.Error)
+		if dc.Error != "" || len(dc.TopAlbums) == 0 {
+			t.Errorf("%s discover: %+v", src, dc)
+		}
 		r := c.Search(ctx(), "blinding lights", "song", src)
 		t.Logf("%s -> source %s, %d rows, note %q", src, r.Source, len(r.Rows), r.Note)
 		if len(r.Rows) == 0 || r.Source != src {
