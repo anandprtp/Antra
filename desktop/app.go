@@ -44,7 +44,7 @@ type App struct {
 
 func NewApp() *App { return &App{} }
 
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
+func (a *App) startup(ctx context.Context) { a.ctx = ctx; a.startAutoSyncTicker(ctx) }
 
 // Version is shown on the placeholder page.
 func (a *App) Version() string { return "3.0.0-dev" }
