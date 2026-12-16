@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
 	"github.com/anandprtp/Antra/desktop/internal/fsutil"
 	"github.com/anandprtp/Antra/desktop/internal/library"
@@ -52,6 +53,9 @@ var downloadTrack = DownloadTrack
 func DownloadRelease(ctx context.Context, c *freelane.Client, p Library, tracks []meta.Track, cfg Config, ev func(RowEvent)) (s Summary) {
 	if cfg.memo == nil {
 		cfg.memo = &memo{}
+	}
+	if len(tracks) > 0 && len(format.Ladder(cfg.Format, cfg.ladderOptions())) == 0 {
+		s.Notes = append(s.Notes, "Every source for this format is turned off in Settings")
 	}
 	var pl Placer
 	if p != nil {

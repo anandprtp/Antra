@@ -76,6 +76,7 @@ type Config struct {
 	Format                          format.Format
 	PreferExplicit, Strict, Allow16 bool
 	FFmpeg                          string
+	DisabledSources                 []string // gateway and direct sources the user turned off (C7-R13)
 	Direct                          map[string]direct.Source
 	Files                           Files
 	Lyrics                          *lyrics.Fetcher // nil = no lyrics lookups
@@ -86,6 +87,22 @@ type Config struct {
 	PriorFailed                     int             // rows of this release that failed in an earlier run
 	NoAutoPrune                     bool            // the job lost rows (Dismiss): orphans are only reported
 	memo                            *memo
+}
+
+const allOffNote = "every source for this format is turned off in Settings"
+
+func (c Config) ladderOptions() format.Options {
+	o := format.Options{Allow16: c.Allow16}
+	if len(c.DisabledSources) > 0 {
+		o.Disabled = map[string]bool{}
+		for _, id := range c.DisabledSources {
+			o.Disabled[id] = true
+			if id == "netease_flac" { // the ladder's direct "netease" step is the FLAC site
+				o.Disabled["netease"] = true
+			}
+		}
+	}
+	return o
 }
 
 // Prior is a row an earlier run already saved, so the playlist end sees the whole release.
@@ -237,7 +254,10 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			}
 		}
 	}()
-	steps := format.Ladder(cfg.Format, format.Options{Allow16: cfg.Allow16})
+	steps := format.Ladder(cfg.Format, cfg.ladderOptions())
+	if len(steps) == 0 {
+		return Result{}, &NoSourceError{Reasons: []string{allOffNote}}
+	}
 	withApple := false
 	for _, s := range steps {
 		withApple = withApple || s.NeedsApple
