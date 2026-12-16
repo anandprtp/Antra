@@ -19,6 +19,7 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/anandprtp/Antra/desktop/internal/playlistfile"
+	"github.com/anandprtp/Antra/desktop/internal/podcast"
 )
 
 type TrackView struct {
@@ -151,6 +152,9 @@ func (a *App) loadLink(ctx context.Context, l links.Link, b *enrich.Budget, prog
 	}
 	if l.Service == links.Tidal { // no public token in the free app (C4 ruling)
 		return meta.Release{}, errors.New("TIDAL links are not available in the free app yet. Paste the same release from another service.")
+	}
+	if l.Kind == links.Show || l.Kind == links.Episode { // podcasts (Task 7): own loader, no ISRC enrich
+		return podcast.Load(ctx, l, podcastDepsFor(a))
 	}
 	ld := a.loaderFor(l.Service)
 	if ld == nil {
