@@ -37,7 +37,7 @@ func (a *App) queue() (*queue.Queue, error) {
 		return nil, err
 	}
 	q := queue.Open(filepath.Join(s.dir, "queue.json"), a.runJob)
-	q.Finished = func(s job.Summary) { a.testEvent("download:summary", s) }
+	q.Finished = func(f queue.Finished) { a.testEvent("download:summary", f.Summary) }
 	q.RegisterOrphans = orphans.Register
 	q.NewSettings = func() json.RawMessage { b, _ := json.Marshal(a.Settings()); return b }
 	queues[a] = q

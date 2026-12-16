@@ -15,6 +15,7 @@ type Release struct {
 	Tracks        []Track
 	Truncated     bool   // a cap or a failed page cut the list
 	Note          string // why, when Truncated
+	Link          string // the link the release was loaded from (history, auto-sync, re-queue)
 }
 
 // Loader turns a parsed link into a Release.

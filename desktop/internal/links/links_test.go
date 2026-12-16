@@ -58,11 +58,7 @@ func TestParse(t *testing.T) {
 	}
 
 	for _, in := range []string{
-		"https://open.spotify.com/collection/tracks",
-		"https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk",
-		"https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk",
-		"https://open.spotify.com/artist/4rOoJ6Egrf8K2IrywzwOMk",
-		"spotify:artist:4rOoJ6Egrf8K2IrywzwOMk",
+		"https://open.spotify.com/collection/albums",
 		"https://music.apple.com/us/library/albums",
 		"https://music.apple.com/library/playlists",
 	} {

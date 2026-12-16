@@ -100,7 +100,7 @@ func newApFake(t *testing.T) *apFake {
 	return f
 }
 
-func (f *apFake) apple() *Apple { return &Apple{Web: f.srv.URL, AMP: f.srv.URL, ITunes: f.srv.URL} }
+func (f *apFake) apple() *Apple { return &Apple{Web: f.srv.URL, AMPBase: f.srv.URL, ITunes: f.srv.URL} }
 
 func apLink(kind links.Kind, id, region string) links.Link {
 	return links.Link{Service: links.Apple, Kind: kind, ID: id, Region: region}

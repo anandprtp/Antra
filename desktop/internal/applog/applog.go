@@ -21,19 +21,46 @@ var (
 	// at_ always has the dot; ft_/gt_ need 16+ characters, so words like at_the_door stay.
 	reToken = regexp.MustCompile(`\bat_[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|\b(?:ft|gt)_[A-Za-z0-9_-]{16,}(?:\.[A-Za-z0-9_-]{8,})?`)
 	// Header lines: "X-Go-Token: abc", "Authorization: Bearer abc".
-	reHeader = regexp.MustCompile(`(?i)\b(X-Antra-Device[\w-]*|X-Go-(?:Token|Sig|Ts)|X-Api-Key|Authorization)(\s*[:=]\s*)(?:Bearer\s+)?[^\s,;"']+`)
+	reHeader = regexp.MustCompile(`(?i)\b(X-Antra-Device[\w-]*|X-Go-(?:Token|Sig|Ts)|X-Api-Key|Authorization|Music-User-Token|Media-User-Token|Client-Token)(\s*[:=]\s*)(?:Bearer\s+)?[^\s,;"']+`)
 	// A Cookie header carries several secrets: redact the rest of the line.
 	reCookie = regexp.MustCompile(`(?i)\bCookie(\s*[:=]\s*)[^\r\n]+`)
 	// sp_dc cookie, bare or in a cookie string.
 	reSpDc = regexp.MustCompile(`(?i)\bsp_dc(\s*[=:]\s*)[^\s;,"']+`)
 	// Secret query values.
-	reQuery = regexp.MustCompile(`(?i)([?&](?:token|access_token|refresh_token|api_key|apikey|key|sig|signature|sp_dc|arl|password|secret|auth|device_code|user_code|code)=)[^&\s"']+`)
+	reQuery = regexp.MustCompile(`(?i)([?&](?:token|access_token|refresh_token|api_key|apikey|key|sig|signature|sp_dc|arl|password|secret|auth|device_code|user_code|code|media-user-token|music-user-token)=)[^&\s"']+`)
 	// JSON "name":"value" for secret-looking names.
-	reJSON = regexp.MustCompile(`(?i)("(?:at_token|token|access_token|refresh_token|device_token|api_key|sig|signature|sp_dc|arl|password|secret|device_code|user_code|code)"\s*:\s*")[^"]*(")`)
+	reJSON = regexp.MustCompile(`(?i)("(?:at_token|token|access_token|refresh_token|device_token|api_key|sig|signature|sp_dc|arl|password|secret|device_code|user_code|code|media-user-token|music-user-token)"\s*:\s*")[^"]*(")`)
 )
+
+// held are credential values the secrets store holds right now (RegisterSecret).
+var (
+	heldMu sync.RWMutex
+	held   []string
+)
+
+// RegisterSecret makes Redact remove v wherever it appears. Values under 8
+// characters are ignored: they would also match ordinary words.
+func RegisterSecret(v string) {
+	if len(v) < 8 {
+		return
+	}
+	heldMu.Lock()
+	defer heldMu.Unlock()
+	for _, h := range held {
+		if h == v {
+			return
+		}
+	}
+	held = append(held, v)
+}
 
 // Redact strips credentials from one line. Harmless text is returned unchanged.
 func Redact(line string) string {
+	heldMu.RLock()
+	for _, h := range held {
+		line = strings.ReplaceAll(line, h, "[REDACTED:secret]")
+	}
+	heldMu.RUnlock()
 	line = reCookie.ReplaceAllString(line, "Cookie$1[REDACTED]")
 	line = reHeader.ReplaceAllString(line, "$1$2[REDACTED]")
 	line = reSpDc.ReplaceAllString(line, "sp_dc$1[REDACTED:sp_dc]")

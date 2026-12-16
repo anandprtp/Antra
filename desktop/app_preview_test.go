@@ -40,7 +40,7 @@ func TestPreviewTwoLinks(t *testing.T) {
 
 func TestPreviewUnsupported(t *testing.T) {
 	r := newRig(t)
-	res, err := r.a.PreviewLinks("https://open.spotify.com/collection/tracks\nhttps://www.qobuz.com/us-en/album/x/abc123\nhttps://tidal.com/browse/album/1")
+	res, err := r.a.PreviewLinks("https://open.spotify.com/collection/albums\nhttps://www.qobuz.com/us-en/album/x/abc123\nhttps://tidal.com/browse/album/1")
 	if err != nil {
 		t.Fatal(err)
 	}

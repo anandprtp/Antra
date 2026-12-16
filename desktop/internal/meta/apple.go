@@ -20,6 +20,7 @@ import (
 const (
 	appleWeb    = "https://music.apple.com"
 	appleAMP    = "https://amp-api.music.apple.com"
+	appleAPI    = "https://api.music.apple.com"
 	appleITunes = "https://itunes.apple.com"
 )
 
@@ -39,8 +40,10 @@ var (
 // iTunes lookup for songs and albums. Use one *Apple for many loads: the token
 // is cached on it.
 type Apple struct {
-	HTTP             *http.Client
-	Web, AMP, ITunes string // empty = the real sites
+	HTTP                 *http.Client
+	Web, AMPBase, ITunes string // empty = the real sites
+	// UserToken is the user's media-user-token; sent as Music-User-Token on /v1/me/ URLs only.
+	UserToken string
 
 	mu       sync.Mutex
 	token    string
@@ -111,10 +114,26 @@ func jwtExpiry(tok string) time.Time {
 	return time.Unix(c.Exp, 0)
 }
 
-// amp GETs one catalogue URL with the developer token and decodes a 2xx body
-// into out. It returns the HTTP status, so a caller can tell a 404 from a
-// failure. A 401 gets one retry with a fresh token.
-func (a *Apple) amp(ctx context.Context, u string, out any) (int, error) {
+// Token returns the public web developer token (scraped, cached).
+func (a *Apple) Token(ctx context.Context) (string, error) { return a.accessToken(ctx, "") }
+
+func (a *Apple) amp(ctx context.Context, u string, out any) (int, error) { return a.AMP(ctx, u, out) }
+
+// AMP GETs one amp-api / api.music.apple.com URL with the developer token (and
+// Music-User-Token on /v1/me/ paths) and decodes a 2xx body into out. Any other
+// host is refused before a request. It returns the HTTP status, so a caller can
+// tell a 404 from a failure. A 401 gets one retry with a fresh token.
+func (a *Apple) AMP(ctx context.Context, u string, out any) (int, error) {
+	pu, err := url.Parse(u)
+	ok := err == nil && pu.User == nil
+	if ok {
+		base, _ := url.Parse(orDefault(a.AMPBase, appleAMP))
+		h := pu.Scheme + "://" + pu.Host
+		ok = h == base.Scheme+"://"+base.Host || h == appleAMP || h == appleAPI
+	}
+	if !ok {
+		return 0, errors.New("apple: not an Apple Music API URL")
+	}
 	tok, stale := "", ""
 	for try := 0; ; try++ {
 		var err error
@@ -123,7 +142,14 @@ func (a *Apple) amp(ctx context.Context, u string, out any) (int, error) {
 		}
 		hdr := http.Header{"User-Agent": {spotifyUA}, "Accept": {"application/json"},
 			"Authorization": {"Bearer " + tok}, "Origin": {appleWeb}}
-		st, b, err := fetch(ctx, a.client(), http.MethodGet, u, hdr, nil)
+		if a.UserToken != "" && strings.HasPrefix(pu.Path, "/v1/me/") {
+			hdr.Set("Music-User-Token", a.UserToken)
+		}
+		c := a.client()
+		if a.UserToken != "" { // the user's token rides on this request: guard hosts and redirects
+			c = credClient(c, a.AMPBase)
+		}
+		st, b, err := fetch(ctx, c, http.MethodGet, u, hdr, nil)
 		if err != nil {
 			return 0, err
 		}
@@ -254,6 +280,9 @@ func storefrontsFor(sf string) []string {
 // Load implements Loader.
 func (a *Apple) Load(ctx context.Context, l links.Link) (Release, error) {
 	r, err := a.load(ctx, l)
+	if err == nil {
+		r.Link = l.Raw
+	}
 	return stampRelease(r, string(l.Kind)), err
 }
 
@@ -287,7 +316,7 @@ func (a *Apple) load(ctx context.Context, l links.Link) (Release, error) {
 }
 
 func (a *Apple) catalog(sf string) string {
-	return orDefault(a.AMP, appleAMP) + "/v1/catalog/" + sf
+	return orDefault(a.AMPBase, appleAMP) + "/v1/catalog/" + sf
 }
 
 func (a *Apple) loadSong(ctx context.Context, id, sf string) (Release, error) {
@@ -552,7 +581,7 @@ func (a *Apple) walk(ctx context.Context, first *apPage, strict bool) (items []a
 		if !strings.HasPrefix(next, "/v1/") || strings.Contains(next, "//") {
 			return fail("bad next link")
 		}
-		u := orDefault(a.AMP, appleAMP) + next
+		u := orDefault(a.AMPBase, appleAMP) + next
 		if !strings.Contains(u, "extend=") {
 			sep := "?"
 			if strings.Contains(u, "?") {

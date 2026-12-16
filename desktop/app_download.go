@@ -70,8 +70,8 @@ type Settings struct {
 	LocalArtworkSize    int      `json:"local_artwork_size"`
 	LocalArtworkFormat  string   `json:"local_artwork_format"`
 	CoverImageTemplate  string   `json:"cover_image_template"`
-	SaveArtistImage     bool   `json:"save_artist_image"`
-	ArtistImageTemplate string `json:"artist_image_template"`
+	SaveArtistImage     bool     `json:"save_artist_image"`
+	ArtistImageTemplate string   `json:"artist_image_template"`
 
 	FetchLyrics          bool    `json:"fetch_lyrics"`
 	ReplayGain           bool    `json:"replaygain"`
@@ -86,7 +86,17 @@ type Settings struct {
 	PostCommand          string `json:"post_command"`
 	PostCommandMode      string `json:"post_command_mode"`
 	PostCommandTimeout   int    `json:"post_command_timeout"`
+
+	DisabledSources []string `json:"disabled_sources"` // ladder steps to skip (C7-R13)
+	AutoSyncEnabled bool     `json:"auto_sync_enabled"`
+	AutoSyncHour    int      `json:"auto_sync_hour"`
+	AutoSyncMinute  int      `json:"auto_sync_minute"`
+	AutoSyncDays    int      `json:"auto_sync_days"` // bitmask, Mon = bit 0 ... Sun = bit 6 (C7-R7)
+	AppleStorefront string   `json:"apple_storefront"`
 }
+
+// ladderSources are the ids disabled_sources may name.
+var ladderSources = []string{"deezer", "tidal", "amazon", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
 
 func defaultSettings() Settings {
 	d := naming.Defaults()
@@ -103,7 +113,8 @@ func defaultSettings() Settings {
 		DisabledTags: []string{}, WriteAntraTags: true, DateFormat: "iso", WriteID3v1: true, EmbeddedArtworkSize: 1000,
 		JPEGImageQuality: 90, LocalArtworkFormat: "jpg", CoverImageTemplate: "cover", ArtistImageTemplate: "folder",
 		FetchLyrics: true, VerifyAudio: true, VerifyAudioThreshold: verify.DefaultThreshold,
-		PostCommandMode: "track", PostCommandTimeout: 30}
+		PostCommandMode: "track", PostCommandTimeout: 30,
+		DisabledSources: []string{}, AutoSyncHour: 3, AutoSyncDays: 127, AppleStorefront: "us"}
 }
 
 // UnmarshalJSON starts from the defaults: a missing key keeps its default, a wrongly typed
@@ -163,6 +174,21 @@ func (s *Settings) normalize() {
 		}
 	}
 	s.DisabledTags = tags
+	srcs := []string{}
+	for _, id := range s.DisabledSources {
+		if id = strings.ToLower(strings.TrimSpace(id)); slices.Contains(ladderSources, id) && !slices.Contains(srcs, id) {
+			srcs = append(srcs, id)
+		}
+	}
+	s.DisabledSources = srcs
+	s.AutoSyncHour = min(max(s.AutoSyncHour, 0), 23)
+	s.AutoSyncMinute = min(max(s.AutoSyncMinute, 0), 59)
+	s.AutoSyncDays = min(max(s.AutoSyncDays, 0), 127)
+	if sf := strings.ToLower(strings.TrimSpace(s.AppleStorefront)); len(sf) == 2 && sf[0] >= 'a' && sf[0] <= 'z' && sf[1] >= 'a' && sf[1] <= 'z' {
+		s.AppleStorefront = sf
+	} else {
+		s.AppleStorefront = d.AppleStorefront
+	}
 	if s.EmbeddedArtworkSize < 0 {
 		s.EmbeddedArtworkSize = d.EmbeddedArtworkSize
 	}
