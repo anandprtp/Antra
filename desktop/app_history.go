@@ -28,7 +28,7 @@ func (a *App) historyStore() (*history.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := history.Open(filepath.Join(acc.dir, "history.json"))
+	s := history.Open(filepath.Join(acc.dir, history.FileName))
 	histors[a] = s
 	return s, nil
 }

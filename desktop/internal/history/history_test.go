@@ -107,3 +107,9 @@ func contains(s, sub string) bool {
 		return false
 	})()
 }
+
+func TestFileNameIsNotTheOldAppsFile(t *testing.T) {
+	if FileName != "free-history.json" {
+		t.Fatal(FileName)
+	}
+}

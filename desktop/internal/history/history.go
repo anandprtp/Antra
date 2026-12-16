@@ -13,6 +13,9 @@ import (
 
 var readFile = os.ReadFile // a seam for tests
 
+// FileName is the free app's history file; the old app's history.json can share the folder on macOS, so it is never touched.
+const FileName = "free-history.json"
+
 // Cap is the most entries kept (Known Issue "History is unbounded").
 const Cap = 500
 
