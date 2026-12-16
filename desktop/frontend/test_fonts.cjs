@@ -19,9 +19,11 @@ function boot(saved = {}, storage = true) {
   ok('opendyslexic sets --font and is saved', /OpenDyslexic/.test(props['--font']) && kv['antra.free.font'] === 'opendyslexic' && read(F.fontPref) === 'opendyslexic');
   F.setFont('nunito'); ok('nunito sets --font', /Nunito/.test(props['--font'])); }
 { const pub = path.join(__dirname, 'public/fonts'), css = fs.readFileSync(path.join(SRC, 'styles/ui.css'), 'utf8');
-  for (const f of ['nunito-v16-latin-regular.woff2', 'OpenDyslexicAlta-Regular.otf', 'OFL-Nunito.txt', 'OFL-OpenDyslexic.txt']) ok('file ' + f, fs.existsSync(path.join(pub, f)) && fs.statSync(path.join(pub, f)).size > 500);
+  for (const f of ['nunito-v16-latin-regular.woff2', 'OpenDyslexicAlta-Regular.otf', 'OFL-Nunito.txt', 'LICENSE-OpenDyslexic.txt']) ok('file ' + f, fs.existsSync(path.join(pub, f)) && fs.statSync(path.join(pub, f)).size > 500);
   ok('@font-face for both', /font-family: 'Nunito'[^}]*Nunito-?v?16|font-family: 'Nunito'[^}]*nunito-v16-latin-regular\.woff2/.test(css) && /font-family: 'OpenDyslexic'[^}]*OpenDyslexicAlta-Regular\.otf/.test(css));
-  ok('licence text names its copyright', /Nunito Project Authors/.test(fs.readFileSync(path.join(pub, 'OFL-Nunito.txt'), 'utf8')) && /Abelardo Gonzalez/.test(fs.readFileSync(path.join(pub, 'OFL-OpenDyslexic.txt'), 'utf8'))); }
+  ok('licence text names its copyright', /Nunito Project Authors/.test(fs.readFileSync(path.join(pub, 'OFL-Nunito.txt'), 'utf8')) && /Abelardo Gonzalez/.test(fs.readFileSync(path.join(pub, 'LICENSE-OpenDyslexic.txt'), 'utf8')));
+  const dys = fs.readFileSync(path.join(pub, 'LICENSE-OpenDyslexic.txt'), 'utf8');
+  ok('OpenDyslexic licence says Creative Commons and carries no OFL text', /Creative Commons/.test(dys) && !/SIL OPEN FONT LICENSE/i.test(dys)); }
 { const { F, kv, props } = boot(); F.setFont('system');
   ok('system sets --font and is saved', /system-ui/.test(props['--font']) && kv['antra.free.font'] === 'system' && read(F.fontPref) === 'system');
   F.setFont('geist'); ok('back to Geist removes the override', !('--font' in props) && kv['antra.free.font'] === 'geist'); }
