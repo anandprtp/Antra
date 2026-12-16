@@ -1,0 +1,17 @@
+OpenDyslexic Alta Regular: licence records read from the font's own name table (OpenDyslexicAlta-Regular.otf).
+
+[Name ID 0, copyright]
+Original Fonts are © Bitstream. OpenDyslexic changes and additional glyphs by Abelardo Gonzalez are licensed under a Creative Commons Attribution 3.0 Unported License.
+Based on a work at http://dyslexicfonts.com. ♡2012 by Abelardo Gonzalez. Copying is an act of love. Please copy.
+Bitstream license available here: http://opendyslexic.org/legal/
+
+[Name ID 13, license description]
+Fonts are © Bitstream. OpenDyslexic changes and additional glyphs by Abelardo Gonzalez are licensed under a Creative Commons Attribution 3.0 Unported License.
+Based on a work at http://dyslexicfonts.com. ♡2012 by Abelardo Gonzalez. Copying is an act of love. Please copy.
+Bitstream license available here: http://opendyslexic.org/legal/
+
+[Name ID 14, license URL]
+(not present in the font)
+
+Creative Commons Attribution 3.0 Unported: https://creativecommons.org/licenses/by/3.0/legalcode
+Bitstream Vera Fonts licence: the original fonts are (c) Bitstream; its licence text is not reproduced here.

@@ -9,7 +9,10 @@
 
   let { downloads = 0 }: { downloads?: number } = $props();
 
-  const MAIN: [RName, string, IconName][] = [['download', 'shell.nav.download', 'download']];
+  const MAIN: [RName, string, IconName][] = [
+    ['download', 'shell.nav.download', 'download'], ['search', 'shell.nav.search', 'search'], ['discover', 'shell.nav.discover', 'sparkles'],
+    ['mylibrary', 'shell.nav.mylibrary', 'library'], ['local', 'shell.nav.local', 'disc'], ['history', 'shell.nav.history', 'history'], ['tools', 'shell.nav.tools', 'waveform'],
+  ];
   const active = (n: RName) => $route.name === n;
 </script>
 

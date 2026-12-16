@@ -1,11 +1,13 @@
-// Fonts (C6-R6): Geist (default, shipped) and System. The picker reads this list, so adding a face later is one row.
+// Fonts (C6-R6): Geist (default, shipped), System, Nunito and OpenDyslexic (C7-R13). The picker reads this list, so adding a face later is one row.
 // The choice sets --font on <html> (ui.css defines the Geist stack); Geist removes the override.
 import { writable } from 'svelte/store';
 
-export type FontId = 'geist' | 'system';
+export type FontId = 'geist' | 'system' | 'nunito' | 'opendyslexic';
 export const FONTS: { id: FontId; label: string; stack: string | null }[] = [
   { id: 'geist', label: 'Geist', stack: null },
   { id: 'system', label: 'System', stack: "system-ui, -apple-system, 'Segoe UI', sans-serif" },
+  { id: 'nunito', label: 'Nunito', stack: "'Nunito', system-ui, sans-serif" },
+  { id: 'opendyslexic', label: 'OpenDyslexic', stack: "'OpenDyslexic', system-ui, sans-serif" },
 ];
 export const FONT_KEY = 'antra.free.font';
 

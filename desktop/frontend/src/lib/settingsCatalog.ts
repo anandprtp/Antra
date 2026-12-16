@@ -4,13 +4,14 @@
 // test_settings.cjs checks this table against the Go source.
 export type SettingRow = {
   key: string; area: string; label: string;
-  kind: 'switch' | 'segmented' | 'select' | 'number' | 'text' | 'template' | 'path' | 'app';
+  kind: 'switch' | 'segmented' | 'select' | 'number' | 'text' | 'template' | 'path' | 'app' | 'multiselect' | 'time' | 'days';
   values?: string[]; help?: string;
 };
 
 /** Settings areas, in screen order. */
 export const AREAS = [
   { id: 'download', label: 'Download', lead: 'What to ask for and how strictly to match it.' },
+  { id: 'sources', label: 'Sources & sync', lead: 'Which sources to use, and when tracked playlists are checked.' },
   { id: 'files', label: 'Files & names', lead: 'Where music goes and what the folders and files are called.' },
   { id: 'playlists', label: 'Playlists', lead: 'How playlist downloads are kept.' },
   { id: 'tags', label: 'Tags & covers', lead: 'What is written into each file, and the pictures saved beside it.' },
@@ -118,6 +119,13 @@ export const CATALOG: SettingRow[] = [
   { key: 'local_artwork_format', area: 'tags', label: 'Cover file format', kind: 'segmented', values: ['jpg', 'png', 'both'] },
   { key: 'save_artist_image', area: 'tags', label: 'Save an artist image', kind: 'switch' },
   { key: 'artist_image_template', area: 'tags', label: 'Artist image name', kind: 'text' },
+  // Sources & sync (C7 Task 1 keys)
+  { key: 'disabled_sources', area: 'sources', label: 'Sources to skip', kind: 'multiselect', values: ['deezer', 'tidal', 'amazon', 'apple', 'youtube', 'jiosaavn', 'netease', 'netease_flac'], help: 'Tick a source to leave it out of the search for each track.' },
+  { key: 'auto_sync_enabled', area: 'sources', label: 'Check tracked playlists', kind: 'switch', help: 'While Antra is open, download what a tracked playlist gained.' },
+  { key: 'auto_sync_hour', area: 'sources', label: 'Check at (hour)', kind: 'time', help: '0 to 23.' },
+  { key: 'auto_sync_minute', area: 'sources', label: 'Check at (minute)', kind: 'time', help: '0 to 59.' },
+  { key: 'auto_sync_days', area: 'sources', label: 'Check on', kind: 'days', help: 'Days of the week the check runs.' },
+  { key: 'apple_storefront', area: 'sources', label: 'Apple Music country', kind: 'select', help: 'The storefront used for Apple lookups.' },
   // Lyrics & extras
   { key: 'fetch_lyrics', area: 'lyrics', label: 'Lyrics', kind: 'switch', help: 'Find lyrics and keep them with each track.' },
   { key: 'replaygain', area: 'lyrics', label: 'ReplayGain', kind: 'switch', help: 'Measure loudness and write it to the tags.' },

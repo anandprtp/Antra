@@ -10,6 +10,14 @@
   import OfflineBar from './components/ui/OfflineBar.svelte';
   import Palette from './components/palette/Palette.svelte';
   import Downloads from './views/Downloads/Downloads.svelte';
+  // C7 Task 0 stubs; each Wave B task replaces its Stub in place
+  import SearchStub from './views/Search/Stub.svelte';
+  import ArtistStub from './views/Artist/Stub.svelte';
+  import DiscoverStub from './views/Discover/Stub.svelte';
+  import MyLibraryStub from './views/MyLibrary/Stub.svelte';
+  import LocalStub from './views/Local/Stub.svelte';
+  import HistoryStub from './views/History/Stub.svelte';
+  import ToolsStub from './views/Tools/Stub.svelte';
   import { downloads } from './views/Downloads/store';
   import { finished, sponsorWorthy } from './lib/downloads';
   import { views, loadView, viewFor, preloadViews } from './lib/views';
@@ -105,6 +113,13 @@
           <div class="page">
             {#if !inApp || $route.name === 'start'}{#if $views.start}{@const Start = $views.start}<Start ondone={refresh} />{/if}
             {:else if $route.name === 'download'}<Downloads />
+            {:else if $route.name === 'search'}<SearchStub />
+            {:else if $route.name === 'artist'}<ArtistStub />
+            {:else if $route.name === 'discover'}<DiscoverStub />
+            {:else if $route.name === 'mylibrary'}<MyLibraryStub />
+            {:else if $route.name === 'local'}<LocalStub />
+            {:else if $route.name === 'history'}<HistoryStub />
+            {:else if $route.name === 'tools'}<ToolsStub />
             {:else if $route.name === 'settings'}{#if $views.settings}{@const Settings = $views.settings}<Settings area={$route.id} onsignout={leave} />{/if}
             {/if}
           </div>
