@@ -31,6 +31,14 @@ type Track struct {
 	PlaylistOwner         string
 	PlaylistPosition      int    // from 1, in the playlist's own order
 	Kind                  string // "track", "album" or "playlist": what was loaded
+
+	Podcast *Episode // set for a podcast episode only
+}
+
+// Episode is what a podcast download needs beyond the Track fields.
+type Episode struct {
+	AudioURL, GUID, ShowName, Publisher, SpotifyID string
+	Encrypted                                      bool // Spotify-hosted MP4 that ffmpeg must decrypt
 }
 
 // stampRelease fills the fields every loader shares: the kind, the playlist

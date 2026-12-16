@@ -17,7 +17,8 @@ func tableDefaults(lib string) Settings {
 		LibraryMode: "smart_dedup", PlaylistStorageMode: "playlist_folder", PlaylistRenumber: true, PlaylistPruneOrphans: "ask",
 		DisabledTags: []string{}, WriteAntraTags: true, DateFormat: "iso", WriteID3v1: true, EmbeddedArtworkSize: 1000,
 		JPEGImageQuality: 90, LocalArtworkFormat: "jpg", CoverImageTemplate: "cover", ArtistImageTemplate: "folder",
-		FetchLyrics: true, VerifyAudio: true, VerifyAudioThreshold: 0.35, PostCommandMode: "track", PostCommandTimeout: 30}
+		FetchLyrics: true, VerifyAudio: true, VerifyAudioThreshold: 0.35, PostCommandMode: "track", PostCommandTimeout: 30,
+		DisabledSources: []string{}, AutoSyncHour: 3, AutoSyncDays: 127, AppleStorefront: "us"}
 }
 
 func TestSettingsDefaultsAndOldFile(t *testing.T) {

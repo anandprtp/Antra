@@ -32,6 +32,13 @@ const (
 	Album       Kind = "album"
 	Playlist    Kind = "playlist"
 	Unsupported Kind = "unsupported"
+
+	Artist          Kind = "artist"
+	Liked           Kind = "liked"            // Spotify Liked Songs (ID "tracks")
+	LibrarySongs    Kind = "library_songs"    // Apple Music library songs (ID "songs")
+	LibraryPlaylist Kind = "library_playlist" // Apple Music library playlist (ID p.…)
+	Show            Kind = "show"             // podcast show
+	Episode         Kind = "episode"          // podcast episode
 )
 
 // Link is one parsed pasted link. A short link has an empty Kind and ID until Resolve.
@@ -42,6 +49,7 @@ type Link struct {
 	ID      string
 	Region  string
 	Note    string
+	Parent  string // Apple Podcasts episode: the show id (iTunes lookup needs it)
 }
 
 const (
@@ -59,6 +67,8 @@ var (
 	reCC     = regexp.MustCompile(`^[a-z]{2}$`)
 	reLang   = regexp.MustCompile(`^[a-z]{2}(-[a-z]{2})?$`)
 	reYT     = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	reLibPl  = regexp.MustCompile(`^p\.[A-Za-z0-9]+$`)
+	rePodID  = regexp.MustCompile(`^id([0-9]+)$`)
 )
 
 var amazonTLDs = map[string]bool{"com": true, "co.uk": true, "de": true, "fr": true, "it": true, "es": true,
@@ -129,6 +139,9 @@ func Parse(raw string) (Link, error) {
 	if rest, ok := strings.CutPrefix(raw, "spotify:"); ok {
 		return parseSpotifyURI(raw, rest)
 	}
+	if rest, ok := strings.CutPrefix(raw, "apple-music://library/"); ok {
+		return parseAppleLibrary(raw, strings.Split(rest, "/"))
+	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return Link{}, fmt.Errorf("not a link: %q", raw)
@@ -146,6 +159,8 @@ func Parse(raw string) (Link, error) {
 		return parseSpotify(raw, segs)
 	case hostIs(Apple, h):
 		return parseApple(raw, segs, u.Query())
+	case h == "podcasts.apple.com":
+		return parseApplePodcast(raw, segs, u.Query())
 	case hostIs(Amazon, h):
 		return parseAmazon(raw, amazonRegion(h), segs, u.Query())
 	case hostIs(Tidal, h):
@@ -183,9 +198,11 @@ func parseSpotifyURI(raw, rest string) (Link, error) {
 			}
 			return Link{Raw: raw, Service: Spotify, Kind: k, ID: p[1]}, nil
 		}
-		switch p[0] {
-		case "artist", "show", "episode":
-			return unsupported(raw, Spotify, p[0]+" links"), nil
+		if k := spotifyExtra[p[0]]; k != "" {
+			if !reAlnum.MatchString(p[1]) {
+				return Link{}, errors.New("missing or bad Spotify id")
+			}
+			return Link{Raw: raw, Service: Spotify, Kind: k, ID: p[1]}, nil
 		}
 	}
 	return Link{}, errors.New("unrecognised Spotify URI")
@@ -199,11 +216,16 @@ func parseSpotify(raw string, segs []string) (Link, error) {
 	if len(segs) == 0 {
 		return Link{}, errors.New("no Spotify path")
 	}
-	switch segs[0] {
-	case "artist", "show", "episode", "collection":
-		return unsupported(raw, Spotify, segs[0]+" links"), nil
+	if segs[0] == "collection" {
+		if len(segs) == 2 && segs[1] == "tracks" {
+			return Link{Raw: raw, Service: Spotify, Kind: Liked, ID: "tracks", Region: region}, nil
+		}
+		return unsupported(raw, Spotify, "collection links"), nil
 	}
 	k := kindOf(segs[0])
+	if k == "" {
+		k = spotifyExtra[segs[0]]
+	}
 	if k == "" {
 		return Link{}, errors.New("unrecognised Spotify link")
 	}
@@ -224,8 +246,13 @@ func parseApple(raw string, segs []string, q url.Values) (Link, error) {
 	last := segs[len(segs)-1]
 	switch segs[0] {
 	case "library":
-		return unsupported(raw, Apple, "library links"), nil
-	case "artist", "station", "music-video", "show", "podcast":
+		return parseAppleLibrary(raw, segs[1:])
+	case "artist":
+		if len(segs) < 2 || !reNum.MatchString(last) {
+			return Link{}, errors.New("missing or bad Apple artist id")
+		}
+		return Link{Raw: raw, Service: Apple, Kind: Artist, ID: last, Region: region}, nil
+	case "station", "music-video", "show", "podcast":
 		return unsupported(raw, Apple, segs[0]+" links"), nil
 	case "album":
 		if i := q.Get("i"); i != "" {
@@ -250,6 +277,43 @@ func parseApple(raw string, segs []string, q url.Values) (Link, error) {
 		return Link{Raw: raw, Service: Apple, Kind: Playlist, ID: last, Region: region}, nil
 	}
 	return Link{}, errors.New("unrecognised Apple Music link")
+}
+
+var spotifyExtra = map[string]Kind{"artist": Artist, "show": Show, "episode": Episode}
+
+// parseAppleLibrary reads the part after "library/": songs, or playlist/<p.id>.
+func parseAppleLibrary(raw string, segs []string) (Link, error) {
+	switch {
+	case len(segs) == 1 && segs[0] == "songs":
+		return Link{Raw: raw, Service: Apple, Kind: LibrarySongs, ID: "songs"}, nil
+	case len(segs) == 2 && segs[0] == "playlist" && reLibPl.MatchString(segs[1]):
+		return Link{Raw: raw, Service: Apple, Kind: LibraryPlaylist, ID: segs[1]}, nil
+	case len(segs) == 2 && segs[0] == "playlist":
+		return Link{}, errors.New("missing or bad Apple library playlist id")
+	}
+	return unsupported(raw, Apple, "library links"), nil
+}
+
+// parseApplePodcast reads podcasts.apple.com/<cc>/podcast/<slug>/id<n>[?i=<episode>].
+func parseApplePodcast(raw string, segs []string, q url.Values) (Link, error) {
+	region := ""
+	if len(segs) > 0 && reCC.MatchString(segs[0]) {
+		region, segs = segs[0], segs[1:]
+	}
+	if len(segs) < 2 || segs[0] != "podcast" {
+		return Link{}, errors.New("unrecognised Apple Podcasts link")
+	}
+	m := rePodID.FindStringSubmatch(segs[len(segs)-1])
+	if m == nil {
+		return Link{}, errors.New("missing or bad Apple Podcasts id")
+	}
+	if i := q.Get("i"); i != "" {
+		if !reNum.MatchString(i) {
+			return Link{}, errors.New("bad Apple Podcasts episode id")
+		}
+		return Link{Raw: raw, Service: Apple, Kind: Episode, ID: i, Parent: m[1], Region: region}, nil
+	}
+	return Link{Raw: raw, Service: Apple, Kind: Show, ID: m[1], Region: region}, nil
 }
 
 func parseAmazon(raw, region string, segs []string, q url.Values) (Link, error) {

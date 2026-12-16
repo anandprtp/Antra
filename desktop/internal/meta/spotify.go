@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha1"
 	"encoding/base32"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,7 +30,11 @@ const (
 	spotifyWeb      = "https://open.spotify.com"
 	spotifyAPI      = "https://api-partner.spotify.com"
 	spotifySPClient = "https://spclient.wg.spotify.com"
-	spotifyUA       = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36"
+	spotifyCTHost   = "https://clienttoken.spotify.com"
+	// spotifyClientVersion is the web player version sent for a client token
+	// (Python _CLIENT_VERSION_FALLBACK). shortcut: not scraped from the page; scrape it if clienttoken starts refusing it.
+	spotifyClientVersion = "1.2.87.311.g2db0c2c4"
+	spotifyUA            = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36"
 
 	// The web player's own TOTP secret (base32) and version, as the public
 	// Antra app uses them for open.spotify.com/api/token. SHA-1, 6 digits, 30 s.
@@ -40,29 +47,57 @@ const (
 )
 
 // spotifyHashes are the persisted-query hashes from the web player bundle
-// (read 2026-12-05). A rotation is healed from the live bundle at run time.
+// (read 2026-12-05) and its lazy chunks (public Python spotify_anon.py,
+// spotify_library.py, podcast.py). A rotation is healed at run time.
 var spotifyHashes = map[string]string{
-	"getAlbum":      "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f",
-	"getTrack":      "e7b1bf4e95cb3d733d48b442f93006e9712fd504e8b88d7a82e6e3bac9306a6b",
-	"fetchPlaylist": "9d10e82a075b6d371a5a8161fc8b1b802ca55971d52bb79d127a0251a432c57e",
+	"getAlbum":                  "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f",
+	"getTrack":                  "e7b1bf4e95cb3d733d48b442f93006e9712fd504e8b88d7a82e6e3bac9306a6b",
+	"fetchPlaylist":             "9d10e82a075b6d371a5a8161fc8b1b802ca55971d52bb79d127a0251a432c57e",
+	"searchDesktop":             "eef7cc54888d91bdd6802623477873caa3948ae173a0c34fd86827b267e94c03",
+	"queryArtistDiscographyAll": "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599",
+	"queryArtistOverview":       "1ac33ddab5d39a3a9c27802774e6d78b9405cc188c6f75aed007df2a32737c72",
+	"libraryV3":                 "973e511ca44261fda7eebac8b653155e7caee3675abb4fb110cc1b8c78b091c3",
+	"fetchLibraryTracks":        "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240",
+	"getEpisodeOrChapter":       "8a62dbdeb7bd79605d7d68b01bcdf83f08bc6c6287ee1665ba012c748a4cf1f3",
+	"queryPodcastEpisodes":      "8e2826c5993383566cc08bf9f5d3301b69513c3f6acb8d706286855e57bf44b2",
+}
+
+// spotifyChunks are the lazy web player chunks that hold the search and artist queries.
+var spotifyChunks = []string{"xpui-routes-search", "xpui-routes-artist"}
+
+// ErrSpotifyCookie: the sp_dc cookie did not sign in (expired, signed out or wrong).
+var ErrSpotifyCookie = errors.New("spotify: the sp_dc cookie is not signed in")
+
+// QueryOpts picks the GraphQL endpoint. The user library ops run on pathfinder v1 with a client token.
+type QueryOpts struct {
+	V1          bool // /pathfinder/v1/query instead of v2
+	ClientToken bool // send a client-token header from clienttoken.spotify.com
 }
 
 var (
 	spotifyIDRe     = regexp.MustCompile(`^[A-Za-z0-9]{22}$`)
 	spotifyBundleRe = regexp.MustCompile(`src="([^"]*/web-player\.[0-9a-f]+\.js)"`)
 	spotifyOpRe     = regexp.MustCompile(`new [A-Za-z_$][\w$]*\.[A-Za-z_$][\w$]*\("([A-Za-z]\w*)","(?:query|mutation)","([0-9a-f]{64})"`)
+	spotifyChunkOp  = regexp.MustCompile(`"([A-Za-z]\w*)","(?:query|mutation)","([0-9a-f]{64})"`)
+	spotifyChunkNm  = regexp.MustCompile(`(\d+):"([^"]+)"`)
+	spotifyChunkHx  = regexp.MustCompile(`(\d+):"([0-9a-f]{8})"`)
 )
 
 // Spotify loads tracks, albums and playlists anonymously through the web
 // player's token and GraphQL, then fills ISRCs from spclient metadata.
 // Use one *Spotify for many loads: the token and healed hashes are cached on it.
+// One *Spotify per identity: SpDC set makes it the user's (never share it with
+// anonymous callers), empty makes it anonymous.
 type Spotify struct {
-	HTTP               *http.Client
-	Web, API, SPClient string // empty = the real sites
+	HTTP                                *http.Client
+	Web, API, SPClient, ClientTokenBase string // empty = the real sites
+	SpDC                                string // the user's sp_dc cookie; "" = anonymous
 
 	mu       sync.Mutex
 	token    string
 	tokenExp time.Time
+	clientID string            // from the token answer; the client token is asked for it
+	ctoken   string            // client token, dropped whenever the access token rotates
 	hashes   map[string]string // op -> hash read from the bundle
 
 	refreshMu sync.Mutex
@@ -113,15 +148,27 @@ func (s *Spotify) accessToken(ctx context.Context, stale string) (string, error)
 		return s.token, nil
 	}
 	code := spotifyTOTP(time.Now())
-	q := url.Values{"reason": {"init"}, "productType": {"web-player"}, "totp": {code},
+	reason := "init"
+	hdr := http.Header{"User-Agent": {spotifyUA}, "Accept": {"application/json"}}
+	if s.SpDC != "" {
+		reason = "transport"
+		hdr.Set("Cookie", "sp_dc="+s.SpDC)
+		hdr.Set("App-Platform", "WebPlayer")
+		hdr.Set("Referer", spotifyWeb+"/")
+	}
+	q := url.Values{"reason": {reason}, "productType": {"web-player"}, "totp": {code},
 		"totpVer": {spotifyTOTPVersion}, "totpServer": {code}}
 	var v struct {
 		AccessToken string `json:"accessToken"`
 		ExpiresMs   int64  `json:"accessTokenExpirationTimestampMs"`
+		IsAnonymous bool   `json:"isAnonymous"`
+		ClientID    string `json:"clientId"`
 	}
-	hdr := http.Header{"User-Agent": {spotifyUA}, "Accept": {"application/json"}}
 	if err := getJSON(ctx, s.client(), orDefault(s.Web, spotifyWeb)+"/api/token?"+q.Encode(), hdr, &v); err != nil {
 		return "", fmt.Errorf("spotify: token: %w", err)
+	}
+	if s.SpDC != "" && v.IsAnonymous {
+		return "", ErrSpotifyCookie
 	}
 	if v.AccessToken == "" {
 		return "", errors.New("spotify: no token in answer")
@@ -130,8 +177,39 @@ func (s *Spotify) accessToken(ctx context.Context, stale string) (string, error)
 	if v.ExpiresMs == 0 || exp.After(time.Now().Add(2*time.Hour)) {
 		exp = time.Now().Add(30 * time.Minute)
 	}
-	s.token, s.tokenExp = v.AccessToken, exp
+	s.token, s.tokenExp, s.clientID, s.ctoken = v.AccessToken, exp, v.ClientID, ""
 	return s.token, nil
+}
+
+// clientToken returns the cached client token, asking clienttoken.spotify.com for one when none is held.
+func (s *Spotify) clientToken(ctx context.Context) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.ctoken != "" {
+		return s.ctoken, nil
+	}
+	var dev [16]byte
+	rand.Read(dev[:])
+	body, _ := json.Marshal(map[string]any{"client_data": map[string]any{
+		"client_version": spotifyClientVersion, "client_id": s.clientID,
+		"js_sdk_data": map[string]any{"device_brand": "unknown", "device_model": "unknown", "os": "windows",
+			"os_version": "NT 10.0", "device_id": hex.EncodeToString(dev[:]), "device_type": "computer"}}})
+	hdr := http.Header{"Content-Type": {"application/json"}, "Accept": {"application/json"}, "User-Agent": {spotifyUA}}
+	st, b, err := fetch(ctx, s.client(), http.MethodPost, orDefault(s.ClientTokenBase, spotifyCTHost)+"/v1/clienttoken", hdr, body)
+	if err != nil {
+		return "", fmt.Errorf("spotify: client token: %w", err)
+	}
+	var v struct {
+		ResponseType string `json:"response_type"`
+		GrantedToken struct {
+			Token string `json:"token"`
+		} `json:"granted_token"`
+	}
+	if st != 200 || json.Unmarshal(b, &v) != nil || v.ResponseType != "RESPONSE_GRANTED_TOKEN_RESPONSE" || v.GrantedToken.Token == "" {
+		return "", fmt.Errorf("spotify: client token refused (HTTP %d)", st)
+	}
+	s.ctoken = v.GrantedToken.Token
+	return s.ctoken, nil
 }
 
 func (s *Spotify) hash(op string) string {
@@ -177,6 +255,22 @@ func (s *Spotify) bundleHash(ctx context.Context, op string) (string, error) {
 			found[string(m[1])] = string(m[2])
 		}
 	}
+	// Search and artist queries live in lazy chunks the main bundle maps by id.
+	for name, h := range spotifyChunkMap(js) {
+		cu, err := bu.Parse(name + "." + h + ".js") // beside the bundle
+		if err != nil {
+			continue
+		}
+		st, cj, err := fetch(ctx, c, http.MethodGet, cu.String(), hdr, nil)
+		if err != nil || st != 200 {
+			continue
+		}
+		for _, m := range spotifyChunkOp.FindAllSubmatch(cj, -1) {
+			if _, ok := found[string(m[1])]; !ok {
+				found[string(m[1])] = string(m[2])
+			}
+		}
+	}
 	s.mu.Lock()
 	if s.hashes == nil {
 		s.hashes = map[string]string{}
@@ -188,14 +282,49 @@ func (s *Spotify) bundleHash(ctx context.Context, op string) (string, error) {
 	return found[op], nil
 }
 
+// spotifyChunkMap reads the bundle's chunk-url function (`.u=e=>""+(({id:"name",...})[e]||e)+"."+({id:"hash8",...})[e]+".js"`)
+// and returns name -> hash for the chunks in spotifyChunks.
+func spotifyChunkMap(js []byte) map[string]string {
+	i := bytes.Index(js, []byte(`.u=e=>""+(({`))
+	if i < 0 {
+		return nil
+	}
+	seg := js[i:min(len(js), i+80000)]
+	names, hashes, ok := bytes.Cut(seg, []byte(`)[e]||e)+"."+(`))
+	if !ok {
+		return nil
+	}
+	hashes, _, _ = bytes.Cut(hashes, []byte("})"))
+	hx := map[string]string{}
+	for _, m := range spotifyChunkHx.FindAllSubmatch(hashes, -1) {
+		hx[string(m[1])] = string(m[2])
+	}
+	out := map[string]string{}
+	for _, m := range spotifyChunkNm.FindAllSubmatch(names, -1) {
+		if h := hx[string(m[1])]; h != "" && slices.Contains(spotifyChunks, string(m[2])) {
+			out[string(m[2])] = h
+		}
+	}
+	return out
+}
+
 func staleHash(st int, body []byte) bool {
 	return st == 412 || bytes.Contains(body, []byte("PersistedQueryNotFound")) || bytes.Contains(body, []byte("Invalid query hash"))
 }
 
-// query runs one persisted GraphQL query and decodes its data into out. A
-// stale hash is healed from the bundle once; a second refusal is an error.
 func (s *Spotify) query(ctx context.Context, op string, vars map[string]any, out any) error {
+	return s.Query(ctx, op, vars, out, QueryOpts{})
+}
+
+// Query runs one persisted GraphQL query and decodes its data into out. A
+// stale hash is healed from the bundle and its lazy chunks once; a second
+// refusal is an error. A refused sp_dc is ErrSpotifyCookie.
+func (s *Spotify) Query(ctx context.Context, op string, vars map[string]any, out any, o QueryOpts) error {
 	h, healed, retried401 := s.hash(op), false, false
+	path := "/pathfinder/v2/query"
+	if o.V1 {
+		path = "/pathfinder/v1/query"
+	}
 	var tok string
 	for {
 		var err error
@@ -207,7 +336,14 @@ func (s *Spotify) query(ctx context.Context, op string, vars map[string]any, out
 		hdr := http.Header{"Authorization": {"Bearer " + tok}, "Content-Type": {"application/json"},
 			"Accept": {"application/json"}, "App-Platform": {"WebPlayer"},
 			"Spotify-App-Version": {"1.0.0"}, "User-Agent": {spotifyUA}}
-		st, b, err := fetch(ctx, s.client(), http.MethodPost, orDefault(s.API, spotifyAPI)+"/pathfinder/v2/query", hdr, body)
+		if o.ClientToken {
+			ct, err := s.clientToken(ctx)
+			if err != nil {
+				return err
+			}
+			hdr.Set("client-token", ct)
+		}
+		st, b, err := fetch(ctx, s.client(), http.MethodPost, orDefault(s.API, spotifyAPI)+path, hdr, body)
 		if err != nil {
 			return fmt.Errorf("spotify: %w", err)
 		}
@@ -222,7 +358,7 @@ func (s *Spotify) query(ctx context.Context, op string, vars map[string]any, out
 			}
 			return nil
 		case st == 401 && !retried401:
-			retried401 = true // tok is passed back as stale: a fresh one is fetched
+			retried401 = true // tok is passed back as stale: a fresh one (and client token) is fetched
 			continue
 		case staleHash(st, b) && !healed:
 			healed = true
@@ -367,6 +503,9 @@ func (t spTrack) toTrack(album spAlbumRef) Track {
 // Load implements Loader.
 func (s *Spotify) Load(ctx context.Context, l links.Link) (Release, error) {
 	r, err := s.load(ctx, l)
+	if err == nil {
+		r.Link = l.Raw
+	}
 	return stampRelease(r, string(l.Kind)), err
 }
 

@@ -547,7 +547,7 @@ func TestNoLibraryPausesQueue(t *testing.T) {
 	}}
 	q, _ := open(t, s)
 	ended := 0
-	q.Finished = func(job.Summary) { ended++ }
+	q.Finished = func(Finished) { ended++ }
 	q.Add("A", "", "album", tracks("a", 2), true, nil)
 	q.Add("B", "", "album", tracks("b", 2), true, nil)
 	q.Wait()

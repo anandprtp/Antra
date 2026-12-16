@@ -67,7 +67,9 @@ type JobView struct {
 	ID        string       `json:"id"`
 	Name      string       `json:"name"`
 	Art       string       `json:"art"`
-	Kind      string       `json:"kind"`
+	Kind      string       `json:"kind"` // track, album, playlist, podcast, ...
+	Link      string       `json:"link"`
+	Origin    string       `json:"origin"` // "" (the user) or e.g. "autosync"
 	State     string       `json:"state"`
 	Counts    Counts       `json:"counts"`
 	Rows      []RowView    `json:"rows"`
@@ -109,6 +111,8 @@ type jobRec struct {
 	Name      string          `json:"name"`
 	Art       string          `json:"art"`
 	Kind      string          `json:"kind"`
+	Link      string          `json:"link,omitempty"`
+	Origin    string          `json:"origin,omitempty"`
 	State     string          `json:"state"`
 	Complete  bool            `json:"complete"`
 	Settings  json.RawMessage `json:"settings"`
@@ -126,13 +130,29 @@ type file struct {
 	Jobs    []*jobRec  `json:"jobs"`
 }
 
+// NewJob is one release to enqueue.
+type NewJob struct {
+	Name, Art, Kind, Link, Origin string
+	Tracks                        []meta.Track
+	Complete                      bool // the whole release (playlist renumber/prune may run)
+	Settings                      json.RawMessage
+}
+
+// Finished is what the Finished hook gets after a job's end is saved (history, C7-R11).
+type Finished struct {
+	JobID, Name, Art, Kind, Link, Origin string
+	Sources                              map[string]int // row Source -> count
+	FirstErr                             string         // the first failed row's error, in release order
+	Summary                              job.Summary
+}
+
 // Queue is safe for concurrent use.
 type Queue struct {
 	// RegisterOrphans stores the playlist orphan paths of a finished job and returns an
 	// opaque id for the UI; nil gives "".
 	RegisterOrphans func(paths []string) string
 	// Finished is called after a job's end is saved.
-	Finished func(job.Summary)
+	Finished func(Finished)
 	// NewSettings gives the current Settings for a retry job; nil reuses the original job's.
 	NewSettings func() json.RawMessage
 
@@ -282,11 +302,14 @@ func (q *Queue) Close() {
 
 // Add enqueues one job and starts it unless the queue is paused or busy.
 func (q *Queue) Add(name, art, kind string, tracks []meta.Track, complete bool, settings json.RawMessage) (string, error) {
-	return q.add(name, art, kind, tracks, complete, settings, nil, false)
+	return q.AddJob(NewJob{Name: name, Art: art, Kind: kind, Tracks: tracks, Complete: complete, Settings: settings})
 }
 
-func (q *Queue) add(name, art, kind string, tracks []meta.Track, complete bool, settings json.RawMessage, prior []job.Prior, lost bool) (string, error) {
-	if len(tracks) == 0 {
+// AddJob enqueues one job and starts it unless the queue is paused or busy.
+func (q *Queue) AddJob(n NewJob) (string, error) { return q.add(n, nil, false) }
+
+func (q *Queue) add(n NewJob, prior []job.Prior, lost bool) (string, error) {
+	if len(n.Tracks) == 0 {
 		return "", errors.New("no tracks selected")
 	}
 	q.mu.Lock()
@@ -295,8 +318,9 @@ func (q *Queue) add(name, art, kind string, tracks []meta.Track, complete bool, 
 	if ro {
 		return "", errors.New("the download list could not be read. Restart Antra and try again")
 	}
-	j := &jobRec{ID: newID(), Name: name, Art: art, Kind: kind, State: "queued", Complete: complete, Settings: settings, Prior: prior, Lost: lost}
-	for _, t := range tracks {
+	j := &jobRec{ID: newID(), Name: n.Name, Art: n.Art, Kind: n.Kind, Link: n.Link, Origin: n.Origin, State: "queued",
+		Complete: n.Complete, Settings: n.Settings, Prior: prior, Lost: lost}
+	for _, t := range n.Tracks {
 		j.Rows = append(j.Rows, &row{Track: t, State: "queued"})
 	}
 	q.mu.Lock()
@@ -401,9 +425,19 @@ func (q *Queue) loop() {
 		}
 		q.saveLocked()
 		done := q.Finished
+		fin := Finished{JobID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, Link: j.Link, Origin: j.Origin,
+			Sources: map[string]int{}, Summary: sum}
+		for _, r := range j.Rows {
+			if r.Source != "" {
+				fin.Sources[r.Source]++
+			}
+			if r.State == "failed" && fin.FirstErr == "" {
+				fin.FirstErr = r.Err
+			}
+		}
 		q.mu.Unlock()
 		if done != nil && len(w.Tracks) > 0 {
-			done(sum)
+			done(fin)
 		}
 	}
 }
@@ -447,7 +481,7 @@ func (q *Queue) Snapshot() Snapshot {
 	defer q.mu.Unlock()
 	s := Snapshot{Paused: q.f.Paused, Reason: q.f.Reason, ResetAt: q.f.ResetAt, Jobs: []JobView{}}
 	for _, j := range q.f.Jobs {
-		v := JobView{ID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, State: j.State, Summary: j.Summary, OrphanSet: j.OrphanSet, Rows: []RowView{}}
+		v := JobView{ID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, Link: j.Link, Origin: j.Origin, State: j.State, Summary: j.Summary, OrphanSet: j.OrphanSet, Rows: []RowView{}}
 		v.Counts.Total = len(j.Rows)
 		for i, r := range j.Rows {
 			switch r.State {
@@ -644,7 +678,8 @@ func restOf(j *jobRec) ([]job.Prior, bool) {
 }
 
 func (q *Queue) addRetry(src *jobRec, tracks []meta.Track, complete bool, prior []job.Prior) error {
-	_, err := q.add(src.Name, src.Art, src.Kind, tracks, complete, q.settingsFor(src), prior, src.Lost)
+	_, err := q.add(NewJob{Name: src.Name, Art: src.Art, Kind: src.Kind, Link: src.Link, Origin: src.Origin,
+		Tracks: tracks, Complete: complete, Settings: q.settingsFor(src)}, prior, src.Lost)
 	return err
 }
 
