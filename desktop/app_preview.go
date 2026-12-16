@@ -65,6 +65,18 @@ func (a *App) loaderFor(s links.Service) meta.Loader {
 	return a.loaders[s]
 }
 
+// loaderForLink picks the loader by kind first: artist links belong to Search (C7-R15),
+// My Library links to the user's own clients; everything else by service.
+func (a *App) loaderForLink(l links.Link) (meta.Loader, error) {
+	switch l.Kind {
+	case links.Artist:
+		return nil, errors.New("Open artists in Search")
+	case links.Liked, links.LibrarySongs, links.LibraryPlaylist:
+		return a.libraryLoader(l)
+	}
+	return a.loaderFor(l.Service), nil
+}
+
 func (a *App) deezer() *meta.Deezer {
 	if a.dz != nil {
 		return a.dz
@@ -152,7 +164,10 @@ func (a *App) loadLink(ctx context.Context, l links.Link, b *enrich.Budget, prog
 	if l.Service == links.Tidal { // no public token in the free app (C4 ruling)
 		return meta.Release{}, errors.New("TIDAL links are not available in the free app yet. Paste the same release from another service.")
 	}
-	ld := a.loaderFor(l.Service)
+	ld, err := a.loaderForLink(l)
+	if err != nil {
+		return meta.Release{}, err
+	}
 	if ld == nil {
 		return meta.Release{}, errors.New("this service is not available in the free app")
 	}
