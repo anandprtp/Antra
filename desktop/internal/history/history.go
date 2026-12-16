@@ -4,11 +4,14 @@ package history
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"sync"
 
 	"github.com/anandprtp/Antra/desktop/internal/fsutil"
 )
+
+var readFile = os.ReadFile // a seam for tests
 
 // Cap is the most entries kept (Known Issue "History is unbounded").
 const Cap = 500
@@ -31,24 +34,45 @@ type Entry struct {
 
 // Store is safe for concurrent use.
 type Store struct {
-	path string
-	mu   sync.Mutex
-	list []Entry
+	path    string
+	mu      sync.Mutex
+	list    []Entry
+	readErr error
 }
 
-// Open reads path. A corrupt file is kept as path+".corrupt" and the list starts empty;
-// an unreadable one (locked) is left alone and never overwritten until the next successful read.
+// Open reads path. A corrupt file is kept as path+".corrupt" and the list starts empty.
+// A read error (a lock, a sharing violation) is remembered: writes retry the read and are refused
+// until it works, so the real file is never replaced by an empty list.
 func Open(path string) *Store {
 	s := &Store{path: path}
-	b, err := os.ReadFile(path)
+	s.load()
+	return s
+}
+
+func (s *Store) load() {
+	b, err := readFile(s.path)
+	s.readErr = nil
 	if err != nil {
-		return s
+		if !errors.Is(err, os.ErrNotExist) {
+			s.readErr = err
+		}
+		return
 	}
 	if err := json.Unmarshal(b, &s.list); err != nil {
-		_ = os.Rename(path, path+".corrupt")
+		_ = os.Rename(s.path, s.path+".corrupt")
 		s.list = nil
 	}
-	return s
+}
+
+// readyLocked retries a failed read and says whether the store may write.
+func (s *Store) readyLocked() error {
+	if s.readErr != nil {
+		s.load()
+	}
+	if s.readErr != nil {
+		return fmt.Errorf("history.json could not be read: %w", s.readErr)
+	}
+	return nil
 }
 
 func (s *Store) saveLocked() error {
@@ -66,6 +90,9 @@ func (s *Store) saveLocked() error {
 func (s *Store) Add(e Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.readyLocked(); err != nil {
+		return err
+	}
 	if e.Sources == nil {
 		e.Sources = map[string]int{}
 	}
@@ -84,6 +111,7 @@ func (s *Store) List() []Entry {
 func (s *Store) Clear() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.readErr = nil // clearing is the user's wish; the old file goes
 	s.list = nil
 	if err := os.Remove(s.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -96,6 +124,9 @@ func (s *Store) Clear() error {
 func (s *Store) Import(old []Entry) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.readyLocked(); err != nil {
+		return 0, err
+	}
 	seen := map[[2]string]bool{}
 	for _, e := range s.list {
 		seen[[2]string{e.Date, e.Link}] = true

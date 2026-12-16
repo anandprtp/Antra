@@ -3,8 +3,10 @@ package autosync
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -221,5 +223,65 @@ func TestStoreRoundTrip(t *testing.T) {
 	s.Remove("u")
 	if len(OpenStore(p).List()) != 0 {
 		t.Fatal("remove")
+	}
+}
+
+func TestUntrackDuringRunNotResurrected(t *testing.T) {
+	e := newEnv(t)
+	e.st.Upsert(Tracked{URL: "u", LastTrackIDs: []string{"A"}, LastSyncTS: 5, SyncEnabled: true})
+	e.rel["u"] = rel("A", "B")
+	d := e.deps()
+	d.Load = func(_ context.Context, u string) (meta.Release, error) { e.st.Remove(u); return e.rel[u], nil }
+	Run(context.Background(), d)
+	if len(e.st.List()) != 0 || len(e.jobs) != 0 {
+		t.Fatalf("resurrected or enqueued: %+v %v", e.st.List(), e.jobs)
+	}
+}
+
+func TestToggleDuringRunWins(t *testing.T) {
+	e := newEnv(t)
+	e.st.Upsert(Tracked{URL: "u", LastTrackIDs: []string{"A"}, LastSyncTS: 5, SyncEnabled: true})
+	e.rel["u"] = rel("A", "B")
+	d := e.deps()
+	d.Load = func(_ context.Context, u string) (meta.Release, error) {
+		e.st.SetEnabled(u, false)
+		return e.rel[u], nil
+	}
+	Run(context.Background(), d)
+	if l := e.st.List(); len(l) != 1 || l[0].SyncEnabled || len(e.jobs) != 0 {
+		t.Fatalf("%+v %v", l, e.jobs)
+	}
+}
+
+func TestPartialLoadNeverShrinksIDs(t *testing.T) {
+	e := newEnv(t)
+	e.st.Upsert(Tracked{URL: "u", LastTrackIDs: []string{"A", "B", "C"}, LastSyncTS: 5, SyncEnabled: true})
+	e.rel["u"] = rel("A", "D") // partial page: B and C missing, D new
+	Run(context.Background(), e.deps())
+	if !reflect.DeepEqual(ids(t, e, "u"), []string{"A", "B", "C", "D"}) {
+		t.Fatalf("%v", ids(t, e, "u"))
+	}
+	e.rel["u"] = rel("A", "B", "C", "D")
+	Run(context.Background(), e.deps())
+	if len(e.jobs) != 1 {
+		t.Fatalf("full load re-queued old tracks: %d jobs", len(e.jobs))
+	}
+}
+
+func TestReadErrorNeverOverwritten(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "tracked.json")
+	os.WriteFile(p, []byte(`[{"url":"u","name":"n","last_track_ids":["A"],"last_sync_ts":1,"sync_enabled":true}]`), 0o600)
+	orig := readFile
+	readFile = func(string) ([]byte, error) { return nil, errors.New("sharing violation") }
+	s := OpenStore(p)
+	if err := s.Upsert(Tracked{URL: "x"}); err == nil {
+		t.Fatal("Upsert accepted while the file is unreadable")
+	}
+	readFile = orig
+	if b, _ := os.ReadFile(p); !strings.Contains(string(b), `"u"`) {
+		t.Fatalf("file replaced: %s", b)
+	}
+	if err := s.Upsert(Tracked{URL: "x"}); err != nil || len(s.List()) != 2 { // read works again: loads, then adds
+		t.Fatalf("no recovery: %v %v", err, s.List())
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -15,6 +16,8 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/anandprtp/Antra/desktop/internal/queue"
 )
+
+var readFile = os.ReadFile // a seam for tests
 
 // Tracked is one tracked playlist (the old config.json names, so an import is a copy).
 type Tracked struct {
@@ -56,19 +59,44 @@ func Due(now time.Time, st Schedule, last time.Time) bool {
 
 // Store is tracked.json.
 type Store struct {
-	path string
-	mu   sync.Mutex
-	list []Tracked
+	path    string
+	mu      sync.Mutex
+	list    []Tracked
+	readErr error
 }
 
 // OpenStore reads path; a corrupt file is kept as path+".corrupt" and the list starts empty.
+// A read error (a lock) is remembered: writes retry the read and are refused until it works,
+// so tracked.json (the dedupe state) is never replaced by an empty list.
 func OpenStore(path string) *Store {
 	s := &Store{path: path}
-	if b, err := os.ReadFile(path); err == nil && json.Unmarshal(b, &s.list) != nil {
-		_ = os.Rename(path, path+".corrupt")
+	s.load()
+	return s
+}
+
+func (s *Store) load() {
+	b, err := readFile(s.path)
+	s.readErr = nil
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			s.readErr = err
+		}
+		return
+	}
+	if json.Unmarshal(b, &s.list) != nil {
+		_ = os.Rename(s.path, s.path+".corrupt")
 		s.list = nil
 	}
-	return s
+}
+
+func (s *Store) readyLocked() error {
+	if s.readErr != nil {
+		s.load()
+	}
+	if s.readErr != nil {
+		return fmt.Errorf("tracked.json could not be read: %w", s.readErr)
+	}
+	return nil
 }
 
 func (s *Store) saveLocked() error {
@@ -94,6 +122,9 @@ func (s *Store) List() []Tracked {
 func (s *Store) Upsert(t Tracked) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.readyLocked(); err != nil {
+		return err
+	}
 	for i := range s.list {
 		if s.list[i].URL == t.URL {
 			s.list[i] = t
@@ -107,6 +138,9 @@ func (s *Store) Upsert(t Tracked) error {
 func (s *Store) Remove(url string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.readyLocked(); err != nil {
+		return err
+	}
 	for i := range s.list {
 		if s.list[i].URL == url {
 			s.list = append(s.list[:i], s.list[i+1:]...)
@@ -116,10 +150,41 @@ func (s *Store) Remove(url string) error {
 	return nil
 }
 
+// Update applies fn to the entry now stored for url (read under the lock) and saves it; false when
+// it is no longer tracked or the store cannot be written. Run uses it so a stale snapshot never
+// overwrites a toggle or brings back a removed playlist.
+func (s *Store) Update(url string, fn func(*Tracked)) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.readyLocked() != nil {
+		return false
+	}
+	for i := range s.list {
+		if s.list[i].URL == url {
+			fn(&s.list[i])
+			return s.saveLocked() == nil
+		}
+	}
+	return false
+}
+
+// Get returns a copy of the stored entry.
+func (s *Store) Get(url string) (Tracked, bool) {
+	for _, t := range s.List() {
+		if t.URL == url {
+			return t, true
+		}
+	}
+	return Tracked{}, false
+}
+
 // SetEnabled reports whether url is tracked.
 func (s *Store) SetEnabled(url string, on bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.readyLocked() != nil {
+		return false
+	}
 	for i := range s.list {
 		if s.list[i].URL == url {
 			s.list[i].SyncEnabled = on
@@ -195,19 +260,24 @@ func syncOne(d Deps, now func() time.Time, t *Tracked, rel meta.Release) (int, e
 		known[id] = true
 	}
 	baseline := len(t.LastTrackIDs) == 0 && t.LastSyncTS == 0
-	var current []string
-	seen := map[string]bool{}
+	// A partial load must not shrink the set (the next full load would re-queue the rest): keep
+	// the old ids and add the ones just seen.
+	merged := append([]string{}, t.LastTrackIDs...)
 	var fresh []meta.Track
 	for _, tr := range rel.Tracks {
 		id := Identity(tr)
-		if seen[id] {
+		if known[id] {
 			continue
 		}
-		seen[id] = true
-		current = append(current, id)
-		if !known[id] && !baseline {
+		known[id] = true
+		merged = append(merged, id)
+		if !baseline {
 			fresh = append(fresh, tr)
 		}
+	}
+	// The playlist may have been untracked or switched off while it loaded: the stored entry decides.
+	if cur, ok := d.Store.Get(t.URL); !ok || !cur.SyncEnabled {
+		return 0, errors.New("no longer tracked, skipped")
 	}
 	if len(fresh) > 0 {
 		n := rel.Title
@@ -219,12 +289,15 @@ func syncOne(d Deps, now func() time.Time, t *Tracked, rel meta.Release) (int, e
 			return 0, err
 		}
 	}
-	t.LastTrackIDs, t.LastSyncTS = current, now().Unix()
-	if rel.Title != "" {
-		t.Name = rel.Title
-	}
-	if err := d.Store.Upsert(*t); err != nil {
-		return len(fresh), errors.New("synced, but could not save the list: " + err.Error())
+	ts := now().Unix()
+	if !d.Store.Update(t.URL, func(c *Tracked) {
+		// only the sync state: the name and the enabled flag stay as the user left them
+		c.LastTrackIDs, c.LastSyncTS = merged, ts
+		if rel.Title != "" {
+			c.Name = rel.Title
+		}
+	}) {
+		return len(fresh), errors.New("synced, but could not save the list")
 	}
 	return len(fresh), nil
 }

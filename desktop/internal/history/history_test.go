@@ -78,3 +78,32 @@ func TestClear(t *testing.T) {
 		t.Fatal("second clear", err)
 	}
 }
+
+func TestReadErrorNeverOverwritten(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "history.json")
+	os.WriteFile(p, []byte(`[{"date":"d","url":"u","total":1,"downloaded":1,"failed":0,"skipped":0,"sources":{}}]`), 0o600)
+	orig := readFile
+	readFile = func(string) ([]byte, error) { return nil, fmt.Errorf("sharing violation") }
+	s := Open(p)
+	if err := s.Add(Entry{Date: "n", Link: "x"}); err == nil {
+		t.Fatal("Add accepted while the file is unreadable")
+	}
+	readFile = orig
+	if b, _ := os.ReadFile(p); len(b) == 0 || string(b)[:3] != `[{"` || !contains(string(b), `"u"`) {
+		t.Fatalf("file replaced: %s", b)
+	}
+	if err := s.Add(Entry{Date: "n", Link: "x"}); err != nil || len(s.List()) != 2 {
+		t.Fatalf("no recovery: %v %v", err, s.List())
+	}
+}
+
+func contains(s, sub string) bool {
+	return len(s) >= len(sub) && (func() bool {
+		for i := 0; i+len(sub) <= len(s); i++ {
+			if s[i:i+len(sub)] == sub {
+				return true
+			}
+		}
+		return false
+	})()
+}
