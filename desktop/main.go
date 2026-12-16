@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"github.com/anandprtp/Antra/desktop/internal/applog"
+	"github.com/anandprtp/Antra/desktop/internal/locallib"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -29,9 +30,11 @@ func main() {
 		Frameless: frameless(runtime.GOOS),
 		Mac:       &mac.Options{TitleBar: mac.TitleBarHiddenInset()}, // macOS keeps its traffic lights over the strip
 		AssetServer: &assetserver.Options{
-			Assets: assets,
+			Assets:  assets,
+			Handler: locallib.Media(app.localRoot), // /local/a/<id>, /local/i/<id>
 		},
-		OnStartup:  app.startup,
+		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
+		OnStartup:   func(ctx context.Context) { app.startup(ctx); registerFileDrop(ctx) },
 		OnShutdown: func(context.Context) { app.closeQueue() },
 		Bind:       []interface{}{app},
 	})
