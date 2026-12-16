@@ -37,8 +37,8 @@ ok('app rows live in Appearance', appRows.every((r) => r.area === 'appearance'))
 ok('no app row shadows a Go key', !appRows.some((r) => goKeys.includes(r.key)));
 
 const AREAS = C.AREAS.map((a) => a.id);
-ok('areas as briefed', same(AREAS, ['download', 'files', 'playlists', 'tags', 'lyrics', 'after', 'appearance', 'account', 'about']));
-const KINDS = ['switch', 'segmented', 'select', 'number', 'text', 'template', 'path', 'app'];
+ok('areas as briefed', same(AREAS, ['download', 'sources', 'files', 'playlists', 'tags', 'lyrics', 'after', 'appearance', 'account', 'about']));
+const KINDS = ['switch', 'segmented', 'select', 'number', 'text', 'template', 'path', 'app', 'multiselect', 'time', 'days'];
 for (const r of rows) ok(`${r.key}: area, label, kind`, AREAS.includes(r.area) && typeof r.label === 'string' && r.label.trim() !== '' && KINDS.includes(r.kind), r);
 
 // allowed values: every oneOf(...) list in app_download.go and naming.go, minus aliases normalize maps away
@@ -61,7 +61,10 @@ for (const [key, vals] of Object.entries(allowed)) {
   const r = goRows.find((x) => x.key === key);
   ok(`${key}: values are exactly what normalize keeps`, r && Array.isArray(r.values) && same(r.values, vals), { row: r && r.values, go: vals });
 }
-for (const r of goRows) if (r.kind === 'segmented' || r.kind === 'select') ok(`${r.key}: a choice row has Go's list`, key_in(allowed, r.key));
+// C7 Task 1 keys: one row each in area sources, with the kind the plan names (their Go side lands in Task 1)
+const SRC = { disabled_sources: 'multiselect', auto_sync_enabled: 'switch', auto_sync_hour: 'time', auto_sync_minute: 'time', auto_sync_days: 'days', apple_storefront: 'select' };
+for (const [k, kind] of Object.entries(SRC)) { const rs = rows.filter((r) => r.key === k); ok(`${k}: one catalog row, area sources, kind ${kind}`, rs.length === 1 && rs[0].area === 'sources' && rs[0].kind === kind, rs); }
+for (const r of goRows) if ((r.kind === 'segmented' || r.kind === 'select') && r.key !== 'apple_storefront') ok(`${r.key}: a choice row has Go's list`, key_in(allowed, r.key));
 function key_in(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 for (const k of Object.keys(allowed)) { const r = goRows.find((x) => x.key === k); ok(`${k}: a Go choice is a switch, select or segmented row, never text`, r && ['switch', 'select', 'segmented'].includes(r.kind), r && r.kind); }
 ok('segmented rows have 2-4 values', goRows.filter((r) => r.kind === 'segmented').every((r) => r.values.length >= 2 && r.values.length <= 4));

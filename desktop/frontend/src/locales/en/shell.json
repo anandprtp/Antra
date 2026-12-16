@@ -9,7 +9,13 @@
     "download": "Download",
     "settings": "Settings",
     "fold": "Show icons only",
-    "unfold": "Show the full sidebar"
+    "unfold": "Show the full sidebar",
+    "search": "Search",
+    "discover": "Discover",
+    "mylibrary": "My Library",
+    "local": "Downloaded Music",
+    "history": "History",
+    "tools": "Tools"
   },
   "running_one": "{count} downloading",
   "running_other": "{count} downloading",
@@ -27,5 +33,6 @@
     "slow": "Download service is slow right now",
     "down": "Download service is not answering",
     "unknown": "Download service status not known yet"
-  }
+  },
+  "coming": "This screen is on its way."
 }

@@ -2,10 +2,10 @@
 // but it is mirrored into location.hash so a screen can be opened (and screenshotted) directly. The Settings area is `id`.
 import { writable, get } from 'svelte/store';
 
-export type RName = 'download' | 'settings' | 'start';
+export type RName = 'download' | 'settings' | 'start' | 'search' | 'artist' | 'discover' | 'mylibrary' | 'local' | 'history' | 'tools';
 export interface Route { name: RName; id?: string }
 
-const KNOWN: RName[] = ['download', 'settings', 'start'];
+const KNOWN: RName[] = ['download', 'settings', 'start', 'search', 'artist', 'discover', 'mylibrary', 'local', 'history', 'tools'];
 
 export function parseHash(h: string): Route {
   const [name, id, ...rest] = decodeURIComponent(h.replace(/^#\/?/, '')).split('/');

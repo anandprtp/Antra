@@ -19,7 +19,7 @@ function checks(src) {
   const c = [];
   const ok = (name, v) => c.push([name, !!v]);
   const all = walk(path.join(__dirname, 'src')).map((p) => [path.relative(__dirname, p).split(path.sep).join('/'), fs.readFileSync(p, 'utf8')]);
-  ok('old views gone', !/SignIn|UsageChip|legacy\.css|Stub\.svelte/.test(src.app) && !all.some(([p]) => /Stub\.svelte$|SignIn\.svelte$|UsageChip|legacy\.css/.test(p)));
+  ok('old views gone', !/SignIn|UsageChip|legacy\.css/.test(src.app) && !all.some(([p]) => /(?<!views\/(Search|Artist|Discover|MyLibrary|Local|History|Tools)\/)Stub\.svelte$|SignIn\.svelte$|UsageChip|legacy\.css/.test(p)));
   ok('signed out or first run shows Get started', /const inApp = \$derived\(!!acct\?\.signedIn && !firstRun\)/.test(src.app) && /\{#if !inApp \|\| \$route\.name === 'start'\}/.test(src.app));
   ok('first run decided by needsFirstRun', /firstRun = needsFirstRun\(/.test(src.app));
   ok('Get started hands back to the shell', /<Start ondone=\{refresh\}/.test(src.app) && /ondone\(\)/.test(src.start));
