@@ -115,11 +115,13 @@ func Fetch(ctx context.Context, open Opener, partPath string, accept func(media.
 		return size, nil
 	}
 	buf := make([]byte, chunk)
+	opens := 0
 	for attempt := 0; attempt <= resumes; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
 		st, err := open(ctx, size)
+		opens++
 		var br *freelane.BadRangeError
 		if errors.As(err, &br) { // the part is as long as the file, or longer than it
 			if size > 0 && br.Size == size {
@@ -132,7 +134,7 @@ func Fetch(ctx context.Context, open Opener, partPath string, accept func(media.
 		}
 		if err != nil {
 			var le *freelane.LimitError
-			if attempt == 0 || ctx.Err() != nil || (errors.As(err, &le) && le.Kind != "rate_limited") {
+			if opens == 1 || ctx.Err() != nil || (errors.As(err, &le) && le.Kind != "rate_limited") {
 				return 0, err
 			}
 			// a resume right after a break: the server may not have freed the stream slot yet
@@ -155,6 +157,7 @@ func Fetch(ctx context.Context, open Opener, partPath string, accept func(media.
 				return 0, err
 			}
 		}
+		opened := size
 		total := st.Total // the whole file's size (Content-Range's, for a 206), -1 if unknown
 		for {
 			n, rerr := st.Body.Read(buf)
@@ -179,6 +182,12 @@ func Fetch(ctx context.Context, open Opener, partPath string, accept func(media.
 				st.Body.Close() // freed before the next open, or the slot answers rate_limited
 				if rerr == io.EOF && (total < 0 || size == total) {
 					return finish()
+				}
+				if rerr == io.EOF && size > opened && size < total {
+					// a clean end short of the file: the source serves it in pieces (Amazon /api/audio
+					// answers one fragment per request); fetch the next piece without using a resume
+					attempt--
+					break
 				}
 				if err := ctx.Err(); err != nil {
 					return 0, err

@@ -219,6 +219,17 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		return Result{}, err
 	}
 	part := target + ".part"
+	defer func() { // the Log window shows what each source answered (applog redacts secrets)
+		name := t.Artist + " - " + t.Title
+		for _, d := range res.Debug {
+			log.Printf("%s: %s", name, d)
+		}
+		if err != nil {
+			log.Printf("%s: failed: %v", name, err)
+		} else if res.Path != "" {
+			log.Printf("%s: saved from %s (%s)", name, res.Source, res.Format)
+		}
+	}()
 	defer func() { // a failed track leaves no empty folders; a kept .part keeps its folder
 		if err != nil {
 			if _, serr := os.Stat(part); os.IsNotExist(serr) {

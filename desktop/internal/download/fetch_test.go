@@ -44,6 +44,7 @@ type fake struct {
 	froms       []int64
 	open        int
 	overlap     bool // an open happened while a body was still open
+	piece       int  // >0: each open answers at most this many bytes and ends cleanly (a 206 piece)
 }
 
 func (f *fake) opener(_ context.Context, from int64) (*freelane.Stream, error) {
@@ -60,6 +61,9 @@ func (f *fake) opener(_ context.Context, from int64) (*freelane.Stream, error) {
 		start = 0
 	}
 	part := f.data[start:]
+	if f.piece > 0 && f.piece < len(part) {
+		part = part[:f.piece]
+	}
 	var r io.Reader = bytes.NewReader(part)
 	if i < len(f.breaks) && f.breaks[i] > 0 && f.breaks[i] < len(part) {
 		r = io.MultiReader(bytes.NewReader(part[:f.breaks[i]]), errReader{})
@@ -146,6 +150,17 @@ func TestFourBreaksShort(t *testing.T) {
 	f2 := &fake{data: d}
 	if _, err := Fetch(ctx, f2.opener, p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) || f2.froms[0] != 400<<10 {
 		t.Fatalf("later resume: %v %v", err, f2.froms)
+	}
+}
+
+// A source that answers one fragment per request (Amazon /api/audio) must finish: only opens
+// that add no bytes count against the resume limit.
+func TestManyProgressingPiecesFinish(t *testing.T) {
+	d := body(1300 << 10)
+	f := &fake{data: d, piece: 100 << 10}
+	p := part(t)
+	if _, err := Fetch(ctx, f.opener, p, onlyFLAC, nil); err != nil || sum(t, p) != sha256.Sum256(d) || len(f.froms) != 13 {
+		t.Fatalf("err %v opens %d", err, len(f.froms))
 	}
 }
 
