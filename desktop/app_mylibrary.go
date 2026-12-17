@@ -64,11 +64,14 @@ type mylibState struct {
 
 	login       BrowserLoginState
 	loginCancel context.CancelFunc
+	loginDone   chan struct{} // closed when the running capture has finished (browser killed, profile removed)
 
 	// Test seams; zero = the real thing.
 	spWeb, spAPI, spCT, spSPC string
 	apWeb, apAMP              string
 	findBrowsers              func() []browserlogin.Browser
+	launch                    func(string, []string) (browserlogin.Proc, error)
+	tempDir                   string
 	capture                   func(context.Context, browserlogin.Browser, browserlogin.Kind, browserlogin.Options) (browserlogin.Result, error)
 }
 
@@ -160,13 +163,11 @@ func (a *App) MyLibraryStatus() MyLibStatus {
 		st.mu.Unlock()
 		if !named { // once per session: the name is not stored
 			ctx, cancel := context.WithTimeout(a.context(), 15*time.Second)
-			n, err := mylib.Spotify{S: sp}.Name(ctx)
+			n, _ := mylib.Spotify{S: sp}.Name(ctx) // a failure is remembered too: no 15 s retry per call
 			cancel()
-			if err == nil {
-				st.mu.Lock()
-				st.spName, st.spNamed, name = n, true, n
-				st.mu.Unlock()
-			}
+			st.mu.Lock()
+			st.spName, st.spNamed, name = n, true, n
+			st.mu.Unlock()
 		}
 		s.Spotify = ConnState{Connected: true, Name: name}
 	}
@@ -229,11 +230,13 @@ func (a *App) connectApple(tok, dev string) ConnState {
 	if err := ap.Validate(ctx); err != nil {
 		return ConnState{Err: plain(err, tok, dev, strings.TrimPrefix(dev, "Bearer "))}
 	}
+	if dev != "" && dev != store.Get(secAppleDev) {
+		if err := store.Set(secAppleDev, dev); err != nil {
+			return ConnState{Err: "Could not save the Apple Music session: " + plain(err, dev, strings.TrimPrefix(dev, "Bearer "))}
+		}
+	}
 	if err := store.Set(secAppleUsr, tok); err != nil {
 		return ConnState{Err: "Could not save the token: " + plain(err, tok)}
-	}
-	if dev != "" && dev != store.Get(secAppleDev) {
-		store.Set(secAppleDev, dev)
 	}
 	return ConnState{Connected: true, Name: "Apple Music"}
 }
@@ -337,9 +340,10 @@ func (a *App) BrowserLoginStart(service string) BrowserLoginState {
 		capture = browserlogin.Capture
 	}
 	ctx, cancel := context.WithCancel(a.context())
-	st.loginCancel = cancel
+	st.loginCancel, st.loginDone = cancel, make(chan struct{})
 	st.login = BrowserLoginState{Service: service, Stage: "launching", Browser: bs[0].Label, Message: "Opening " + bs[0].Label + "…"}
-	go a.runBrowserLogin(ctx, cancel, service, kind, bs[0], capture)
+	go a.runBrowserLogin(ctx, cancel, st.loginDone, service, kind, bs[0], capture,
+		browserlogin.Options{Launch: st.launch, TempDir: st.tempDir})
 	return st.login
 }
 
@@ -350,18 +354,24 @@ func (a *App) setLogin(f func(*BrowserLoginState)) {
 	st.mu.Unlock()
 }
 
-func (a *App) runBrowserLogin(ctx context.Context, cancel context.CancelFunc, service string, kind browserlogin.Kind,
-	b browserlogin.Browser, capture func(context.Context, browserlogin.Browser, browserlogin.Kind, browserlogin.Options) (browserlogin.Result, error)) {
-	defer func() {
+func (a *App) runBrowserLogin(ctx context.Context, cancel context.CancelFunc, done chan struct{}, service string, kind browserlogin.Kind,
+	b browserlogin.Browser, capture func(context.Context, browserlogin.Browser, browserlogin.Kind, browserlogin.Options) (browserlogin.Result, error),
+	o browserlogin.Options) {
+	// The terminal state and the end of the run are published in one locked step, so a
+	// start right after a finished login always starts a new one.
+	finish := func(f func(*BrowserLoginState)) {
 		cancel()
 		st := a.ml()
 		st.mu.Lock()
+		f(&st.login)
 		st.loginCancel = nil
 		st.mu.Unlock()
-	}()
-	res, err := capture(ctx, b, kind, browserlogin.Options{OnStatus: func(s browserlogin.Status) {
+		close(done)
+	}
+	o.OnStatus = func(s browserlogin.Status) {
 		a.setLogin(func(l *BrowserLoginState) { l.Stage, l.Message = s.Stage, s.Message })
-	}})
+	}
+	res, err := capture(ctx, b, kind, o)
 	if err != nil {
 		stage := "failed"
 		if errors.Is(err, browserlogin.ErrCancelled) {
@@ -371,7 +381,7 @@ func (a *App) runBrowserLogin(ctx context.Context, cancel context.CancelFunc, se
 		if errors.Is(err, browserlogin.ErrNoBrowser) {
 			msg = noBrowser
 		}
-		a.setLogin(func(l *BrowserLoginState) { l.Stage, l.Message = stage, msg })
+		finish(func(l *BrowserLoginState) { l.Stage, l.Message = stage, msg })
 		return
 	}
 	a.setLogin(func(l *BrowserLoginState) { l.Stage, l.Message = "validating", "Checking your session…" })
@@ -387,7 +397,7 @@ func (a *App) runBrowserLogin(ctx context.Context, cancel context.CancelFunc, se
 			}
 		}
 	}
-	a.setLogin(func(l *BrowserLoginState) {
+	finish(func(l *BrowserLoginState) {
 		l.Conn = &c
 		if c.Connected {
 			l.Stage, l.Message = "done", "Connected."
@@ -395,6 +405,23 @@ func (a *App) runBrowserLogin(ctx context.Context, cancel context.CancelFunc, se
 			l.Stage, l.Message = "failed", c.Err
 		}
 	})
+}
+
+// stopBrowserLogin cancels a running browser login and waits (up to 5 s) until the browser
+// is killed and its temporary profile removed. For app shutdown (wired in OnShutdown by Task 13).
+func (a *App) stopBrowserLogin() {
+	st := a.ml()
+	st.mu.Lock()
+	cancel, done := st.loginCancel, st.loginDone
+	st.mu.Unlock()
+	if cancel == nil {
+		return
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+	}
 }
 
 // BrowserLoginStatus is polled by the dialog while it is open.

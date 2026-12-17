@@ -184,7 +184,7 @@ func TestLaunchArgs(t *testing.T) {
 	if a[len(a)-1] != spotifyLoginURL {
 		t.Fatalf("login URL not last: %q", a)
 	}
-	if !strings.Contains(strings.Join(a, " "), "--remote-allow-origins=http://127.0.0.1:"+port) {
+	if a[1] != "--remote-allow-origins=http://127.0.0.1:"+port {
 		t.Fatalf("no allow-origins for our own origin: %q", a)
 	}
 }

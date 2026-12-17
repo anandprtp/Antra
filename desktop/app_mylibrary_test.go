@@ -7,8 +7,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
+	fpath "path/filepath"
+	"runtime"
 	"strings"
+	"sync"
+	satomic "sync/atomic"
 	"testing"
 	"time"
 
@@ -97,10 +100,10 @@ func mlApp(t *testing.T, srv *httptest.Server) (*App, string) {
 
 func secretFiles(t *testing.T, dir string) map[string]string {
 	out := map[string]string{}
-	es, _ := filepath.Glob(filepath.Join(dir, "*.secret"))
+	es, _ := fpath.Glob(fpath.Join(dir, "*.secret"))
 	for _, p := range es {
 		b, _ := os.ReadFile(p)
-		out[filepath.Base(p)] = string(b)
+		out[fpath.Base(p)] = string(b)
 	}
 	return out
 }
@@ -171,7 +174,7 @@ func TestNoCredentialInBindings(t *testing.T) {
 	if f["spotify_sp_dc.secret"] != fakeSpDC || f["apple_user_token.secret"] != fakeAppTok {
 		t.Fatalf("secret files %v", f)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "settings.json")); strings.Contains(string(b), fakeSpDC) || strings.Contains(string(b), fakeAppTok) {
+	if b, _ := os.ReadFile(fpath.Join(dir, "settings.json")); strings.Contains(string(b), fakeSpDC) || strings.Contains(string(b), fakeAppTok) {
 		t.Fatal("credential in settings.json")
 	}
 	a.DisconnectSpotify()
@@ -286,5 +289,64 @@ func TestLibraryLinksRouting(t *testing.T) {
 	}
 	if l, _ := links.Parse("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"); func() bool { ld, err := a.loaderForLink(l); return err != nil || ld == nil }() {
 		t.Fatal("album routing broken")
+	}
+}
+
+type stopProc struct {
+	killed satomic.Bool
+	exit   chan struct{}
+	once   sync.Once
+}
+
+func (p *stopProc) Kill() error {
+	p.killed.Store(true)
+	p.once.Do(func() { close(p.exit) })
+	return nil
+}
+func (p *stopProc) Wait() error { <-p.exit; return nil }
+
+func TestStopBrowserLogin(t *testing.T) {
+	a, _ := mlApp(t, mlFake(t))
+	m := a.ml()
+	tmp := t.TempDir()
+	p := &stopProc{exit: make(chan struct{})}
+	launched := make(chan struct{})
+	m.findBrowsers = func() []browserlogin.Browser {
+		return []browserlogin.Browser{{Family: "chrome", Label: "Chrome", Path: "x"}}
+	}
+	m.launch = func(string, []string) (browserlogin.Proc, error) { close(launched); return p, nil }
+	m.tempDir = tmp
+	a.BrowserLoginStart("spotify")
+	select {
+	case <-launched:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the fake browser was never launched")
+	}
+	a.stopBrowserLogin()
+	if !p.killed.Load() {
+		t.Fatal("browser not killed on quit")
+	}
+	if es, _ := os.ReadDir(tmp); len(es) != 0 {
+		t.Fatalf("profile left on quit: %v", es)
+	}
+}
+
+func TestStartRightAfterFinish(t *testing.T) {
+	a, _ := mlApp(t, mlFake(t))
+	m := a.ml()
+	m.findBrowsers = func() []browserlogin.Browser { return []browserlogin.Browser{{Label: "Edge", Path: "x"}} }
+	m.capture = func(context.Context, browserlogin.Browser, browserlogin.Kind, browserlogin.Options) (browserlogin.Result, error) {
+		return browserlogin.Result{}, browserlogin.ErrTimeout
+	}
+	for i := 0; i < 300; i++ {
+		svc := []string{"spotify", "apple"}[i%2]
+		if s := a.BrowserLoginStart(svc); s.Service != svc {
+			t.Fatalf("round %d: start returned the old state %+v", i, s)
+		}
+		for end := time.Now().Add(5 * time.Second); a.BrowserLoginStatus().Stage != "failed"; runtime.Gosched() {
+			if time.Now().After(end) {
+				t.Fatalf("round %d never finished", i)
+			}
+		}
 	}
 }

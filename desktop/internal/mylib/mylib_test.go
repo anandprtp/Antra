@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
@@ -347,5 +348,17 @@ func TestSpotifyCredentialStaysOnItsHost(t *testing.T) {
 	s := Spotify{S: &meta.Spotify{SpDC: "AQfakecookie", Web: a.URL, API: a.URL, ClientTokenBase: a.URL, SPClient: a.URL}}
 	if _, err := s.Name(context.Background()); err == nil || hit.Load() != 0 {
 		t.Fatalf("redirect followed to another host: %v hits=%d", err, hit.Load())
+	}
+}
+
+func TestAppleDetailRedactsBeforeCut(t *testing.T) {
+	tok := "SECRETTOKENabcdefghijklmnopqrstuvwxyz"
+	body, _ := json.Marshal(map[string]any{"errors": []any{map[string]string{"title": strings.Repeat("é", 145), "detail": tok}}})
+	d := appleDetail(body, []string{tok})
+	if strings.Contains(d, tok[:6]) {
+		t.Fatalf("token prefix left: %q", d)
+	}
+	if !utf8.ValidString(d) || len(d) > 300 {
+		t.Fatalf("bad cut: %d bytes, valid=%v", len(d), utf8.ValidString(d))
 	}
 }

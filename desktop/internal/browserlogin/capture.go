@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -385,7 +387,11 @@ func freePort() (int, error) {
 // removeDir deletes the temporary profile, retrying for up to 5 s (Windows keeps it locked briefly).
 func removeDir(dir string) {
 	for end := time.Now().Add(5 * time.Second); ; {
-		if os.RemoveAll(dir) == nil || time.Now().After(end) {
+		if os.RemoveAll(dir) == nil {
+			return
+		}
+		if time.Now().After(end) {
+			log.Printf("browserlogin: could not remove the temporary browser profile %s", filepath.Base(dir))
 			return
 		}
 		time.Sleep(200 * time.Millisecond)

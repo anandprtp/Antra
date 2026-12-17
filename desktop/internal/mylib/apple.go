@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
@@ -244,13 +245,17 @@ func appleDetail(body []byte, creds []string) string {
 		parts = append(parts, strings.Trim(e.Title+": "+e.Detail, ": "))
 	}
 	s := strings.Join(parts, "; ")
-	if len(s) > 300 {
-		s = s[:300]
-	}
-	for _, c := range creds {
+	for _, c := range creds { // redact before the cut, so no token prefix survives it
 		if c = strings.TrimPrefix(c, "Bearer "); len(c) >= 4 {
 			s = strings.ReplaceAll(s, c, "[redacted]")
 		}
+	}
+	if len(s) > 300 {
+		n := 300
+		for n > 0 && !utf8.RuneStart(s[n]) {
+			n--
+		}
+		s = s[:n]
 	}
 	return s
 }
