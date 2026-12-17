@@ -215,7 +215,7 @@
 
 <style>
   .dl { max-width: 1080px; padding-top: 8px; }
-  .field { max-width: 760px; border-radius: 14px; background: var(--surface); padding: 10px 10px 8px 14px; }
+  .field { border-radius: 14px; background: var(--surface); padding: 10px 10px 8px 14px; }
   .field:focus-within { outline: 2px solid var(--light); outline-offset: 2px; }
   textarea { display: block; width: 100%; resize: vertical; min-height: 64px; background: transparent; border: 0; color: var(--ink); font: inherit; font-size: var(--fs-14); }
   textarea:focus, textarea:focus-visible { outline: none; box-shadow: none; }
@@ -223,11 +223,12 @@
   .pa { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
   .grow { flex: 1; }
   .msg { margin-top: 10px; }
-  .errs { margin: 10px 0 0; padding-left: 18px; color: var(--negative); max-width: 760px; }
+  .paste > :global(.ep) { margin-top: 16px; }
+  .errs { margin: 10px 0 0; padding-left: 18px; color: var(--negative); }
   .errs li { overflow-wrap: anywhere; }
   .lk { color: var(--ink-2); }
-  .junk { margin-top: 10px; max-width: 760px; overflow-wrap: anywhere; }
-  .banner { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 10px 10px 10px 16px; border-radius: 14px; background: var(--surface); color: var(--ink-2); max-width: 760px; }
+  .junk { margin-top: 10px; overflow-wrap: anywhere; }
+  .banner { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 10px 10px 10px 16px; border-radius: 14px; background: var(--surface); color: var(--ink-2); }
   .banner p { flex: 1; color: var(--ink); }
   .banner.warn :global(.icon) { color: var(--negative); }
   .banner .btn { height: 32px; }

@@ -66,7 +66,7 @@
   }
 </script>
 
-<Dialog bind:open wide={mode === 'paste'} title={t('mylibrary.connect_title', { name })} onclose={close}>
+<Dialog bind:open wide title={t('mylibrary.connect_title', { name })} onclose={close}>
   {#if mode === 'choose'}
     <p>{t(`mylibrary.connect_lead.${service}`)}</p>
     <div class="ways">

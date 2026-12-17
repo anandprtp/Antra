@@ -1,7 +1,7 @@
 // The command palette's logic (C6-R4): link detection, fuzzy ranking, the keyboard model, the command list, and the
 // small app-only preferences it edits (sound). Pure apart from localStorage and the two hand-over stores below.
 import { writable } from 'svelte/store';
-import type { SettingRow } from './settingsCatalog';
+import { AREAS, type SettingRow } from './settingsCatalog';
 import type { RName } from './route';
 import { FONTS } from './fonts';
 
@@ -153,7 +153,7 @@ export function buildCommands(a: Acts, L: (k: string, v?: Record<string, unknown
   add('log', 'app', L('palette.open_log'), () => a.event('open-log'), undefined, 'history');
   add('export', 'app', L('palette.export'), () => a.event('export'));
   if (signedIn) add('signout', 'app', L('palette.sign_out'), () => a.signOut());
-  for (const r of rows) add('set:' + r.key, 'setting', r.label, () => a.jump(r), r.area);
+  for (const r of rows) add('set:' + r.key, 'setting', r.label, () => a.jump(r), AREAS.find((x) => x.id === r.area)?.label ?? r.area);
   return out;
 }
 

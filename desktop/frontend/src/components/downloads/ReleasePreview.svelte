@@ -35,17 +35,19 @@
       <p class="t-12 ink-3">{head}</p>
       <h2 class="t-16" id="p-{release.ID}" title={release.Title}><bdi>{release.Title}</bdi></h2>
       {#if release.Artist}<p class="t-14 ink-2 by"><bdi>{release.Artist}</bdi></p>{/if}
-      <p class="t-12 ink-3 num">{t('downloads.preview.selected', { count, total: release.Tracks.length })} · {clock(total)}{release.Date ? ' · ' + release.Date : ''}</p>
+      {#if release.Tracks.length}<p class="t-12 ink-3 num">{t('downloads.preview.selected', { count, total: release.Tracks.length })} · {clock(total)}{release.Date ? ' · ' + release.Date : ''}</p>
+      {:else}<p class="t-14 warn" role="alert">{t('downloads.preview.empty')}</p>{/if}
       {#if release.Truncated}<p class="t-12 warn">{release.Note || t('downloads.preview.truncated')}</p>{/if}
     </div>
     <div class="fa">
       <button class="btn quiet" onclick={oncancel}>{t('downloads.preview.cancel')}</button>
-      <button class="btn primary" disabled={busy || count === 0} onclick={() => void go()}><Icon name="download" size={16} />{t('downloads.preview.download')}</button>
+      {#if release.Tracks.length}<button class="btn primary" disabled={busy || count === 0} onclick={() => void go()}><Icon name="download" size={16} />{t('downloads.preview.download')}</button>{/if}
     </div>
   </header>
+  {#if release.Tracks.length}
   <label class="all t-14"><input type="checkbox" checked={count === release.Tracks.length} indeterminate={count > 0 && count < release.Tracks.length}
     onchange={(e) => all(e.currentTarget.checked)} /> {t('downloads.preview.select_all')}</label>
-  <ol class="list">
+  <ol class="list scroll">
     {#each release.Tracks as x, i (x.RowID)}
       <li>
         <input type="checkbox" bind:checked={picked[x.RowID]} aria-label={t('downloads.preview.select', { title: x.Title })} />
@@ -62,10 +64,11 @@
       </li>
     {/each}
   </ol>
+  {/if}
 </section>
 
 <style>
-  .found { max-width: 760px; margin-top: 16px; padding: 12px 16px 12px 12px; border-radius: 14px; background: var(--surface);
+  .found { margin-top: 16px; padding: 12px 16px 12px 12px; border-radius: 14px; background: var(--surface);
     animation: rise var(--t-3, 320ms) var(--ease-out, ease) both; }
   .fh { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; align-items: center; }
   .fm { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
