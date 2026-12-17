@@ -25,7 +25,7 @@ function checks(src) {
   ok('another artist reloads the picker', /\{#key \$route\.id\}<Artist id=\{\$route\.id\} \/>\{\/key\}/.test(src.app));
   ok('the import prompt is mounted once, at start', (src.app.match(/<ImportPrompt auto ondone=\{refresh\} \/>/g) || []).length === 1 && all.filter(([, s]) => /<ImportPrompt auto/.test(s)).length === 1);
   ok('file drop registered with Wails (T11-A)', /OnFileDrop\(\(\) => \{\}, false\)/.test(src.app));
-  ok('a pasted artist link opens the artist route (C7-R15)', /const open = \(\) => go\('artist', artists\[0\]\)/.test(src.dl) && /!releases\.length && !linkErrors\.length\) \{ text = ''; open\(\);/.test(src.dl) && /r\.Releases \|\| r\.Junk \|\| r\.Errors \|\| r\.Artists/.test(src.dl));
+  ok('a pasted artist link opens the artist route (C7-R15)', /const p = artistPaste\(r\);/.test(src.dl) && /if \(p\.open\) \{[\s\S]*?go\('artist', id\);/.test(src.dl) && /r\.Releases \|\| r\.Junk \|\| r\.Errors \|\| r\.Artists/.test(src.dl));
   ok('a podcast previews in the episode picker', /\{#if r\.Kind === 'podcast'\}<EpisodePicker release=\{r\}/.test(src.dl));
   ok('signed out or first run shows Get started', /const inApp = \$derived\(!!acct\?\.signedIn && !firstRun\)/.test(src.app) && /\{#if !inApp \|\| \$route\.name === 'start'\}/.test(src.app));
   ok('first run decided by needsFirstRun', /firstRun = needsFirstRun\(/.test(src.app));
@@ -82,7 +82,7 @@ const sab = [
   ['app', '{#key $route.id}<Artist id={$route.id} />{/key}', '<Artist id={$route.id} />'],
   ['app', '<ImportPrompt auto ondone={refresh} />', ''],
   ['app', 'OnFileDrop(() => {}, false);', ''],
-  ['dl', "const open = () => go('artist', artists[0]);", 'const open = () => {};'],
+  ['dl', "      go('artist', id);", ''],
   ['dl', ' || r.Artists) show(r)', ') show(r)'],
   ['dl', "{#if r.Kind === 'podcast'}<EpisodePicker", "{#if false}<EpisodePicker"],
 ];

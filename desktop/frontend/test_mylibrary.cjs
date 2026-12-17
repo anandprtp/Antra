@@ -83,7 +83,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   ok('syncAdded: a new scheduled run counts its new tracks', M.syncAdded(run('t2', true, [{ Name: 'a', New: 3, Err: '' }, { Name: 'b', New: 2, Err: 'x' }]), 't1') === 3);
   ok('syncAdded: the same run is not counted twice', M.syncAdded(run('t2', true, [{ Name: 'a', New: 3, Err: '' }]), 't2') === 0);
   ok('syncAdded: Sync now is not toasted', M.syncAdded(run('t3', false, [{ Name: 'a', New: 3, Err: '' }]), 't2') === 0);
-  ok('shell polls AutoSyncStatus on the status cadence', M.SYNC_POLL_MS === 30_000 && /setInterval\(askSync, SYNC_POLL_MS\)/.test(R('src/App.svelte')) && /syncAdded\(r, seenAt\)/.test(R('src/App.svelte')));
+  ok('shell polls AutoSyncStatus on the status cadence', M.SYNC_POLL_MS === 30_000 && /setInterval\(askSync, SYNC_POLL_MS\)/.test(R('src/App.svelte')) && /syncAdded\(r, seenAt\)/.test(R('src/App.svelte')) && /const r = await AutoSyncScheduled\(\)/.test(R('src/App.svelte')));
   ok('login: no browser', M.loginErrKey({ Stage: 'failed', Browser: '', Message: 'raw' }) === 'no_browser');
   ok('login: cancelled', M.loginErrKey({ Stage: 'cancelled', Browser: 'Edge' }) === 'login_cancelled');
   ok('login: refused by the service', M.loginErrKey({ Stage: 'failed', Browser: 'Edge', Conn: { Connected: false, Err: 'nope' } }) === 'refused');

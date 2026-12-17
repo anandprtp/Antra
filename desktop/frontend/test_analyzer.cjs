@@ -144,6 +144,10 @@ ok('mono / 5.1', A.facts(rep({ channels: 1 })).find((x) => x.key === 'format').v
   ok('Go\'s Cancelled. reads as stopped', A.read(q4).items[0].state === 'cancelled', A.read(q4).items[0]);
   // export names and status copy
   ok('exportable items are done ones', A.exportable([{ state: 'done', report: rep() }, { state: 'error' }]).length === 1);
+  // Save all (T11-B, fix round 1): one folder per run, every PNG sent with that run's id, the run always ended
+  const view = fs.readFileSync(path.join(__dirname, 'src/components/analyzer/Analyzer.svelte'), 'utf8');
+  ok('Save all writes with its own run id', /run = await AnalyzerExportFolder\(\)/.test(view) && /SaveAnalyzerPNGInFolder\(run, i\.name, full\(i\)\)/.test(view));
+  ok('Save all always ends its run', /finally \{[^}]*AnalyzerExportDone\(run\)/.test(view));
   console.log(fail ? `analyzer: ${fail} of ${n} FAILED` : `analyzer: ${n}/${n} ok`);
   process.exit(fail ? 1 : 0);
 })();

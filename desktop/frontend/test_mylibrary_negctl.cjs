@@ -19,6 +19,7 @@ const MUT = [
   ['lib/mylibrary.ts', 'Sync now toasted too', '|| !r.Scheduled) return 0;', ') return 0;', ML],
   ['lib/mylibrary.ts', 'first answer toasts', 'seenAt === null || ', '', ML],
   ['App.svelte', 'shell never polls auto-sync', 'setInterval(askSync, SYNC_POLL_MS)', 'setInterval(() => {}, SYNC_POLL_MS)', ML],
+  ['App.svelte', 'toast reads the last run (a Sync now hides it)', 'await AutoSyncScheduled()', 'await AutoSyncStatus()', ML],
   ['lib/mylibrary.ts', 'cancelled reads as failed', "if (s.Stage === 'cancelled') return 'login_cancelled';", '', ML],
   ['lib/mylibrary.ts', 'skip code shown raw', "code === 'sign_in' ? 'skip_sign_in' : 'skip_other'", 'code', ML],
   ['components/mylibrary/ConnectDialog.svelte', 'login error shows Go text', "{error || t(`mylibrary.${loginErrKey(login)}`, { name })}", '{error || login.Message}', ML],

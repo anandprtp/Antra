@@ -54,13 +54,14 @@ var audioExt = map[string]bool{".flac": true, ".mp3": true, ".m4a": true, ".mp4"
 // toolsState holds the analyzer's id map and seams. It lives beside App (app.go
 // is not this task's file); the controller may move these into App at merge.
 type toolsState struct {
-	mu      sync.Mutex
-	files   map[string]string // id -> absolute path, issued by Go only
-	dropped []AnalyzerFile
-	exportDir string // Save all's folder, chosen by AnalyzerExportFolder
-	runs    map[int]context.CancelFunc
-	slots   chan struct{} // at most maxAnalyze decodes at once, whatever the UI fires
-	nextRun int
+	mu          sync.Mutex
+	files       map[string]string // id -> absolute path, issued by Go only
+	dropped     []AnalyzerFile
+	exports     map[string]string // Save all run id -> folder, chosen by AnalyzerExportFolder
+	exportOrder []string          // run ids, oldest first
+	runs        map[int]context.CancelFunc
+	slots       chan struct{} // at most maxAnalyze decodes at once, whatever the UI fires
+	nextRun     int
 
 	local     func(localID string) (string, error) // Downloaded Music id -> path (Task 4); nil = none yet
 	pickFiles func() ([]string, error)             // nil = the native dialog
@@ -309,26 +310,53 @@ func (a *App) SaveAnalyzerPNG(name, dataURL string) (string, error) {
 	return filepath.Base(p), nil
 }
 
-// AnalyzerExportFolder asks once for the folder "Save all" writes into; false when cancelled.
-// Go keeps the folder: the webview never holds its path.
-func (a *App) AnalyzerExportFolder() (bool, error) {
+// maxExportRuns bounds the open Save all runs; the oldest is forgotten past it.
+const maxExportRuns = 8
+
+// AnalyzerExportFolder asks once for the folder one "Save all" run writes into and returns that run's
+// opaque id ("" when cancelled). Go keeps the folder: the webview never holds its path, and overlapping
+// runs never share one. AnalyzerExportDone ends the run.
+func (a *App) AnalyzerExportFolder() (string, error) {
 	t := a.tools()
 	dir, err := a.pickDir(t, "Choose a folder for the spectrograms")
-	t.mu.Lock()
-	t.exportDir = dir
-	if err != nil {
-		t.exportDir = ""
+	if err != nil || dir == "" {
+		return "", err
 	}
-	t.mu.Unlock()
-	return err == nil && dir != "", err
+	id := newID()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.exports == nil {
+		t.exports = map[string]string{}
+	}
+	if len(t.exportOrder) >= maxExportRuns { // shortcut: a run abandoned without Done is dropped oldest first
+		delete(t.exports, t.exportOrder[0])
+		t.exportOrder = t.exportOrder[1:]
+	}
+	t.exports[id] = dir
+	t.exportOrder = append(t.exportOrder, id)
+	return id, nil
 }
 
-// SaveAnalyzerPNGInFolder writes one PNG into the folder AnalyzerExportFolder chose, never
-// overwriting a file already there (ruling T11-B: one data URL in flight at a time).
-func (a *App) SaveAnalyzerPNGInFolder(name, dataURL string) (bool, error) {
+// AnalyzerExportDone forgets a Save all run's folder.
+func (a *App) AnalyzerExportDone(run string) {
 	t := a.tools()
 	t.mu.Lock()
-	dir := t.exportDir
+	defer t.mu.Unlock()
+	delete(t.exports, run)
+	for i, id := range t.exportOrder {
+		if id == run {
+			t.exportOrder = append(t.exportOrder[:i:i], t.exportOrder[i+1:]...)
+			break
+		}
+	}
+}
+
+// SaveAnalyzerPNGInFolder writes one PNG into the folder of the given Save all run, never
+// overwriting a file already there (ruling T11-B: one data URL in flight at a time).
+func (a *App) SaveAnalyzerPNGInFolder(run, name, dataURL string) (bool, error) {
+	t := a.tools()
+	t.mu.Lock()
+	dir := t.exports[run]
 	t.mu.Unlock()
 	if dir == "" {
 		return false, errors.New("no folder chosen")

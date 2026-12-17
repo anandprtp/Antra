@@ -17,10 +17,11 @@ import (
 )
 
 type syncState struct {
-	mu       sync.Mutex
-	running  bool
-	lastFire time.Time
-	last     autosync.Result
+	mu        sync.Mutex
+	running   bool
+	lastFire  time.Time
+	last      autosync.Result
+	lastSched autosync.Result // the last scheduled run, kept apart so a Sync now cannot hide it from the toast
 }
 
 var (
@@ -171,6 +172,9 @@ func (a *App) runAutoSync(scheduled bool) autosync.Result {
 	}
 	ss.mu.Lock()
 	ss.running, ss.last = false, res
+	if scheduled {
+		ss.lastSched = res
+	}
 	ss.mu.Unlock()
 	return res
 }
@@ -184,6 +188,17 @@ func (a *App) AutoSyncStatus() autosync.Result {
 		return autosync.Result{Playlists: []autosync.PlaylistResult{}}
 	}
 	return ss.last
+}
+
+// AutoSyncScheduled is the last scheduled run's result (zero before the first); the shell toasts from it.
+func (a *App) AutoSyncScheduled() autosync.Result {
+	ss := a.syncState()
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	if ss.lastSched.Playlists == nil {
+		return autosync.Result{Playlists: []autosync.PlaylistResult{}}
+	}
+	return ss.lastSched
 }
 
 // autoSyncTick fires a run when now is a scheduled minute not already fired.

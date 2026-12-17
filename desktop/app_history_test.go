@@ -54,8 +54,13 @@ func TestAutoSyncTickFiresOnce(t *testing.T) {
 	if !r.a.AutoSyncStatus().Scheduled {
 		t.Fatal("scheduled run not marked")
 	}
+	sched := r.a.AutoSyncStatus()
 	if r.a.RunAutoSync().Scheduled || r.a.AutoSyncStatus().Scheduled {
 		t.Fatal("a manual run marked scheduled")
+	}
+	// a Sync now before the UI's next poll must not hide the scheduled run from the toast (fix round 1)
+	if got := r.a.AutoSyncScheduled(); !got.Scheduled || got.At != sched.At {
+		t.Fatalf("scheduled result lost after Sync now: %+v (want At %s)", got, sched.At)
 	}
 }
 

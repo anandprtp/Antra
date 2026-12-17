@@ -12,7 +12,7 @@
   import LogPanel from '../../components/downloads/LogPanel.svelte';
   import SummaryDialog from '../../components/downloads/SummaryDialog.svelte';
   import { downloads, unseen } from './store';
-  import { banner, finished, linkErrorCopy, createPace, createRates, nextSummary, pruneUnseen, deleteOutcome, queueErrorCopy } from '../../lib/downloads';
+  import { banner, finished, linkErrorCopy, artistPaste, createPace, createRates, nextSummary, pruneUnseen, deleteOutcome, queueErrorCopy } from '../../lib/downloads';
   import { pickLibrary, previewLinks, pickPlaylistFile, cancelPreview, onPreviewProgress, downloadSelection, type PreviewResult, type ReleaseView } from '../../lib/account';
   import { stopPreview } from '../../lib/player.svelte';
   import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans } from '../../lib/api';
@@ -45,12 +45,18 @@
     stopPreview();
     releases = r.Releases ?? []; junk = r.Junk ?? []; linkErrors = r.Errors ?? [];
     note = r.Cancelled ? t('downloads.paste.cancelled') : '';
-    // C7-R15: an artist link opens its discography picker; alone, it goes straight there
-    const artists = r.Artists ?? [];
-    if (!artists.length) return;
-    const open = () => go('artist', artists[0]);
-    if (!releases.length && !linkErrors.length) { text = ''; open(); if (artists.length > 1) toast(t('downloads.paste.artists_more', { count: artists.length - 1 })); }
-    else toast(t('downloads.paste.artist_found'), { action: { label: t('downloads.paste.artist_open'), run: open } });
+    // C7-R15: an artist link opens its discography picker; alone, it goes straight there and says what it did not open
+    const p = artistPaste(r);
+    if (!p) return;
+    if (p.open) {
+      const id = p.open;
+      if (!p.skipped) text = ''; // anything not opened stays in the box (and in the ignored-lines note) for later
+      go('artist', id);
+      if (p.skipped) toast(t('downloads.paste.artist_skipped', { count: p.skipped }));
+    } else {
+      const id = p.offer!;
+      toast(t('downloads.paste.artist_found', { count: p.count }), { action: { label: t('downloads.paste.artist_open'), run: () => go('artist', id) } });
+    }
   }
   async function load(f: () => Promise<PreviewResult>) {
     note = ''; progress = { Done: 0, Total: 0 }; loading = true;

@@ -18,7 +18,7 @@
   import History from './views/History/History.svelte';
   import Tools from './views/Tools/Tools.svelte';
   import ImportPrompt from './components/import/ImportPrompt.svelte';
-  import { AutoSyncStatus, OnFileDrop } from './lib/api';
+  import { AutoSyncScheduled, OnFileDrop } from './lib/api';
   import { syncAdded, SYNC_POLL_MS } from './lib/mylibrary';
   import { downloads } from './views/Downloads/store';
   import { finished, sponsorWorthy } from './lib/downloads';
@@ -89,7 +89,7 @@
     const askSync = async () => {
       if (document.visibilityState !== 'visible' || !inApp) return;
       try {
-        const r = await AutoSyncStatus();
+        const r = await AutoSyncScheduled(); // the last scheduled run only: a Sync now in between cannot hide it
         const n = syncAdded(r, seenAt);
         seenAt = r?.At ?? '';
         if (n) toast(t('shell.autosync_added', { count: n }), { action: { label: t('shell.autosync_view'), run: () => go('download') } });

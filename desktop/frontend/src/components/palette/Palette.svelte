@@ -40,7 +40,7 @@
     syncNow: () => void RunAutoSync().then((r) => {
       if (r?.Skipped) { toast(t('palette.sync_skipped')); return; }
       const n = syncAdded({ ...r, Scheduled: true }, ''); // the same count the scheduled toast uses
-      toast(n ? t('palette.sync_added', { count: n }) : t('palette.sync_none'), n ? { action: { label: t('shell.autosync_view'), run: () => go('download') } } : undefined);
+      toast(n ? t('shell.autosync_added', { count: n }) : t('palette.sync_none'), n ? { action: { label: t('shell.autosync_view'), run: () => go('download') } } : undefined);
     }, () => toast(t('palette.sync_failed'), { tone: 'error' })),
   };
   const cmds = buildCommands(acts, t, CATALOG, FORMATS);

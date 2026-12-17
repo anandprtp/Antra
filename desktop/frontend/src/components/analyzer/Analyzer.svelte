@@ -4,7 +4,7 @@
   import { analyzer, colours } from '../../views/Tools/store';
   import { summary, exportable, fakeBadge, verdict, BADGE_TEXT, type Item } from '../../lib/analyzer';
   import { MAPS, decodeCols, FULL, example, type MapName } from '../../lib/spectrogram';
-  import { SaveAnalyzerPNG, AnalyzerExportFolder, SaveAnalyzerPNGInFolder } from '../../lib/api';
+  import { SaveAnalyzerPNG, AnalyzerExportFolder, AnalyzerExportDone, SaveAnalyzerPNGInFolder } from '../../lib/api';
   import { t } from '../../lib/i18n';
   import { toast } from '../../lib/toast';
   import Icon from '../ui/Icon.svelte';
@@ -58,13 +58,16 @@
   }
   async function saveAll() {
     // T11-B: Go asks for the folder once, then each PNG is made and sent on its own (one data URL in flight)
-    let n = 0, failed = 0;
-    try { if (!(await AnalyzerExportFolder())) return; } catch { toast(t('tools.analyzer.save_failed'), { tone: 'error' }); return; }
-    for (const i of exportable(items)) {
-      try { if (await SaveAnalyzerPNGInFolder(i.name, full(i))) n++; else failed++; } catch { failed++; }
-      await new Promise((r) => requestAnimationFrame(() => r(null))); // the window stays alive between files
-    }
-    big = undefined;
+    // each run has its own folder id, so a second Save all started meanwhile never writes into this one's folder
+    let n = 0, failed = 0, run = '';
+    try { run = await AnalyzerExportFolder(); } catch { toast(t('tools.analyzer.save_failed'), { tone: 'error' }); return; }
+    if (!run) return;
+    try {
+      for (const i of exportable(items)) {
+        try { if (await SaveAnalyzerPNGInFolder(run, i.name, full(i))) n++; else failed++; } catch { failed++; }
+        await new Promise((r) => requestAnimationFrame(() => r(null))); // the window stays alive between files
+      }
+    } finally { big = undefined; void AnalyzerExportDone(run).catch(() => {}); }
     if (failed) toast(t('tools.analyzer.save_failed'), { tone: 'error' });
     if (n) toast(t('tools.analyzer.saved_all', { count: n }));
   }
