@@ -73,9 +73,9 @@ func (d Deps) query(ctx context.Context, op string, vars map[string]any, out any
 
 // spotifyTrack turns a Spotify episode into a track: from the public feed when one matches,
 // else marked for the Spotify path (nil when no user is connected).
-func (d Deps) spotifyTrack(e spEp, show, pub string, eps []episode) *meta.Track {
+func (d Deps) spotifyTrack(e spEp, show, pub string, feeds [][]episode) *meta.Track {
 	ep := episode{title: e.Name, date: day(e.ReleaseDate.IsoString), durMs: e.Duration.TotalMilliseconds, art: e.CoverArt.best()}
-	if hit := match(eps, ep.title, ep.date, ep.durMs); hit != nil {
+	if hit := matchOne(feeds, ep.title, ep.date, ep.durMs); hit != nil {
 		ep.audio, ep.guid = hit.audio, hit.guid
 	} else if d.User == nil {
 		return nil
@@ -99,8 +99,8 @@ func (d Deps) spotifyEpisode(ctx context.Context, id string) (meta.Release, erro
 		return meta.Release{}, errors.New("Spotify does not know this episode")
 	}
 	show, pub := e.PodcastV2.Data.Name, e.PodcastV2.Data.Publisher.Name
-	eps, _ := d.feedFor(ctx, show, pub) // no feed is not an error: the Spotify path may still serve it
-	t := d.spotifyTrack(e, show, pub, eps)
+	feeds, _ := d.feedFor(ctx, show, pub) // no feed is not an error: the Spotify path may still serve it
+	t := d.spotifyTrack(e, show, pub, feeds)
 	if t == nil {
 		return meta.Release{}, ErrNeedsSpotify
 	}
@@ -156,10 +156,10 @@ func (d Deps) spotifyShow(ctx context.Context, id string) (meta.Release, error) 
 		r.Truncated, r.Note = true, fmt.Sprintf("Only the newest %d episodes are listed.", maxEpisodes)
 	}
 	r.Artist = pub
-	eps, _ := d.feedFor(ctx, r.Title, pub)
+	feeds, _ := d.feedFor(ctx, r.Title, pub)
 	missing := 0
 	for _, e := range all {
-		if t := d.spotifyTrack(e, r.Title, pub, eps); t != nil {
+		if t := d.spotifyTrack(e, r.Title, pub, feeds); t != nil {
 			r.Tracks = append(r.Tracks, *t)
 		} else {
 			missing++

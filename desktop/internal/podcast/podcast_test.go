@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	ht "net/http/httptest"
@@ -33,7 +34,8 @@ type fake struct {
 	episode   map[string]any // Spotify episodeUnionV2
 	audio     []byte
 	enclosure string // enclosure URL override
-	twin      bool   // a second iTunes show with the same name (another publisher)
+	twins     int    // extra iTunes shows with the same name (other publishers), served at /other<n>.xml
+	other     string // RSS of every /other<n>.xml ("" = 404)
 }
 
 func (f *fake) hit(p string) { f.mu.Lock(); f.hits[p]++; f.mu.Unlock() }
@@ -60,14 +62,22 @@ func newFake(t *testing.T) *fake {
 	mux.HandleFunc("/search", func(w http.ResponseWriter, r *http.Request) {
 		f.hit("search")
 		res := []any{map[string]any{"collectionName": "the  SHOW", "artistName": f.publisher, "feedUrl": f.srv.URL + "/feed.xml"}}
-		if f.twin {
-			res = append(res, map[string]any{"collectionName": "The Show", "artistName": "Other Pub", "feedUrl": f.srv.URL + "/other.xml"})
+		for i := 0; i < f.twins; i++ {
+			res = append(res, map[string]any{"collectionName": "The Show", "artistName": fmt.Sprintf("Other Pub %d", i), "feedUrl": fmt.Sprintf("%s/other%d.xml", f.srv.URL, i)})
 		}
 		js(w, map[string]any{"results": res})
 	})
 	mux.HandleFunc("/feed.xml", func(w http.ResponseWriter, r *http.Request) {
 		f.hit("feed")
 		io.WriteString(w, f.feedXML())
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/other") || f.other == "" {
+			http.NotFound(w, r)
+			return
+		}
+		f.hit("other")
+		io.WriteString(w, f.other)
 	})
 	mux.HandleFunc("/ep1.mp3", func(w http.ResponseWriter, r *http.Request) {
 		f.hit("audio")
@@ -266,21 +276,49 @@ func TestNoPublisherDateOffNotUsed(t *testing.T) {
 	}
 }
 
-func TestNoPublisherTwoSameNamedShowsNotUsed(t *testing.T) {
+// emptyFeed is a valid feed without the episode.
+const emptyFeed = `<rss><channel><item><title>Something Else</title><guid>x</guid><pubDate>Fri, 02 Jan 2026 09:00:00 +0000</pubDate><enclosure url="https://cdn.example.com/x.mp3"/></item></channel></rss>`
+
+func TestNoPublisherEpisodeOnlyInSecondFeed(t *testing.T) {
 	f := newFake(t)
-	f.twin = true
+	f.twins = 1
+	f.other = f.feedXML() // the episode lives in the second show's feed only
+	f.feed = emptyFeed
+	f.episode = noPublisher(f.episode)
+	l, _ := links.Parse("https://open.spotify.com/episode/aaaaaaaaaaaaaaaaaaaaaa")
+	r, err := Load(context.Background(), l, f.deps(false))
+	if err != nil || r.Tracks[0].Podcast.GUID != "guid-1" || f.count("other") != 1 {
+		t.Fatalf("%v %+v hits %v", err, r, f.hits)
+	}
+}
+
+func TestNoPublisherEpisodeInBothFeedsRefused(t *testing.T) {
+	f := newFake(t)
+	f.twins = 1
+	f.other = f.feedXML()
 	f.episode = noPublisher(f.episode)
 	l, _ := links.Parse("https://open.spotify.com/episode/aaaaaaaaaaaaaaaaaaaaaa")
 	if _, err := Load(context.Background(), l, f.deps(false)); !errors.Is(err, ErrNeedsSpotify) {
 		t.Fatalf("got %v", err)
 	}
-	if f.count("feed") != 0 {
-		t.Fatal("guessed between two same-named shows")
-	}
 	// A known publisher still picks the right one of the two.
 	f.episode = spEpisode("First Ep", "2026-01-02", "aaaaaaaaaaaaaaaaaaaaaa")
 	if r, err := Load(context.Background(), l, f.deps(false)); err != nil || r.Tracks[0].Podcast.AudioURL == "" {
 		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+func TestNoPublisherFourSameNamedShowsNotLoaded(t *testing.T) {
+	f := newFake(t)
+	f.twins = 3
+	f.other = f.feedXML()
+	f.episode = noPublisher(f.episode)
+	l, _ := links.Parse("https://open.spotify.com/episode/aaaaaaaaaaaaaaaaaaaaaa")
+	if _, err := Load(context.Background(), l, f.deps(false)); !errors.Is(err, ErrNeedsSpotify) {
+		t.Fatalf("got %v", err)
+	}
+	if f.count("feed")+f.count("other") != 0 {
+		t.Fatalf("feeds loaded: %v", f.hits)
 	}
 }
 

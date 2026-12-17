@@ -288,11 +288,15 @@ func match(eps []episode, title, date string, durMs int) *episode {
 	return nil
 }
 
-// feedFor finds the public feed of a Spotify show: the iTunes show whose folded name matches
-// and, when Spotify gives a publisher, whose publisher matches too. Without a publisher
-// (anonymous Spotify) the name must match exactly one iTunes show; the caller then uses the
-// feed only for an episode that passes match() (ruling T7-A). No match is (nil, nil).
-func (d Deps) feedFor(ctx context.Context, show, pub string) ([]episode, error) {
+// maxTwinFeeds caps how many same-named shows are loaded when the publisher is unknown (ruling T7-B).
+const maxTwinFeeds = 3
+
+// feedFor returns the candidate public feeds of a Spotify show: iTunes shows whose folded
+// name matches and, when Spotify gives a publisher, whose publisher matches too. Without a
+// publisher at most maxTwinFeeds same-named shows are loaded (more: none). The caller uses a
+// feed only when exactly one candidate holds an episode passing match() (rulings T7-A, T7-B).
+// A feed that fails to load makes the set unusable (it could have held the episode too).
+func (d Deps) feedFor(ctx context.Context, show, pub string) ([][]episode, error) {
 	if fold(show) == "" {
 		return nil, nil
 	}
@@ -306,8 +310,30 @@ func (d Deps) feedFor(ctx context.Context, show, pub string) ([]episode, error) 
 			hits = append(hits, it)
 		}
 	}
-	if len(hits) == 0 || (fold(pub) == "" && len(hits) > 1) { // ambiguous without a publisher: do not guess
+	if len(hits) > maxTwinFeeds {
 		return nil, nil
 	}
-	return d.feed(ctx, hits[0].FeedURL)
+	var feeds [][]episode
+	for _, it := range hits {
+		eps, err := d.feed(ctx, it.FeedURL)
+		if err != nil {
+			return nil, err
+		}
+		feeds = append(feeds, eps)
+	}
+	return feeds, nil
+}
+
+// matchOne is match() across candidate feeds: the hit only when exactly one feed has one.
+func matchOne(feeds [][]episode, title, date string, durMs int) *episode {
+	var hit *episode
+	for _, eps := range feeds {
+		if h := match(eps, title, date, durMs); h != nil {
+			if hit != nil {
+				return nil
+			}
+			hit = h
+		}
+	}
+	return hit
 }
