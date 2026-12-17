@@ -33,6 +33,5 @@
     "slow": "Download service is slow right now",
     "down": "Download service is not answering",
     "unknown": "Download service status not known yet"
-  },
-  "coming": "This screen is on its way."
+  }
 }
