@@ -5,12 +5,13 @@
   import Icon from '../ui/Icon.svelte';
   import SyncToggle from './SyncToggle.svelte';
   import { TrackPlaylist, SetTrackedEnabled } from '../../lib/api';
-  import { setSync, trackedFor, type LibPlaylist, type Tracked } from '../../lib/mylibrary';
+  import { setSync, trackedFor, canSync, type LibPlaylist, type Tracked } from '../../lib/mylibrary';
   import { openLink } from '../../lib/openLink';
   import { toast } from '../../lib/toast';
   import { t } from '../../lib/i18n';
 
-  let { playlists, tracked, onsynced }: { playlists: LibPlaylist[]; tracked: Tracked[]; onsynced: () => void } = $props();
+  // syncReady: the tracked list loaded, so a switch shows the truth (else switching on would re-track a tracked playlist)
+  let { playlists, tracked, syncReady = true, onsynced }: { playlists: LibPlaylist[]; tracked: Tracked[]; syncReady?: boolean; onsynced: () => void } = $props();
   let q = $state('');
   let shown = $state(60);
   let busy = $state<Record<string, boolean>>({});
@@ -47,8 +48,12 @@
           <p class="t-14 name" title={p.Name}><bdi>{p.Name}</bdi></p>
           <p class="t-12 ink-3 sub">{[p.Owner, t('mylibrary.tracks', { count: p.TrackCount, n: p.TrackCount.toLocaleString() }), p.Algorithmic ? t('mylibrary.changes_daily') : ''].filter(Boolean).join(' · ')}</p>
         </div>
-        <SyncToggle on={!!tr?.SyncEnabled} busy={!!busy[p.URL]} label={t('mylibrary.sync_label', { name: p.Name })} onchange={(v) => sync(p, v)} />
-        <button class="btn quiet" onclick={() => openLink(p.URL)} aria-label={t('mylibrary.preview_named', { name: p.Name })}><Icon name="download" size={16} />{t('mylibrary.preview')}</button>
+        {#if canSync(p, tr)}
+          <SyncToggle on={!!tr?.SyncEnabled} busy={!!busy[p.URL]} disabled={!syncReady} label={t('mylibrary.sync_label', { name: p.Name })} onchange={(v) => sync(p, v)} />
+        {:else}
+          <span class="t-12 ink-3 nosync" data-tip={t('mylibrary.no_sync_generated')}>{t('mylibrary.no_sync_short')}</span>
+        {/if}
+        <button class="btn quiet" onclick={() => openLink(p.URL)} aria-label={t('mylibrary.preview_named', { name: p.Name })}><Icon name="download" size={16} /><span class="lbl">{t('mylibrary.preview')}</span></button>
       </li>
     {/each}
   </ul>
@@ -68,5 +73,7 @@
   .name { font-weight: 500; }
   .empty { padding: 24px 0; }
   .more { margin-top: 12px; }
-  @container (max-width: 640px) { .row { grid-template-columns: 48px minmax(0, 1fr) auto; } .row .btn.quiet { display: none; } }
+  .nosync { padding: 0 10px; white-space: nowrap; }
+  /* narrow: Preview keeps its icon (the only way to open the playlist), the word goes */
+  @container (max-width: 640px) { .row .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 </style>

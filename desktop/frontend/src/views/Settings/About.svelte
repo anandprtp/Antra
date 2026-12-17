@@ -7,6 +7,9 @@
   import Row from '../../components/settings/Row.svelte';
   import ImportPrompt from '../../components/import/ImportPrompt.svelte';
 
+  // Settings holds a snapshot of settings.json and saves it whole: after an import it must re-read the file,
+  // or its next save writes the old values back over the imported ones.
+  let { onimported = () => {} }: { onimported?: () => void } = $props();
   let importOpen = $state(false);
 
   let version = $state('');
@@ -34,7 +37,7 @@
     <button class="btn imp" onclick={() => (importOpen = true)}>{t('settings.import_button')}</button>
   </Row>
 </div>
-<ImportPrompt bind:open={importOpen} />
+<ImportPrompt bind:open={importOpen} ondone={onimported} />
 <div data-key="licences">
   <Row label={t('settings.licences')}>
     <dl class="t-14">{#each LICENCES as [name, lic] (name)}<dt>{name}</dt><dd class="ink-2">{lic}</dd>{/each}</dl>

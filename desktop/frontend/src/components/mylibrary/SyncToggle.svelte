@@ -1,10 +1,10 @@
 <script lang="ts">
   import { t } from '../../lib/i18n';
   // A compact auto-sync switch for a library row (role="switch"): the same look as ui/Switch, without its full-width label row.
-  let { on, label, busy = false, onchange }: { on: boolean; label: string; busy?: boolean; onchange: (v: boolean) => void } = $props();
+  let { on, label, busy = false, disabled = false, onchange }: { on: boolean; label: string; busy?: boolean; disabled?: boolean; onchange: (v: boolean) => void } = $props();
 </script>
 
-<button class="tg" type="button" role="switch" aria-checked={on} aria-label={label} aria-busy={busy} disabled={busy} onclick={() => onchange(!on)}>
+<button class="tg" type="button" role="switch" aria-checked={on} aria-label={label} aria-busy={busy} disabled={busy || disabled} onclick={() => onchange(!on)}>
   <span class="t-12">{t('mylibrary.sync_short')}</span>
   <span class="track" aria-hidden="true"><span class="knob"></span></span>
 </button>
@@ -18,5 +18,6 @@
   .tg[aria-checked='true'] .track { background: var(--invert-bg); }
   .tg[aria-checked='true'] .knob { transform: translateX(12px); background: var(--invert-ink); }
   .tg:disabled { opacity: .5; cursor: progress; }
+  .tg:disabled:not([aria-busy='true']) { cursor: default; }
   :global(:root[data-motion='still']) .knob { transition: none; }
 </style>

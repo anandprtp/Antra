@@ -27,6 +27,7 @@
   let libs = $state<Record<Service, Lib>>({ spotify: { loading: false, err: '' }, apple: { loading: false, err: '' } });
   let section = $state<Record<Service, string>>({ spotify: 'liked', apple: 'songs' });
   let tracked = $state<Tracked[]>([]);
+  let trackedOk = $state(false); // false until TrackedPlaylists answered: the sync switches wait for it
   let connectOpen = $state(false);
   let confirmOff = $state(false);
   let collBusy = $state(false);
@@ -56,7 +57,10 @@
       }
     } catch { libs[s] = { loading: false, err: 'failed' }; }
   }
-  async function loadTracked() { try { tracked = ((await TrackedPlaylists()) ?? []) as Tracked[]; } catch { /* the switches show off */ } }
+  async function loadTracked() {
+    try { tracked = ((await TrackedPlaylists()) ?? []) as Tracked[]; trackedOk = true; }
+    catch { trackedOk = false; toast(t('mylibrary.tracked_failed'), { tone: 'error' }); }
+  }
 
   function connected(c: ConnState) {
     if (!status) status = { spotify: { Connected: false, Name: '', Err: '' }, apple: { Connected: false, Name: '', Err: '' } };
@@ -132,7 +136,7 @@
       <p class="t-14 ink-2" role="status"><span class="hdot" data-h="resting" aria-hidden="true"></span>
         {service === 'spotify' && conn.Name ? t('mylibrary.signed_as', { who: conn.Name }) : t('mylibrary.signed_in', { name: serviceName(service) })}</p>
       <div class="bar-acts">
-        <button class="btn quiet" onclick={() => loadLib(service)} disabled={lib.loading}><Icon name="refresh" size={16} />{t('mylibrary.refresh')}</button>
+        <button class="btn quiet" onclick={() => { void loadLib(service); void loadTracked(); }} disabled={lib.loading}><Icon name="refresh" size={16} />{t('mylibrary.refresh')}</button>
         <button class="btn quiet" onclick={() => (confirmOff = true)}>{t('mylibrary.disconnect')}</button>
       </div>
     </div>
@@ -162,13 +166,13 @@
               <p class="t-14 ink-2">{t('mylibrary.tracks', { count: collCount, n: collCount.toLocaleString() })}</p>
               <div class="acts">
                 <button class="btn primary" onclick={() => openLink(collUrl)} disabled={!collCount}><Icon name="download" size={16} />{t('mylibrary.preview_all')}</button>
-                <SyncToggle on={!!tr?.SyncEnabled} busy={collBusy} label={t('mylibrary.sync_label', { name: collName })} onchange={syncColl} />
+                <SyncToggle on={!!tr?.SyncEnabled} busy={collBusy} disabled={!trackedOk} label={t('mylibrary.sync_label', { name: collName })} onchange={syncColl} />
               </div>
               <p class="t-12 ink-3">{t('mylibrary.coll_note')}</p>
             </div>
           </div>
         {:else if section[service] === 'playlists'}
-          <PlaylistRows {playlists} {tracked} onsynced={loadTracked} />
+          <PlaylistRows {playlists} {tracked} syncReady={trackedOk} onsynced={loadTracked} />
         {:else if section[service] === 'albums'}
           <SpotifySections albums={lib.sp?.Albums ?? []} />
         {:else}

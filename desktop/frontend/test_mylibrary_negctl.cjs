@@ -32,6 +32,24 @@ const MUT = [
   ['lib/importer.ts', 'wrong storage key', "w['antra.free.theme'] = l.theme;", "w['antra.theme'] = l.theme;", IM],
   ['components/import/ImportPrompt.svelte', '"keep my settings" overwrites', 'onclick={() => run(false)}', 'onclick={() => run(true)}', IM],
   ['components/import/ImportPrompt.svelte', 'import error shows Go text', "{t('import.failed_body')}", '{report.Err}', IM],
+  // fix round 1
+  ['components/import/ImportPrompt.svelte', 'import check loops on a failure (old effect)', '$effect(() => { if (needsCheck({ open, auto, checked, checking })) void check(); });', '$effect(() => { if (open && !auto && !offer && !checking) void check(); });', IM],
+  ['lib/importer.ts', 'needsCheck ignores an earlier check', ' && !s.checked && ', ' && ', IM],
+  ['components/import/ImportPrompt.svelte', 'a check is never marked done', 'checking = true; checked = true;', 'checking = true;', IM],
+  ['components/import/ImportPrompt.svelte', 'a read failure says "none found"', "<p class=\"err\" role=\"alert\">{t('import.read_failed')}</p>", "<p>{t('import.none')}</p>", IM],
+  ['components/import/ImportPrompt.svelte', 'no Try again after a read failure', "onclick={check}>{t('import.try_again')}", "onclick={() => (open = false)}>{t('import.try_again')}", IM],
+  ['components/import/ImportPrompt.svelte', 'the offer is kept after closing', 'function closed() { report = null; offer = null;', 'function closed() { report = null;', IM],
+  ['views/Settings/About.svelte', 'About drops the import result', '<ImportPrompt bind:open={importOpen} ondone={onimported} />', '<ImportPrompt bind:open={importOpen} />', IM],
+  ['views/Settings/Settings.svelte', 'Settings does not pass a reload to About', '<About onimported={reload} />', '<About />', IM],
+  ['views/Settings/Settings.svelte', 'reload keeps the stale snapshot', 'function reload() { dirty.clear(); void load(); }', 'function reload() { dirty.clear(); }', IM],
+  ['lib/mylibrary.ts', 'idle after start leaves a dead dialog', "s.Stage === 'idle' ? { ...s, Stage: 'failed', Message: IDLE } : s", 's', ML],
+  ['lib/mylibrary.ts', 'idle failure offers paste as if no browser', '&& !s.Browser && s.Message !== IDLE;', '&& !s.Browser;', ML],
+  ['lib/mylibrary.ts', 'playlist ids lowercased again', ".split('/').pop() ?? '';", ".split('/').pop()?.toLowerCase() ?? '';", ML],
+  ['lib/mylibrary.ts', 'generated playlists offered auto-sync', '!p.Algorithmic || !!tr?.SyncEnabled', 'true', ML],
+  ['lib/mylibrary.ts', 'generated playlist cannot be switched off', '!p.Algorithmic || !!tr?.SyncEnabled', '!p.Algorithmic', ML],
+  ['components/mylibrary/PlaylistRows.svelte', 'Preview hidden when narrow', '@container (max-width: 640px) { .row .lbl {', '@container (max-width: 640px) { .row .btn.quiet { display: none; } .row .lbl {', ML],
+  ['views/MyLibrary/MyLibrary.svelte', 'tracked-list failure swallowed', "catch { trackedOk = false; toast(t('mylibrary.tracked_failed'), { tone: 'error' }); }", 'catch { trackedOk = true; }', ML],
+  ['lib/mylibrary.ts', 'day names hard-coded and wrong', "export const DAYS = Array.from({ length: 7 }, (_, i) => dayName(i, 'short'));", "export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];", ML],
 ];
 let caught = 0, total = 0, bad = 0;
 for (const [file, name, from, to, test] of MUT) {

@@ -44,6 +44,17 @@ ok('prompt asks Go and decides with shouldOffer', /ImportAvailable\(/.test(p) &&
 ok('"keep my current settings" passes false', /await ImportOld\(overwrite\)/.test(p) && /run\(false\)\}[^\n]*t\('import\.keep'\)/.test(p) && /run\(true\)\}[^\n]*t\('import\.all'\)/.test(p));
 ok('the look is applied from the report', /mapAppPrefs\(/.test(p) && /writeLook\(/.test(p));
 ok('a failed import shows fixed copy, never Go\'s text', /t\('import\.failed_body'\)/.test(p) && !/\{report\.Err\}/.test(p));
+// the import from Settings > About: the check runs once per opening (no loop on a failure), and Settings re-reads settings.json after
+ok('asks Go when opened on request', I.needsCheck({ open: true, auto: false, checked: false, checking: false }));
+ok('a failed check is not retried by itself', !I.needsCheck({ open: true, auto: false, checked: true, checking: false }));
+ok('never while asking, closed, or in auto mode', !I.needsCheck({ open: true, auto: false, checked: false, checking: true }) && !I.needsCheck({ open: false, auto: false, checked: false, checking: false }) && !I.needsCheck({ open: true, auto: true, checked: false, checking: false }));
+ok('the prompt gates its effect with needsCheck and marks checked', /\$effect\(\(\) => \{ if \(needsCheck\(\{ open, auto, checked, checking \}\)\) void check\(\); \}\);/.test(p) && /checking = true; checked = true;/.test(p));
+ok('a read failure has its own fixed copy and a Try again button', /\{:else if readFailed\}/.test(p) && /t\('import\.read_failed'\)/.test(p) && /onclick=\{check\}>\{t\('import\.try_again'\)\}/.test(p));
+ok('closing forgets the offer (an import changes it)', /function closed\(\) \{ report = null; offer = null; checked = false; readFailed = false; \}/.test(p));
+const ab = R('src/views/Settings/About.svelte'), st = R('src/views/Settings/Settings.svelte');
+ok('About hands the import result to Settings', /<ImportPrompt bind:open=\{importOpen\} ondone=\{onimported\} \/>/.test(ab));
+ok('Settings re-reads settings.json after an import', /<About onimported=\{reload\} \/>/.test(st) && /function reload\(\) \{ dirty\.clear\(\); void load\(\); \}/.test(st));
+ok('the prompt calls ondone after a successful import', /if \(!r\.Err\) ondone\(\);/.test(p));
 ok('About offers the import', /ImportPrompt/.test(R('src/views/Settings/About.svelte')));
 
 console.log(fail ? `import: ${fail} of ${n} FAILED` : `import: ${n}/${n} ok`);

@@ -7,7 +7,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import Icon from '../ui/Icon.svelte';
   import { ImportAvailable, ImportOld } from '../../lib/api';
-  import { shouldOffer, markOffered, mapAppPrefs, writeLook, type Offer, type Report } from '../../lib/importer';
+  import { shouldOffer, markOffered, needsCheck, mapAppPrefs, writeLook, type Offer, type Report } from '../../lib/importer';
   import { setThemePref } from '../../lib/theme';
   import { setArtworkTheme } from '../../lib/artworkTheme';
   import { setFont } from '../../lib/fonts';
@@ -17,20 +17,22 @@
   let { open = $bindable(false), auto = false, ondone = () => {} }: { open?: boolean; auto?: boolean; ondone?: () => void } = $props();
   let offer = $state<Offer | null>(null);
   let checking = $state(false);
+  let checked = $state(false); // asked Go during this opening (success or failure)
+  let readFailed = $state(false);
   let busy = $state(false);
   let report = $state<Report | null>(null);
   const ls = () => { try { return localStorage; } catch { return null; } };
 
   async function check() {
-    checking = true;
-    try { offer = (await ImportAvailable()) as Offer; } catch { offer = null; } finally { checking = false; }
+    checking = true; checked = true; readFailed = false;
+    try { offer = (await ImportAvailable()) as Offer; } catch { offer = null; readFailed = true; } finally { checking = false; }
   }
   onMount(async () => {
     if (!auto) return;
     await check();
     if (shouldOffer(offer, ls())) { markOffered(ls()); open = true; }
   });
-  $effect(() => { if (open && !auto && !offer && !checking) void check(); });
+  $effect(() => { if (needsCheck({ open, auto, checked, checking })) void check(); });
 
   async function run(overwrite: boolean) {
     busy = true;
@@ -52,7 +54,8 @@
       report = { Settings: 0, History: 0, Tracked: 0, Accounts: null, AppPrefs: null, Err: 'failed' };
     } finally { busy = false; }
   }
-  function closed() { report = null; }
+  // the next opening asks Go again: an import done meanwhile changes what is found (and sets Already)
+  function closed() { report = null; offer = null; checked = false; readFailed = false; }
   const found = $derived(offer ? [
     offer.HasSettings && 'settings', offer.HasHistory && 'history', offer.HasTracked && 'tracked', offer.HasAccounts && 'accounts',
   ].filter(Boolean) as string[] : []);
@@ -72,6 +75,8 @@
     {/if}
   {:else if checking}
     <p aria-busy="true">{t('import.checking')}</p>
+  {:else if readFailed}
+    <p class="err" role="alert">{t('import.read_failed')}</p>
   {:else if !offer?.Available}
     <p>{t('import.none')}</p>
   {:else}
@@ -81,7 +86,10 @@
     <p class="t-12 ink-3">{t('import.safe')}</p>
   {/if}
   {#snippet actions()}
-    {#if report || checking || !offer?.Available}
+    {#if readFailed && !report}
+      <button class="btn quiet" onclick={() => (open = false)}>{t('import.close')}</button>
+      <button class="btn primary" data-initial onclick={check}>{t('import.try_again')}</button>
+    {:else if report || checking || !offer?.Available}
       <button class="btn primary" data-initial onclick={() => (open = false)}>{t('import.close')}</button>
     {:else}
       <button class="btn quiet" onclick={() => (open = false)} disabled={busy}>{t('import.not_now')}</button>

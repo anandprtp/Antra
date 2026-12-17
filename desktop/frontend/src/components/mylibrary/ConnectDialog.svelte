@@ -83,7 +83,9 @@
     </div>
     <p class="t-12 ink-3">{t('mylibrary.private')}</p>
   {:else if mode === 'browser' && login}
-    <p>{t('mylibrary.browser_lead', { browser: login.Browser || t('mylibrary.your_browser'), name })}</p>
+    {#if login.Stage !== 'failed' && login.Stage !== 'cancelled'}
+      <p>{login.Browser ? t('mylibrary.browser_lead', { browser: login.Browser, name }) : t('mylibrary.browser_lead_any', { name })}</p>
+    {/if}
     <ol class="steps" aria-live="polite">
       {#each STEPS as s, i (s)}
         <li class="t-14" class:now={i === stepAt} class:past={i < stepAt || login.Stage === 'done'}>

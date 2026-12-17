@@ -15,6 +15,9 @@ export function shouldOffer(o: Offer | null, s: Store | null): boolean {
   if (!o || !o.Available || o.Already) return false;
   try { return s?.getItem(OFFERED_KEY) !== '1'; } catch { return true; }
 }
+/** Opened on request (Settings > About), the prompt asks Go once per opening: a failed read waits for "Try again"
+ *  instead of asking again by itself (the effect that calls this would otherwise loop on a failure). */
+export const needsCheck = (s: { open: boolean; auto: boolean; checked: boolean; checking: boolean }) => s.open && !s.auto && !s.checked && !s.checking;
 export function markOffered(s: Store | null): void { try { s?.setItem(OFFERED_KEY, '1'); } catch { /* this session only */ } }
 
 // The old app's fixed colour themes. This app has one fixed look plus the Artwork theme, so any of these maps to

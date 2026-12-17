@@ -46,6 +46,9 @@ export function credShape(s: Service, raw: string): { ok: true; value: string } 
 
 /* ── browser login ───────────────────────────────────────────────────────────────────────────────────────────── */
 export const TERMINAL = ['idle', 'done', 'failed', 'cancelled'];
+/** Go answers `idle` when no login is running (it ended or was never started): after a start that is a failure. */
+export const endState = (s: LoginState): LoginState => (s.Stage === 'idle' ? { ...s, Stage: 'failed', Message: IDLE } : s);
+const IDLE = 'idle'; // marks a failure made from `idle`: not a missing browser
 export type LoginDeps = {
   start: (s: Service) => Promise<LoginState>;
   status: () => Promise<LoginState>;
@@ -64,12 +67,12 @@ export function loginFlow(service: Service, deps: LoginDeps, onState: (s: LoginS
     live = true;
     const s = await deps.start(service);
     if (!live) return s; // cancelled while starting
-    onState(s);
-    if (TERMINAL.includes(s.Stage)) { live = false; return s; }
+    onState(endState(s));
+    if (TERMINAL.includes(s.Stage)) { live = false; return endState(s); }
     h = deps.every(async () => {
       const x = await deps.status().catch(() => null);
       if (!live || !x) return;
-      onState(x);
+      onState(endState(x));
       if (TERMINAL.includes(x.Stage)) { stop(); live = false; }
     }, 1000);
     return s;
@@ -84,7 +87,7 @@ export function loginFlow(service: Service, deps: LoginDeps, onState: (s: LoginS
 }
 
 /** A failed login that found no browser: the dialog switches to the paste form. */
-export const wantsPaste = (s: LoginState) => s.Stage === 'failed' && !s.Browser;
+export const wantsPaste = (s: LoginState) => s.Stage === 'failed' && !s.Browser && s.Message !== IDLE;
 
 /* ── fixed copy for Go's answers ─────────────────────────────────────────────────────────────────────────────── */
 // Users never see Go's or a service's own error text: each answer picks a fixed sentence from mylibrary.json.
@@ -103,7 +106,7 @@ export const skipKey = (code: string) => (code === 'sign_in' ? 'skip_sign_in' : 
 
 /* ── auto-sync per playlist ──────────────────────────────────────────────────────────────────────────────────── */
 /** A playlist's identity across the library URL and the stored tracked link: the last path segment, no query. */
-export const playlistKey = (u: string) => String(u || '').split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop()?.toLowerCase() ?? '';
+export const playlistKey = (u: string) => String(u || '').split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop() ?? ''; // Spotify ids are case-sensitive base62
 export const trackedFor = (url: string, list: Tracked[]) => list.find((t) => playlistKey(t.URL) === playlistKey(url));
 
 /** Switching auto-sync on for a new playlist tracks it (Go loads it once and remembers its tracks); otherwise it
@@ -113,6 +116,10 @@ export async function setSync(url: string, on: boolean, list: Tracked[], api: { 
   if (!t) { if (on) await api.track(url); return; }
   await api.setEnabled(t.URL, on);
 }
+
+/** Generated playlists (Discover Weekly, Release Radar…) are replaced wholesale each week, so auto-sync would fetch a
+ *  whole new playlist every run: the switch is not offered, except to switch off one already synced (an import). */
+export const canSync = (p: { Algorithmic?: boolean }, tr?: Tracked) => !p.Algorithmic || !!tr?.SyncEnabled;
 
 /* ── Sources & sync settings ─────────────────────────────────────────────────────────────────────────────────── */
 export const SOURCE_LABELS: Record<string, string> = {
@@ -127,9 +134,11 @@ export function toggleSource(all: string[], disabled: string[], id: string, use:
   return all.filter((x) => off.has(x));
 }
 
+// Day names come from Intl (English, as the rest of the app); 2024-01-01 was a Monday.
+const dayName = (i: number, weekday: 'short' | 'long') => new Intl.DateTimeFormat('en', { weekday, timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + i)));
+export const DAYS = Array.from({ length: 7 }, (_, i) => dayName(i, 'short'));
+export const DAY_NAMES = Array.from({ length: 7 }, (_, i) => dayName(i, 'long'));
 /** Days are Go's bitmask: Monday = bit 0 ... Sunday = bit 6. At least one day stays on. */
-export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const hasDay = (mask: number, i: number) => ((mask >> i) & 1) === 1;
 export function toggleDay(mask: number, i: number): number { const m = (mask ^ (1 << i)) & 127; return m === 0 ? mask : m; }
 
@@ -141,16 +150,15 @@ export function parseTime(v: string): { h: number; m: number } | null {
   return h <= 23 && m <= 59 ? { h, m } : null;
 }
 
-/** Common Apple Music storefronts; Go accepts any two-letter code, so a stored one not listed is shown too. */
-export const STOREFRONTS: [string, string][] = [
-  ['us', 'United States'], ['gb', 'United Kingdom'], ['ca', 'Canada'], ['au', 'Australia'], ['nz', 'New Zealand'], ['ie', 'Ireland'],
-  ['de', 'Germany'], ['fr', 'France'], ['es', 'Spain'], ['it', 'Italy'], ['nl', 'Netherlands'], ['be', 'Belgium'], ['ch', 'Switzerland'],
-  ['at', 'Austria'], ['se', 'Sweden'], ['no', 'Norway'], ['dk', 'Denmark'], ['fi', 'Finland'], ['pl', 'Poland'], ['pt', 'Portugal'],
-  ['br', 'Brazil'], ['mx', 'Mexico'], ['ar', 'Argentina'], ['cl', 'Chile'], ['co', 'Colombia'], ['in', 'India'], ['jp', 'Japan'],
-  ['kr', 'South Korea'], ['tw', 'Taiwan'], ['hk', 'Hong Kong'], ['sg', 'Singapore'], ['ph', 'Philippines'], ['id', 'Indonesia'],
-  ['tr', 'Türkiye'], ['za', 'South Africa'], ['ae', 'United Arab Emirates'], ['sa', 'Saudi Arabia'], ['il', 'Israel'],
-];
+/** Common Apple Music storefronts; Go accepts any two-letter code, so a stored one not listed is shown too.
+ *  Names come from Intl.DisplayNames (English); a code it does not know shows as itself. */
+export const STOREFRONT_CODES = ['us', 'gb', 'ca', 'au', 'nz', 'ie', 'de', 'fr', 'es', 'it', 'nl', 'be', 'ch', 'at', 'se', 'no', 'dk', 'fi', 'pl', 'pt',
+  'br', 'mx', 'ar', 'cl', 'co', 'in', 'jp', 'kr', 'tw', 'hk', 'sg', 'ph', 'id', 'tr', 'za', 'ae', 'sa', 'il'];
+export function countryName(code: string): string {
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code.toUpperCase()) ?? code.toUpperCase(); } catch { return code.toUpperCase(); }
+}
 export function storefronts(cur: string): [string, string][] {
   const c = String(cur || '').toLowerCase();
-  return /^[a-z]{2}$/.test(c) && !STOREFRONTS.some(([k]) => k === c) ? [...STOREFRONTS, [c, c.toUpperCase()]] : STOREFRONTS;
+  const codes = /^[a-z]{2}$/.test(c) && !STOREFRONT_CODES.includes(c) ? [...STOREFRONT_CODES, c] : STOREFRONT_CODES;
+  return codes.map((k) => [k, countryName(k)]);
 }

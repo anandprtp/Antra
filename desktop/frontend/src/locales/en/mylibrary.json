@@ -36,6 +36,7 @@
   },
   "your_browser": "your browser",
   "browser_lead": "A {browser} window is open. Sign in to {name} there and leave the rest to Antra.",
+  "browser_lead_any": "A browser window is open. Sign in to {name} there and leave the rest to Antra.",
   "stage": {
     "launching": "Opening {browser}",
     "waiting": "Waiting for you to sign in",
@@ -113,6 +114,9 @@
   "sync_failed": "{name} could not be changed. Try again.",
   "syncnow_failed": "The check could not run.",
   "untracked": "{name} is no longer tracked.",
+  "tracked_failed": "Auto-sync switches could not be read. Try Refresh.",
+  "no_sync_short": "No auto-sync",
+  "no_sync_generated": "Spotify replaces this playlist every week, so auto-sync is not offered: it would download a whole new playlist each time. Preview it to pick tracks instead.",
   "untrack_failed": "That playlist could not be removed.",
   "podcast": {
     "kind": "Podcast",
