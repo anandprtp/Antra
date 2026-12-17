@@ -59,6 +59,15 @@ func applyDevOverrides(getenv func(string) string) {
 			log.Print("dev: ANTRA_FREE_SITE ignored (only http://127.0.0.1:<port> or http://localhost:<port>)")
 		}
 	}
+	// the import's old-config folder, for testing on a copy: only in a dev session, only an existing folder
+	if v := getenv("ANTRA_LEGACY_DIR"); v != "" {
+		if fi, err := os.Stat(v); err == nil && fi.IsDir() && filepath.IsAbs(v) && profile == filepath.Join("Antra", "dev") {
+			legacyDir = func() string { return v }
+			log.Print("dev: the import reads the old config from ANTRA_LEGACY_DIR")
+		} else {
+			log.Print("dev: ANTRA_LEGACY_DIR ignored (only an existing folder, only with a loopback dev override)")
+		}
+	}
 }
 
 // SignInCode is what the sign-in screen shows. Error is set when sign-in could not start.

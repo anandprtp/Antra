@@ -91,3 +91,26 @@ func TestDevOverrideUsesDevProfile(t *testing.T) {
 		t.Fatalf("device key not in the dev profile: %v", err)
 	}
 }
+
+// ANTRA_LEGACY_DIR (Task 13 built-app pass): the import reads a copy of an old config dir, but only in a dev
+// session (a loopback gateway or site override is active, so the profile is Antra/dev) and only for an existing dir.
+func TestLegacyDirOverrideDevOnly(t *testing.T) {
+	oldG, oldP, oldL := gatewayURL, profile, legacyDir
+	t.Cleanup(func() { gatewayURL, profile, legacyDir = oldG, oldP, oldL })
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	dir := t.TempDir()
+	want := legacyDir()
+	profile = "Antra"
+	applyDevOverrides(env(map[string]string{"ANTRA_LEGACY_DIR": dir}))
+	if legacyDir() != want {
+		t.Fatal("override honoured outside a dev session")
+	}
+	applyDevOverrides(env(map[string]string{"ANTRA_FREE_GATEWAY": "http://127.0.0.1:8790", "ANTRA_LEGACY_DIR": filepath.Join(dir, "missing")}))
+	if legacyDir() != want {
+		t.Fatal("a missing dir was accepted")
+	}
+	applyDevOverrides(env(map[string]string{"ANTRA_FREE_GATEWAY": "http://127.0.0.1:8790", "ANTRA_LEGACY_DIR": dir}))
+	if legacyDir() != dir {
+		t.Fatalf("dev override not used: %q", legacyDir())
+	}
+}

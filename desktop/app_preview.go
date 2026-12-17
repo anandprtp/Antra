@@ -20,6 +20,7 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/anandprtp/Antra/desktop/internal/playlistfile"
 	"github.com/anandprtp/Antra/desktop/internal/podcast"
+	"github.com/anandprtp/Antra/desktop/internal/queue"
 )
 
 type TrackView struct {
@@ -216,6 +217,9 @@ func (a *App) PreviewLinks(text string) (PreviewResult, error) {
 		go func(i int, l links.Link) {
 			defer func() { <-sem; wg.Done() }()
 			rels[i], errs[i] = a.loadLink(ctx, l, budget, prog(i))
+			if rels[i].Link == "" {
+				rels[i].Link = l.Raw // History's Open again previews this link (C7-R11)
+			}
 		}(i, l)
 	}
 	wg.Wait()
@@ -346,6 +350,6 @@ func (a *App) DownloadSelection(releaseID string, rowIDs []string) error {
 	if err != nil {
 		return err
 	}
-	_, err = q.Add(r.Title, r.ArtURL, string(r.Kind), tracks, complete, st)
+	_, err = q.AddJob(queue.NewJob{Name: r.Title, Art: r.ArtURL, Kind: string(r.Kind), Link: r.Link, Tracks: tracks, Complete: complete, Settings: st})
 	return err
 }

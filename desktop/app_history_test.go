@@ -18,8 +18,9 @@ func TestFinishedJobRecordsHistory(t *testing.T) {
 	if len(h) != 1 || h[0].Title != rv.Title || h[0].Done != 2 || h[0].Total != 2 || h[0].ID == "" {
 		t.Fatalf("%+v", h)
 	}
-	if _, err := r.a.RequeueHistory(h[0].ID); err == nil { // jobs added the old way carry no link: refused, not a crash
-		t.Fatal("empty link accepted")
+	// every download comes from a preview, so its entry keeps the pasted link and Open again works (Task 13 seam)
+	if l, err := r.a.RequeueHistory(h[0].ID); err != nil || l != "https://www.deezer.com/album/5" {
+		t.Fatalf("requeue: %q %v", l, err)
 	}
 	if _, err := r.a.RequeueHistory("nope"); err == nil {
 		t.Fatal("unknown id accepted")

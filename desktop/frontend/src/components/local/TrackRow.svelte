@@ -18,7 +18,8 @@
     </span>
   </button>
   <span class="ly t-12">{#if tr.has_lyrics}<Icon name="lyrics" size={14} label={tr.has_synced ? t('local.has_synced') : t('local.has_lyrics')} />{/if}</span>
-  <time class="d t-12 num">{clock(tr.duration_s)}</time>
+  <!-- Go leaves duration_s at 0 (a list does not decode): an unknown length shows nothing, not 0:00 -->
+  <time class="d t-12 num">{tr.duration_s > 0 ? clock(tr.duration_s) : ''}</time>
   <span class="acts">
     {#if onanalyze}<button class="icon-btn f" onclick={onanalyze} aria-label={t('local.analyze_label', { title: tr.title })} title={t('local.analyze')}><Icon name="waveform" size={16} /></button>{/if}
     <button class="icon-btn f" onclick={onfolder} aria-label={t('local.folder_label', { title: tr.title })} title={t('local.show_folder')}><Icon name="folder" size={16} /></button>
