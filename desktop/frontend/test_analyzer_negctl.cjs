@@ -30,8 +30,10 @@ const orig = Object.fromEntries(files.map((f) => [f, md5(f)]));
 const bodies = Object.fromEntries(files.map((f) => [f, fs.readFileSync(f)]));
 let caught = 0, missed = 0, noop = 0;
 try {
-  for (const [T, F, a, b, why] of SAB) {
+  for (let [T, F, a, b, why] of SAB) {
     const s = bodies[F].toString();
+    // autocrlf checkouts are CRLF: match multi-line anchors in the file's own line ending
+    if (s.includes('\r\n')) { a = a.replace(/\n/g, '\r\n'); b = b.replace(/\n/g, '\r\n'); }
     if (!s.includes(a)) { noop++; console.log('NO-OP (anchor missing):', why); continue; }
     fs.writeFileSync(F, s.replace(a, b));
     let failed = false;
