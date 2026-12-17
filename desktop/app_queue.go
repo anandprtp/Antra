@@ -64,6 +64,9 @@ func (a *App) runJob(qctx context.Context, w queue.Work, qev func(job.RowEvent))
 			return job.Summary{NoLibrary: true} // the queue pauses with a reason; no row is touched (I3)
 		}
 	}
+	if len(w.Tracks) > 0 && w.Tracks[0].Podcast != nil { // kind "podcast": outside the gateway ladder
+		return a.runPodcasts(qctx, w, st, qev)
+	}
 	acc, err := a.acct()
 	if err != nil {
 		return fail("the app data folder could not be opened")
