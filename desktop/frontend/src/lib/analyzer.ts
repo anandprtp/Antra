@@ -26,7 +26,8 @@ export interface AnalyzerApi {
   AnalyzerLocal(id: string): Promise<AFile>;
 }
 
-const CANCELLED = 'Cancelled.'; // Go's text for a stopped run (app_tools.go)
+// shortcut: Go (app_tools.go) has no structured cancel flag, so a stop is matched on its literal text; switch to a field if Go adds one
+const CANCELLED = 'Cancelled.';
 export const LOW_CONFIDENCE = 0.6;
 export const GALLERY_AT = 3;
 
@@ -52,7 +53,10 @@ export function createAnalyzer(api: AnalyzerApi, opts: { dropWaits?: number[] } 
       if (!cur || cur.state !== 'running') continue; // removed or cancelled meanwhile
       if (res?.report) patch(next.key, { state: 'done', report: res.report });
       else if (res?.err === CANCELLED) patch(next.key, { state: 'cancelled' });
-      else patch(next.key, { state: 'error', err: res?.err || t('tools.analyzer.err_generic') });
+      else {
+        if (res?.err) console.debug('[analyzer]', res.err); // raw backend text goes to the log, never the screen
+        patch(next.key, { state: 'error', err: t('tools.analyzer.err_generic') });
+      }
     }
     running = false;
     set((s) => ({ ...s, busy: false }));

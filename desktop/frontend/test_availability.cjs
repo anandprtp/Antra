@@ -41,7 +41,7 @@ const tl = V.tally(C);
 ok('tally', tl.ok === 2 && tl.warn === 1 && tl.muted === 1 && tl.missing === 1 && tl.total === 5, tl);
 ok('tally ignores odd states', V.tally([{ state: 'x' }]).missing === 1);
 
-// runner: unsupported never calls Go, Go errors are shown, a stale answer is dropped
+// runner: unsupported never calls Go, Go errors become the plain message, a stale answer is dropped
 (async () => {
   let calls = 0, res = {};
   const api = { AlbumAvailability: (l) => { calls++; return res[l] ?? Promise.resolve({ a: null, err: 'boom' }); } };
@@ -51,7 +51,7 @@ ok('tally ignores odd states', V.tally([{ state: 'x' }]).missing === 1);
   res['https://www.deezer.com/album/1'] = Promise.resolve({ a: { title: 'T', countries: C, notes: ['n'] }, err: '' });
   const a = await r.check(' https://www.deezer.com/album/1 ');
   ok('a result', a.a && a.a.title === 'T' && !a.err && calls === 1, a);
-  ok('Go error shown', (await r.check('https://www.deezer.com/album/2')).err === 'boom');
+  ok('Go error text NOT shown, plain message instead', (await r.check('https://www.deezer.com/album/2')).err === V.FAILED);
   res['https://www.deezer.com/album/3'] = Promise.reject(new Error('x'));
   ok('thrown -> generic', (await r.check('https://www.deezer.com/album/3')).err === V.FAILED);
   let release;

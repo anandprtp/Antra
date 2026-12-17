@@ -48,7 +48,8 @@ export function createLookup(api: { AlbumAvailability(link: string): Promise<Res
       let r: Result;
       try { r = await api.AlbumAvailability(l); } catch { r = { a: null, err: FAILED }; }
       if (my !== seq) return null;
-      return r?.a ? { a: r.a, err: '' } : { a: null, err: r?.err || FAILED };
+      if (!r?.a && r?.err) console.debug('[availability]', r.err); // raw backend text goes to the log, never the screen
+      return r?.a ? { a: r.a, err: '' } : { a: null, err: FAILED };
     },
   };
 }

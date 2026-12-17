@@ -12,7 +12,7 @@
 <div class="tools">
   <header>
     <h1 class="t-22">{t('tools.title')}</h1>
-    <Segmented label={t('tools.title')} value={tab} options={[{ id: 'analyzer', label: t('tools.tab_analyzer') }, { id: 'availability', label: t('tools.tab_availability') }]}
+    <Segmented label={t('tools.switch')} value={tab} options={[{ id: 'analyzer', label: t('tools.tab_analyzer') }, { id: 'availability', label: t('tools.tab_availability') }]}
       onchange={(id) => go('tools', id)} />
   </header>
   {#key tab}

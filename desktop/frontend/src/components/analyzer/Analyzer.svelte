@@ -37,9 +37,11 @@
     if (n === 0 && kind === 'folder') toast(t('tools.analyzer.added_none'));
   }
 
+  // one canvas reused for every file, rendered one at a time
+  let big: HTMLCanvasElement | undefined;
   function full(i: Item): string {
     if (!i.report || !root) return '';
-    const c = document.createElement('canvas');
+    const c = (big ??= document.createElement('canvas'));
     c.width = 3200; c.height = 1280;
     const ctx = c.getContext('2d');
     if (!ctx) return '';
@@ -56,7 +58,15 @@
   }
   async function saveAll() {
     try {
-      const n = await SaveAnalyzerPNGs(exportable(items).map((i) => ({ name: i.name, dataUrl: full(i) })) as never);
+      // shortcut: Go's SaveAnalyzerPNGs takes the whole list in one call (and asks for the folder once), so the PNGs are
+      // still held together; they are made one per frame so the window stays alive. Needs a per-file Go call to avoid it.
+      const out: { name: string; dataUrl: string }[] = [];
+      for (const i of exportable(items)) {
+        out.push({ name: i.name, dataUrl: full(i) });
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+      }
+      big = undefined;
+      const n = await SaveAnalyzerPNGs(out as never);
       if (n) toast(t('tools.analyzer.saved_all', { count: n }));
     } catch { toast(t('tools.analyzer.save_failed'), { tone: 'error' }); }
   }

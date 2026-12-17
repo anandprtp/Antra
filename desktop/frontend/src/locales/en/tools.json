@@ -1,5 +1,6 @@
 {
   "title": "Tools",
+  "switch": "Choose a tool",
   "tab_analyzer": "Audio analyzer",
   "tab_availability": "Album availability",
   "analyzer": {
@@ -39,7 +40,7 @@
     "state_error": "Could not read",
     "checking_d": "Decoding and measuring. A long file takes a few seconds.",
     "stopped_d": "Analysis was stopped before this file finished.",
-    "err_generic": "This file could not be analysed.",
+    "err_generic": "This file could not be analysed. It may be damaged or not an audio file.",
     "badge": "Fake lossless?",
     "uncertain": "≈ {hz} (uncertain)",
     "v_lossless": "Looks lossless",

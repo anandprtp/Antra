@@ -25,7 +25,7 @@
     const r = await look.check(link);
     if (!r) return; // a newer check is running
     busy = false;
-    if (r.err) { err = r.err; return; }
+    if (r.err) { err = r.err; res = null; last.res = null; return; } // never leave the old album under a new error
     res = r.a; q = ''; show = 'all'; artFailed = false;
     last.link = link; last.res = r.a;
   }

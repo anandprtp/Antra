@@ -79,7 +79,7 @@ ok('mono / 5.1', A.facts(rep({ channels: 1 })).find((x) => x.key === 'format').v
   waits.b({ report: null, err: 'Could not analyse this file: bad header' }); delete waits.b;
   await flush();
   st = A.read(q);
-  ok('error kept as text, run goes on', st.items[1].state === 'error' && st.items[1].err.includes('bad header') && calls.join() === 'a,b,c');
+  ok('error kept as text, run goes on', st.items[1].state === 'error' && st.items[1].err === 'This file could not be analysed. It may be damaged or not an audio file.' && !st.items[1].err.includes('bad header') && calls.join() === 'a,b,c');
   ok('summary counts', A.summary(st.items).done === 1 && A.summary(st.items).error === 1 && A.summary(st.items).left === 1, A.summary(st.items));
   // cancel: the running one and the queued ones stop
   q.add([{ id: 'd', name: 'd.flac' }]);
