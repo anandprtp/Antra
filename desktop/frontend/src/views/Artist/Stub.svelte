@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t } from "../../lib/i18n";
+  // the route mounts this file (App.svelte imports the Stubs); keyed so another artist reloads
+  import Artist from './Artist.svelte';
+  import { route } from '../../lib/route';
 </script>
-<h1 class="t-20">{t("search.title")}</h1>
-<p class="t-14 ink-3">{t("shell.coming")}</p>
+{#key $route.id}<Artist id={$route.id} />{/key}

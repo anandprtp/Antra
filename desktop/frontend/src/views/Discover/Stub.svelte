@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../lib/i18n";
+  // the route mounts this file (App.svelte imports the Stubs); the view lives beside it
+  import Discover from './Discover.svelte';
 </script>
-<h1 class="t-20">{t("discover.title")}</h1>
-<p class="t-14 ink-3">{t("shell.coming")}</p>
+<Discover />
