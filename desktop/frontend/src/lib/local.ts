@@ -57,12 +57,13 @@ export const current = (s: PlayerState): LocalTrack | null => s.list[s.i] ?? nul
 
 const VOL_KEY = 'antra.free.local_volume';
 function storedVolume(): number {
-  try { const v = Number(localStorage.getItem(VOL_KEY)); return localStorage.getItem(VOL_KEY) !== null && v >= 0 && v <= 1 ? v : 1; } catch { return 1; }
+  try { const v = Number(localStorage.getItem(VOL_KEY)); return localStorage.getItem(VOL_KEY) !== null && v > 0 && v <= 1 ? v : 1; } catch { return 1; }
 }
 
 export function createPlayer(audio: AudioLike) {
   const st = writable<PlayerState>({ list: [], i: -1, playing: false, time: 0, duration: 0, volume: storedVolume(), error: false });
   audio.volume = get(st).volume;
+  let last = get(st).volume; // the last non-zero volume, which unmute restores and which is kept as the start volume
   const set = (p: Partial<PlayerState>) => st.update((s) => ({ ...s, ...p }));
 
   function load(i: number) {
@@ -87,7 +88,13 @@ export function createPlayer(audio: AudioLike) {
     /** Back to the start of the song after 3 s, else the previous song. */
     prev() { const s = get(st); if (s.i < 0) return; if (audio.currentTime > 3 || s.i === 0) { audio.currentTime = 0; set({ time: 0 }); } else load(s.i - 1); },
     seek(sec: number) { const s = get(st); const d = s.duration || audio.duration || 0; const v = Math.max(0, d ? Math.min(sec, d) : sec); audio.currentTime = v; set({ time: v }); },
-    setVolume(v: number) { const x = Math.max(0, Math.min(1, v)); audio.volume = x; set({ volume: x }); try { localStorage.setItem(VOL_KEY, String(x)); } catch { /* none */ } },
+    setVolume(v: number) {
+      const x = Math.max(0, Math.min(1, v));
+      audio.volume = x; set({ volume: x });
+      if (x > 0) { last = x; try { localStorage.setItem(VOL_KEY, String(x)); } catch { /* none */ } }
+    },
+    /** Mute, or bring back the last volume; 0 is never kept as the start volume. */
+    toggleMute() { if (get(st).volume > 0) { audio.volume = 0; set({ volume: 0 }); } else api.setVolume(last || 1); },
     stop() { audio.pause(); set({ playing: false }); },
     // the view forwards the element's events here
     onTime() { set({ time: audio.currentTime, duration: Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : get(st).duration }); },

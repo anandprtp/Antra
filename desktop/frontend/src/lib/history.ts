@@ -2,7 +2,7 @@
 // Re-queue opens the entry's link in Preview (openLink), it never downloads blindly; Clear asks first.
 import { writable, get } from 'svelte/store';
 import { t } from './i18n';
-import { failCopy, FAIL_KINDS, serviceName } from './downloads';
+import { failCopy, serviceName } from './downloads';
 
 export { get };
 /** One entry as Go sends it (internal/history Entry + id). */
@@ -34,14 +34,9 @@ export function sourceLine(e: Entry): string {
   return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v}`).join(' · ');
 }
 
-const ERR_MAX = 140;
-/** The first error: a known failure kind gets its sentence, other text is shown as written, cut short. */
-export function errorLine(e: Entry): string {
-  const s = (e.error || '').trim();
-  if (!s) return '';
-  if ((FAIL_KINDS as readonly string[]).includes(s)) return failCopy(s);
-  return s.length > ERR_MAX ? s.slice(0, ERR_MAX).trimEnd() + '…' : s;
-}
+/** The first error as copy: a known failure kind gets its sentence, anything else the generic one. Raw upstream text
+ *  (paths, hosts, API answers) never reaches the screen (C6 copy rule). */
+export const errorLine = (e: Entry): string => ((e.error || '').trim() ? failCopy((e.error || '').trim()) : '');
 
 export const originBadge = (e: Entry): string => (e.origin === 'autosync' ? t('history.autosync') : '');
 export const titleOf = (e: Entry): string => (e.title || '').trim() || (e.url || '').replace(/^[a-z]+:\/\//i, '') || t('history.untitled');

@@ -24,7 +24,7 @@
       {#each parts as p, i (i)}{#if i}<span class="dot" aria-hidden="true">·</span>{/if}<span class:bad={p.bad}>{p.text}</span>{/each}
     </p>
     {#if src}<p class="src t-12 num">{src}</p>{/if}
-    {#if err}<p class="err t-12"><Icon name="alert-circle" size={14} /><bdi title={e.error}>{err}</bdi></p>{/if}
+    {#if err}<p class="err t-12"><Icon name="alert-circle" size={14} /><span>{err}</span></p>{/if}
   </div>
   {#if e.url}<button class="btn quiet again" onclick={onrequeue} aria-label={t('history.requeue_label', { title })}><Icon name="retry" size={16} />{t('history.requeue')}</button>{/if}
 </article>
@@ -44,5 +44,5 @@
   .src { color: var(--ink-3); }
   .err { display: flex; align-items: center; gap: 6px; color: var(--ink-2); min-width: 0; }
   .err :global(.icon) { color: var(--negative); flex: none; }
-  .err bdi { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .err span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

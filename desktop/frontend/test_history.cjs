@@ -34,9 +34,12 @@ const E = (x = {}) => ({ id: 'e1', date: '2026-12-17T10:05:00Z', url: 'https://w
   // error line: a known failure kind gets its sentence; other text is kept short; none when no error
   ok('no error', H.errorLine(E()) === '');
   ok('kind -> copy', H.errorLine(E({ error: 'no_source' })).length > 8 && !H.errorLine(E({ error: 'no_source' })).includes('no_source'));
-  const long = 'x'.repeat(400);
-  ok('long text cut', H.errorLine(E({ error: long })).length <= 141 && H.errorLine(E({ error: long })).endsWith('…'));
-  ok('plain text kept', H.errorLine(E({ error: 'Track not available in your region' })) === 'Track not available in your region');
+  const generic = H.errorLine(E({ error: 'zzz-unknown-kind' }));
+  ok('unknown text -> the generic sentence, never raw', generic.length > 8 && !generic.includes('zzz') && generic === H.errorLine(E({ error: 'Track not available in your region' })), generic);
+  ok('raw path never shown', !H.errorLine(E({ error: 'open C:\\secret\\file.flac: denied' })).includes('secret'));
+  ok('long raw text never shown', !H.errorLine(E({ error: 'x'.repeat(400) })).includes('xxx'));
+  const entry = fs.readFileSync(path.join(__dirname, 'src/components/history/Entry.svelte'), 'utf8');
+  ok('entry never puts e.error in the markup', !/e\.error/.test(entry.replace(/<script[\s\S]*?<\/script>/, '')), entry.length);
 
   // origin badge
   ok('auto-sync badge', H.originBadge(E({ origin: 'autosync' })) === 'Auto-sync');

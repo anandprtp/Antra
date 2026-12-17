@@ -11,8 +11,6 @@
 
   const tr = $derived(current(st));
   const dur = $derived(st.duration || tr?.duration_s || 0);
-  let muteFrom = 1;
-  function mute() { if (st.volume > 0) { muteFrom = st.volume; player.setVolume(0); } else player.setVolume(muteFrom || 1); }
   const volIcon = $derived(st.volume === 0 ? 'volume-off' : st.volume < 0.5 ? 'volume-low' : 'volume');
 </script>
 
@@ -47,7 +45,7 @@
 
     <div class="end">
       <button class="icon-btn" aria-pressed={lyricsOpen} onclick={() => (lyricsOpen = !lyricsOpen)} aria-label={t('local.lyrics')} title={t('local.lyrics')}><Icon name="lyrics" size={18} /></button>
-      <button class="icon-btn" onclick={mute} aria-label={st.volume === 0 ? t('local.unmute') : t('local.mute')}><Icon name={volIcon} size={18} /></button>
+      <button class="icon-btn" onclick={() => player.toggleMute()} aria-label={st.volume === 0 ? t('local.unmute') : t('local.mute')}><Icon name={volIcon} size={18} /></button>
       <input class="vol" type="range" min="0" max="1" step="0.01" value={st.volume} aria-label={t('local.volume')} style:--p="{st.volume * 100}%"
         oninput={(e) => player.setVolume(Number((e.currentTarget as HTMLInputElement).value))} />
     </div>

@@ -30,7 +30,10 @@
 
   const tab = $derived(tabOf($route.id));
   const openId = $derived(openOf($route.id));
+  let qIn = $state('');
   let q = $state('');
+  // the grid re-filters after a 120 ms pause, not on every keystroke (thousands of tiles)
+  $effect(() => { const v = qIn; const id = setTimeout(() => (q = v), 120); return () => clearTimeout(id); });
   const ofTab = $derived(byKind(lib.list, tab));
   const shown = $derived(search(ofTab, q));
   const albums = $derived(lib.list.filter((r) => r.kind === 'album').length);
@@ -108,7 +111,7 @@
 <audio bind:this={audio} preload="metadata" ontimeupdate={() => player?.onTime()} onloadedmetadata={() => player?.onTime()}
   onended={() => player?.onEnded()} onerror={() => player?.onError()} onpause={() => player?.onPause()} onplay={() => player?.onPlay()}></audio>
 
-<div class="loc">
+<div class="loc" class:lyr-open={lyricsOpen && !!now}>
   {#if openId}
     {#if open}
       <Detail r={open} tracks={rel.tracks} status={rel.id === open.id ? rel.status : 'loading'} playingId={from?.id === open.id ? now?.id ?? '' : ''}
@@ -126,9 +129,9 @@
     <header class="top">
       <div>
         <h1 class="sr-only">{t('local.title')}</h1>
-        <div class="tabs" role="tablist" aria-label={t('local.title')}>
-          <button role="tab" class="t-22" aria-selected={tab === 'albums'} onclick={() => go('local')}>{t('local.albums')}</button>
-          <button role="tab" class="t-22" aria-selected={tab === 'playlists'} onclick={() => go('local', 'playlists')}>{t('local.playlists')}</button>
+        <div class="tabs" role="group" aria-label={t('local.title')}>
+          <button class="t-22" aria-pressed={tab === 'albums'} onclick={() => go('local')}>{t('local.albums')}</button>
+          <button class="t-22" aria-pressed={tab === 'playlists'} onclick={() => go('local', 'playlists')}>{t('local.playlists')}</button>
         </div>
         <p class="t-14 ink-2 num sum">
           {#if lib.status === 'ok' && lib.list.length}{t('local.summary_albums', { count: albums })} · {t('local.summary_playlists', { count: lists })} · {t('local.summary_songs', { count: songs })}
@@ -157,14 +160,14 @@
         <div class="ea"><button class="btn primary" onclick={() => go('download')}><Icon name="download" size={16} />{t('local.go_download')}</button><button class="btn quiet" onclick={() => go('settings')}>{t('local.open_settings')}</button></div>
       </div>
     {:else}
-      <div class="tools"><div class="search"><Field label={t('local.search')} hideLabel placeholder={t('local.search_hint')} bind:value={q} /></div>
+      <div class="tools"><div class="search"><Field label={t('local.search')} hideLabel placeholder={t('local.search_hint')} bind:value={qIn} /></div>
         {#if q.trim()}<p class="t-14 ink-2 num">{t('local.matches', { count: shown.length, all: ofTab.length })}</p>{/if}</div>
       {#if shown.length}
         <div class="grid" role="list" aria-label={tab === 'playlists' ? t('local.playlists') : t('local.albums')}>
           {#each shown as r (r.id)}<div role="listitem"><Tile {r} playing={from?.id === r.id && !!st?.playing} onopen={() => go('local', 'r:' + r.id)} onplay={() => void playRelease(r)} /></div>{/each}
         </div>
       {:else if q.trim()}
-        <div class="msg"><p class="t-16 ink-2">{t('local.no_match')}</p><button class="btn quiet" onclick={() => (q = '')}>{t('local.clear_search')}</button></div>
+        <div class="msg"><p class="t-16 ink-2">{t('local.no_match')}</p><button class="btn quiet" onclick={() => { qIn = ''; q = ''; }}>{t('local.clear_search')}</button></div>
       {:else}
         <div class="msg"><p class="t-16 ink-2">{tab === 'playlists' ? t('local.no_playlists') : t('local.no_albums')}</p></div>
       {/if}
@@ -174,7 +177,7 @@
   {#if player && st && now}
     <div class="dock">
       {#if lyricsOpen}<div class="lyrcard"><Lyrics lyrics={lyr.data} status={lyr.id === now.id ? lyr.status : 'loading'} ms={st.time * 1000} onseek={(s) => player?.seek(s)} /></div>{/if}
-      <PlayerBar {player} {st} art={artURL(from?.art_id ?? '')} bind:lyricsOpen onopen={from ? () => go('local', 'r:' + from!.id) : undefined} />
+      <div class="barwrap"><PlayerBar {player} {st} art={artURL(from?.art_id ?? '')} bind:lyricsOpen onopen={from ? () => go('local', 'r:' + from!.id) : undefined} /></div>
     </div>
   {/if}
 </div>
@@ -188,7 +191,7 @@
   :global(:root[data-motion='still']) .top :global(.spin) { animation: none; }
   .tabs { display: flex; gap: 4px 20px; flex-wrap: wrap; }
   .tabs button { white-space: nowrap; color: var(--ink-3); border-radius: 6px; transition: color var(--t-1, 120ms); }
-  .tabs button:hover, .tabs button[aria-selected='true'] { color: var(--ink); }
+  .tabs button:hover, .tabs button[aria-pressed='true'] { color: var(--ink); }
   .tabs button:focus-visible { outline: 2px solid var(--light); outline-offset: 4px; }
 
   .tools { display: flex; align-items: center; gap: 16px; margin: 24px 0 28px; flex-wrap: wrap; }
@@ -211,6 +214,13 @@
   .skel.head .sa { width: 240px; }
   .skel.head .sl { width: 320px; height: 28px; }
 
-  .dock { position: sticky; bottom: 12px; z-index: 5; margin-top: 32px; display: flex; flex-direction: column; gap: 8px; }
-  .lyrcard { align-self: flex-end; width: min(460px, 100%); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .24); }
+  .dock { position: sticky; bottom: 0; z-index: 5; margin-top: 32px; display: flex; flex-direction: column; gap: 8px; }
+  /* a strip of page ground under the bar, so rows never show through the gap at the window's foot */
+  .barwrap { background: var(--ground); padding-bottom: 12px; }
+  .lyrcard { border-radius: 16px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .24); }
+  /* wide: the lyrics take their own column on the right and the page keeps clear of it; narrow: a full-width panel */
+  @container (min-width: 1100px) {
+    .lyrcard { align-self: flex-end; width: 460px; }
+    .lyr-open :global(.detail .list), .lyr-open .grid, .lyr-open .tools { margin-right: 476px; }
+  }
 </style>

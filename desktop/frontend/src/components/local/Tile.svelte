@@ -19,7 +19,7 @@
     <span class="s t-12">{sub || ' '}</span>
     <span class="q t-12 num">{t('local.tracks', { count: r.tracks })}</span>
   </button>
-  <button class="play" aria-label={t('local.play_label', { title: r.title || t('local.untitled') })} onclick={onplay}><Icon name="play" size={18} strokeWidth={0} class="solid" /></button>
+  <span class="ov"><button class="play" aria-label={t('local.play_label', { title: r.title || t('local.untitled') })} onclick={onplay}><Icon name="play" size={18} strokeWidth={0} class="solid" /></button></span>
 </article>
 
 <style>
@@ -33,8 +33,10 @@
   .playing .t { color: var(--light); }
   .s { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .q { color: var(--ink-3); margin-top: 2px; }
+  /* a square over the cover (the cover is the tile's full width), so the play button sits on its corner at any size */
+  .ov { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; display: flex; align-items: flex-end; justify-content: flex-end; padding: 10px; pointer-events: none; }
   .play {
-    position: absolute; right: 10px; bottom: 74px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+    pointer-events: auto; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
     background: var(--invert-bg); color: var(--invert-ink); opacity: 0; transform: translateY(6px);
     transition: opacity var(--t-1, 120ms), transform var(--t-2, 200ms) var(--ease-out, ease);
   }

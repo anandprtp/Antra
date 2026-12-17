@@ -23,6 +23,11 @@ const SAB = [
   [T, LY, "const at = $derived(lyricIndex(lines, ms));", "const at = $derived(0);", 'synced line does not follow the time'],
   [T, PB, "oninput={(e) => player.setVolume(", "oninput={(e) => console.log(", 'volume slider not wired'],
   [T, V, "ontimeupdate={() => player?.onTime()}", "", 'audio time not forwarded'],
+  [T, L, "if (x > 0) { last = x; try", "if (true) { last = x; try", 'slider at 0 saved as the start volume'],
+  [T, L, "toggleMute() { if (get(st).volume > 0) { audio.volume = 0; set({ volume: 0 }); } else api.setVolume(last || 1); },", "toggleMute() { api.setVolume(get(st).volume > 0 ? 0 : 1); },", 'mute saves 0 and unmute forgets the volume'],
+  [T, V, "const id = setTimeout(() => (q = v), 120);", "q = v; const id = 0;", 'search not debounced'],
+  [T, V, ".lyr-open :global(.detail .list), .lyr-open .grid, .lyr-open .tools { margin-right: 476px; }", "", 'lyrics cover the track list'],
+  [T, 'src/components/local/Detail.svelte', "{#each tracks as tr, i (tr.id)}", "{#each [] as tr, i (tr.id)}", 'release opens without its tracks'],
 ];
 
 const run = (f) => cp.spawnSync(process.execPath, [f], { cwd: __dirname, timeout: 30000 }).status;

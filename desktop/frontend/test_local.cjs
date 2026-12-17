@@ -96,6 +96,16 @@ const S = (p) => { let v; p.subscribe((x) => (v = x))(); return v; };
   const c = fakeAudio(); const r = L.createPlayer(c);
   r.toggle(); r.prev(); r.playList([], 0);
   ok('controls do nothing with nothing loaded', c.plays === 0 && S(r).i === -1);
+  // mute: 0 is never kept as the start volume; unmute restores the last non-zero volume, also after the slider hit 0
+  p.setVolume(0.6); p.toggleMute();
+  ok('mute silences', a.volume === 0 && S(p).volume === 0);
+  ok('mute does not save 0', store['antra.free.local_volume'] === '0.6', store);
+  p.toggleMute(); ok('unmute restores the last volume', a.volume === 0.6 && S(p).volume === 0.6);
+  p.setVolume(0.3); p.setVolume(0);
+  ok('slider to 0 does not save 0', store['antra.free.local_volume'] === '0.3');
+  p.toggleMute(); ok('unmute after the slider hit 0', a.volume === 0.3);
+  store['antra.free.local_volume'] = '0';
+  ok('a stored 0 starts at full', S(L.createPlayer(fakeAudio())).volume === 1);
   store['antra.free.local_volume'] = 'banana';
   ok('bad stored volume -> full', L.createPlayer(fakeAudio()).subscribe ? S(L.createPlayer(fakeAudio())).volume === 1 : false);
 
@@ -111,7 +121,31 @@ const S = (p) => { let v; p.subscribe((x) => (v = x))(); return v; };
   ok('player bar: volume slider wired', /class="vol"[^>]*oninput=\{\(e\) => player\.setVolume\(/.test(bar));
   const view = read('views/Local/Stub.svelte');
   ok('view: one <audio> forwards its events', /<audio[^>]*ontimeupdate=/.test(view) && /onended=/.test(view));
-  ok('view: albums/playlists tabs', /role="tablist"/.test(view) && /'playlists'/.test(view));
+  ok('view: albums/playlists switch is plain pressed buttons', /aria-pressed=\{tab === 'albums'\}/.test(view) && /aria-pressed=\{tab === 'playlists'\}/.test(view) && !/role="tab"/.test(view));
+  ok('view: a release opens through LocalRelease into Detail', /await LocalRelease\(id\)/.test(view) && /<Detail[^>]*tracks=\{rel\.tracks\}/.test(view));
+  ok('view: search is debounced', /setTimeout\(\(\) => \(q = /.test(view));
+  ok('view: lyrics reserve their own column at wide widths', /@container \(min-width: 1100px\)/.test(view) && /\.lyr-open/.test(view));
+  ok('player bar mute goes through toggleMute', bar.includes('player.toggleMute()'));
+  ok('tile play button sits on the cover, not at a fixed offset', !/bottom: 74px/.test(read('components/local/Tile.svelte')));
+
+  // render the release page: its tracks are on screen
+  const { compile } = await import('svelte/compiler');
+  const plug = { name: 'svelte', setup(b) {
+    b.onResolve({ filter: /\?worker$/ }, (x) => ({ path: x.path, namespace: 'stub' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: 'export default class W {}', loader: 'js' }));
+    b.onLoad({ filter: /\.svelte$/ }, (x) => ({ contents: compile(fs.readFileSync(x.path, 'utf8'), { filename: x.path, generate: 'server' }).js.code, loader: 'js' }));
+  } };
+  const files = Object.fromEntries(fs.readdirSync(path.join(__dirname, 'src/locales/en')).map((f) => ['../locales/en/' + f, JSON.parse(fs.readFileSync(path.join(__dirname, 'src/locales/en', f), 'utf8'))]));
+  const rb = await esbuild.build({ stdin: { contents: "export { render } from 'svelte/server'; export { default as Detail } from './src/components/local/Detail.svelte';", resolveDir: __dirname, loader: 'js' },
+    bundle: true, format: 'cjs', platform: 'node', write: false, plugins: [plug], define: { 'import.meta.glob': '__glob' }, logLevel: 'silent' });
+  const rm = { exports: {} };
+  new Function('module', 'exports', 'require', '__glob', rb.outputFiles[0].text)(rm, rm.exports, require, () => files);
+  const rel = { id: 'x', kind: 'album', title: 'Al', artist: 'A', year: '2020', art_id: '', tracks: 2, added_at: 0 };
+  const html = (status, tracks) => rm.exports.render(rm.exports.Detail, { props: { r: rel, tracks, status, onplay() {}, onshuffle() {}, onfolder() {}, onback() {}, onretry() {} } }).body;
+  const h = html('ok', [T(0, { title: 'Song <One>' }), T(1, { title: 'Second', disc: 2 })]);
+  ok('release page lists its tracks', h.includes('Song &lt;One>') && h.includes('Second') && h.includes('Disc 2'), h.match(/Song[^<]*.{0,20}/)?.[0]);
+  ok('release page loading shows no tracks', !html('loading', []).includes('Song'));
+  ok('release page error offers retry', html('error', []).includes('Retry'));
   for (const f of ['views/Local/Stub.svelte', 'components/local/Lyrics.svelte', 'components/local/PlayerBar.svelte', 'components/local/Tile.svelte', 'components/local/Detail.svelte'])
     ok(`no {@html} in ${f}`, !/\{@html/.test(read(f)));
 

@@ -74,7 +74,7 @@
 </Dialog>
 
 <style>
-  .hist { max-width: 960px; padding-top: 8px; }
+  .hist { padding-top: 8px; }
   .top { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
   .sum { margin-top: 4px; }
   .day + .day { margin-top: 28px; }
