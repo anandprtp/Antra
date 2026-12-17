@@ -4,6 +4,9 @@
   "forward": "Forward",
   "history": "History",
   "palette": "Paste a link or type a command",
+  "autosync_added_one": "Auto-sync added {count} new track to Downloads.",
+  "autosync_added_other": "Auto-sync added {count} new tracks to Downloads.",
+  "autosync_view": "Show",
   "nav": {
     "main": "Main",
     "download": "Download",

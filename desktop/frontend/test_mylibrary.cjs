@@ -74,8 +74,16 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   ok('other stages pass through', M.endState({ Stage: 'waiting' }).Stage === 'waiting');
 
   // fixed copy for Go's answers: users never see Go's or the service's own text
-  ok('a refused value maps to refused', M.connErrKey('Spotify did not accept that sp_dc cookie.') === 'refused');
-  ok('a failed check maps to connect_failed', M.connErrKey('Could not check the cookie with Spotify: dial tcp') === 'connect_failed' && M.connErrKey('Could not save the token: x') === 'connect_failed');
+  ok('a refused value maps to refused', M.connErrKey({ Code: 'refused', Err: 'Could not check' }) === 'refused');
+  ok('a failed check maps to connect_failed (by Go\'s code, not its words)', M.connErrKey({ Code: 'failed', Err: 'x' }) === 'connect_failed' && M.connErrKey({ Code: 'refused', Err: 'Could not save the token: x' }) === 'refused');
+  ok('login: a failed check reads as connect_failed', M.loginErrKey({ Stage: 'failed', Browser: 'Edge', Conn: { Connected: false, Err: 'x', Code: 'failed' } }) === 'connect_failed');
+  // the auto-sync toast: only a scheduled run that queued tracks, never the first (baseline) answer
+  const run = (at, sch, pl) => ({ At: at, Scheduled: sch, Skipped: '', Playlists: pl });
+  ok('syncAdded: baseline answer is silent', M.syncAdded(run('t1', true, [{ Name: 'a', New: 3, Err: '' }]), null) === 0);
+  ok('syncAdded: a new scheduled run counts its new tracks', M.syncAdded(run('t2', true, [{ Name: 'a', New: 3, Err: '' }, { Name: 'b', New: 2, Err: 'x' }]), 't1') === 3);
+  ok('syncAdded: the same run is not counted twice', M.syncAdded(run('t2', true, [{ Name: 'a', New: 3, Err: '' }]), 't2') === 0);
+  ok('syncAdded: Sync now is not toasted', M.syncAdded(run('t3', false, [{ Name: 'a', New: 3, Err: '' }]), 't2') === 0);
+  ok('shell polls AutoSyncStatus on the status cadence', M.SYNC_POLL_MS === 30_000 && /setInterval\(askSync, SYNC_POLL_MS\)/.test(R('src/App.svelte')) && /syncAdded\(r, seenAt\)/.test(R('src/App.svelte')));
   ok('login: no browser', M.loginErrKey({ Stage: 'failed', Browser: '', Message: 'raw' }) === 'no_browser');
   ok('login: cancelled', M.loginErrKey({ Stage: 'cancelled', Browser: 'Edge' }) === 'login_cancelled');
   ok('login: refused by the service', M.loginErrKey({ Stage: 'failed', Browser: 'Edge', Conn: { Connected: false, Err: 'nope' } }) === 'refused');
@@ -88,7 +96,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   const RAW = /\{(?![#:/@])[^}]*\.(Err|Message|err|Skipped)\s*\}|String\(e\)|why: (last|String|e\b)/; // a rendered {x.Err}, not an {#if x.Err}
   for (const f of ['src/views/MyLibrary/MyLibrary.svelte', 'src/components/mylibrary/ConnectDialog.svelte', 'src/components/mylibrary/PlaylistRows.svelte', 'src/views/Settings/SourcesSync.svelte', 'src/components/import/ImportPrompt.svelte'])
     { const mk = R(f).split('</script>').slice(1).join(''); ok(`${f}: no raw Go text shown`, mk && !RAW.test(mk) && !/String\(e\)/.test(R(f)), (RAW.exec(mk) || [])[0]); }
-  ok('connect dialog picks copy through connErrKey/loginErrKey', /connErrKey\(c\.Err\)/.test(R('src/components/mylibrary/ConnectDialog.svelte')) && /loginErrKey\(/.test(R('src/components/mylibrary/ConnectDialog.svelte')));
+  ok('connect dialog picks copy through connErrKey/loginErrKey', /connErrKey\(c\)/.test(R('src/components/mylibrary/ConnectDialog.svelte')) && /loginErrKey\(/.test(R('src/components/mylibrary/ConnectDialog.svelte')));
 
   // episode picker wiring: Download hands over the picked rows, newest first
   const ep = R('src/components/podcast/EpisodePicker.svelte');

@@ -2,7 +2,7 @@
    restored byte-identically (md5). Run: node test_local_negctl.cjs */
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 const md5 = (p) => crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex');
-const L = 'src/lib/local.ts', V = 'src/views/Local/Stub.svelte', LY = 'src/components/local/Lyrics.svelte', PB = 'src/components/local/PlayerBar.svelte';
+const L = 'src/lib/local.ts', V = 'src/views/Local/Local.svelte', LY = 'src/components/local/Lyrics.svelte', PB = 'src/components/local/PlayerBar.svelte';
 const T = 'test_local.cjs';
 const SAB = [
   [T, L, "const want = tab === 'playlists' ? 'playlist' : 'album';", "const want = 'album';", 'playlists tab shows albums'],

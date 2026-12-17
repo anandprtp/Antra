@@ -2,7 +2,7 @@
 // The bindings live in lib/api; this module takes them as arguments so test_mylibrary.cjs can drive it offline.
 
 export type Service = 'spotify' | 'apple';
-export type ConnState = { Connected: boolean; Name: string; Err: string };
+export type ConnState = { Connected: boolean; Name: string; Err: string; Code?: string };
 export type LoginState = { Service: string; Stage: string; Browser: string; Message: string; Conn?: ConnState | null };
 export type LibPlaylist = { ID: string; Name: string; URL: string; ImageURL: string; Owner: string; Description: string; TrackCount: number; Algorithmic: boolean };
 export type LibAlbum = { ID: string; Name: string; URL: string; ImageURL: string; Artists: string; Year: number };
@@ -10,7 +10,7 @@ export type LibArtist = { ID: string; Name: string; URL: string; ImageURL: strin
 export type SpotifyLib = { LikedCount: number; Playlists: LibPlaylist[] | null; Albums: LibAlbum[] | null; Artists: LibArtist[] | null };
 export type AppleLib = { SongsCount: number; Playlists: LibPlaylist[] | null };
 export type Tracked = { URL: string; Name: string; Count: number; LastSyncTS: number; SyncEnabled: boolean };
-export type SyncResult = { At: string; Playlists: { Name: string; New: number; Err: string }[] | null; Skipped: string };
+export type SyncResult = { At: string; Playlists: { Name: string; New: number; Err: string }[] | null; Skipped: string; Scheduled?: boolean };
 
 export const SERVICES: { id: Service; name: string }[] = [
   { id: 'spotify', name: 'Spotify' },
@@ -91,15 +91,22 @@ export const wantsPaste = (s: LoginState) => s.Stage === 'failed' && !s.Browser 
 
 /* ── fixed copy for Go's answers ─────────────────────────────────────────────────────────────────────────────── */
 // Users never see Go's or a service's own error text: each answer picks a fixed sentence from mylibrary.json.
-/** A refused connect (paste or browser): Go says "Could not check/save …" when the service or the disk failed, and
- *  anything else when the value itself was refused. Returns a mylibrary.* key. */
-export const connErrKey = (err: string) => (/^Could not (check|save)/i.test(String(err || '')) ? 'connect_failed' : 'refused');
+/** A refused connect (paste or browser): Go's Code is "failed" when the network, the service or the disk failed, and
+ *  "refused" when the value itself was turned down. Returns a mylibrary.* key. */
+export const connErrKey = (c: { Code?: string } | null | undefined) => (c?.Code === 'failed' ? 'connect_failed' : 'refused');
 /** The sentence under a browser login that did not end connected. Returns a mylibrary.* key. */
 export function loginErrKey(s: LoginState): string {
   if (wantsPaste(s)) return 'no_browser';
   if (s.Stage === 'cancelled') return 'login_cancelled';
-  if (s.Conn && !s.Conn.Connected && s.Conn.Err) return connErrKey(s.Conn.Err);
+  if (s.Conn && !s.Conn.Connected && (s.Conn.Err || s.Conn.Code)) return connErrKey(s.Conn);
   return 'login_failed';
+}
+/* ── auto-sync toast (the shell asks Go on the C6 status cadence) ────────────────────────────────────────────────── */
+export const SYNC_POLL_MS = 30_000;
+/** Tracks a scheduled run queued since the last answer `seenAt` (null = no answer yet: that one is the baseline). */
+export function syncAdded(r: SyncResult | null | undefined, seenAt: string | null): number {
+  if (!r?.At || seenAt === null || r.At === seenAt || !r.Scheduled) return 0;
+  return (r.Playlists ?? []).reduce((n, p) => n + (p.Err ? 0 : Math.max(0, p.New || 0)), 0);
 }
 /** Why an auto-sync run was skipped (Go's code) as a settings.* key. */
 export const skipKey = (code: string) => (code === 'sign_in' ? 'skip_sign_in' : 'skip_other');

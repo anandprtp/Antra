@@ -5,8 +5,8 @@
   import { clock, type LocalTrack } from '../../lib/local';
   import { t } from '../../lib/i18n';
 
-  let { tr, n, albumArtist, playing = false, onplay, onfolder }:
-    { tr: LocalTrack; n: number; albumArtist: string; playing?: boolean; onplay: () => void; onfolder: () => void } = $props();
+  let { tr, n, albumArtist, playing = false, onplay, onfolder, onanalyze }:
+    { tr: LocalTrack; n: number; albumArtist: string; playing?: boolean; onplay: () => void; onfolder: () => void; onanalyze?: () => void } = $props();
 </script>
 
 <div class="row" class:playing>
@@ -19,11 +19,14 @@
   </button>
   <span class="ly t-12">{#if tr.has_lyrics}<Icon name="lyrics" size={14} label={tr.has_synced ? t('local.has_synced') : t('local.has_lyrics')} />{/if}</span>
   <time class="d t-12 num">{clock(tr.duration_s)}</time>
-  <button class="icon-btn f" onclick={onfolder} aria-label={t('local.folder_label', { title: tr.title })} title={t('local.show_folder')}><Icon name="folder" size={16} /></button>
+  <span class="acts">
+    {#if onanalyze}<button class="icon-btn f" onclick={onanalyze} aria-label={t('local.analyze_label', { title: tr.title })} title={t('local.analyze')}><Icon name="waveform" size={16} /></button>{/if}
+    <button class="icon-btn f" onclick={onfolder} aria-label={t('local.folder_label', { title: tr.title })} title={t('local.show_folder')}><Icon name="folder" size={16} /></button>
+  </span>
 </div>
 
 <style>
-  .row { display: grid; grid-template-columns: minmax(0, 1fr) 24px 52px 36px; align-items: center; gap: 8px; height: var(--row-h); border-radius: 10px; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 24px 52px auto; align-items: center; gap: 8px; height: var(--row-h); border-radius: 10px; }
   .row:hover, .row:focus-within { background: var(--surface); }
   .main { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; height: 100%; text-align: left; min-width: 0; border-radius: 10px; }
   .main:focus-visible { outline: 2px solid var(--light); outline-offset: -2px; }
@@ -40,6 +43,7 @@
   .playing .tt { color: var(--light); }
   .ly { color: var(--ink-3); display: grid; place-items: center; }
   .d { color: var(--ink-3); text-align: right; }
+  .acts { display: flex; gap: 2px; }
   .f { opacity: 0; width: 32px; height: 32px; }
   .row:hover .f, .f:focus-visible { opacity: 1; }
   @media (hover: none) { .f { opacity: 1; } }

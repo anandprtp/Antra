@@ -4,7 +4,7 @@
   import { analyzer, colours } from '../../views/Tools/store';
   import { summary, exportable, fakeBadge, verdict, BADGE_TEXT, type Item } from '../../lib/analyzer';
   import { MAPS, decodeCols, FULL, example, type MapName } from '../../lib/spectrogram';
-  import { SaveAnalyzerPNG, SaveAnalyzerPNGs } from '../../lib/api';
+  import { SaveAnalyzerPNG, AnalyzerExportFolder, SaveAnalyzerPNGInFolder } from '../../lib/api';
   import { t } from '../../lib/i18n';
   import { toast } from '../../lib/toast';
   import Icon from '../ui/Icon.svelte';
@@ -57,18 +57,16 @@
     } catch { toast(t('tools.analyzer.save_failed'), { tone: 'error' }); }
   }
   async function saveAll() {
-    try {
-      // shortcut: Go's SaveAnalyzerPNGs takes the whole list in one call (and asks for the folder once), so the PNGs are
-      // still held together; they are made one per frame so the window stays alive. Needs a per-file Go call to avoid it.
-      const out: { name: string; dataUrl: string }[] = [];
-      for (const i of exportable(items)) {
-        out.push({ name: i.name, dataUrl: full(i) });
-        await new Promise((r) => requestAnimationFrame(() => r(null)));
-      }
-      big = undefined;
-      const n = await SaveAnalyzerPNGs(out as never);
-      if (n) toast(t('tools.analyzer.saved_all', { count: n }));
-    } catch { toast(t('tools.analyzer.save_failed'), { tone: 'error' }); }
+    // T11-B: Go asks for the folder once, then each PNG is made and sent on its own (one data URL in flight)
+    let n = 0, failed = 0;
+    try { if (!(await AnalyzerExportFolder())) return; } catch { toast(t('tools.analyzer.save_failed'), { tone: 'error' }); return; }
+    for (const i of exportable(items)) {
+      try { if (await SaveAnalyzerPNGInFolder(i.name, full(i))) n++; else failed++; } catch { failed++; }
+      await new Promise((r) => requestAnimationFrame(() => r(null))); // the window stays alive between files
+    }
+    big = undefined;
+    if (failed) toast(t('tools.analyzer.save_failed'), { tone: 'error' });
+    if (n) toast(t('tools.analyzer.saved_all', { count: n }));
   }
 
   const tone = { good: 'check', bad: 'alert-circle', plain: 'info' } as const;

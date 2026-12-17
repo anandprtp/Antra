@@ -59,7 +59,7 @@
     busy = true; error = '';
     try {
       const c = (await (service === 'spotify' ? ConnectSpotify(shape.value) : ConnectApple(shape.value))) as ConnState;
-      if (c.Connected) { onconnected(c); open = false; } else error = t(`mylibrary.${connErrKey(c.Err)}`, { name });
+      if (c.Connected) { onconnected(c); open = false; } else error = t(`mylibrary.${connErrKey(c)}`, { name });
     } catch {
       error = t('mylibrary.connect_failed', { name });
     } finally { value = ''; busy = false; }

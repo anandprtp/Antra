@@ -213,6 +213,7 @@ type Result struct {
 	At        string
 	Playlists []PlaylistResult
 	Skipped   string // "sign_in" when signed out
+	Scheduled bool   // fired by the schedule (the UI toasts these), not by Sync now
 }
 
 // Run syncs every enabled tracked playlist. Ids advance only after the job is enqueued; a failed

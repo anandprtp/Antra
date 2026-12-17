@@ -19,7 +19,14 @@ function checks(src) {
   const c = [];
   const ok = (name, v) => c.push([name, !!v]);
   const all = walk(path.join(__dirname, 'src')).map((p) => [path.relative(__dirname, p).split(path.sep).join('/'), fs.readFileSync(p, 'utf8')]);
-  ok('old views gone', !/SignIn|UsageChip|legacy\.css/.test(src.app) && !all.some(([p]) => /(?<!views\/(Search|Artist|Discover|MyLibrary|Local|History|Tools)\/)Stub\.svelte$|SignIn\.svelte$|UsageChip|legacy\.css/.test(p)));
+  ok('old views gone', !/SignIn|UsageChip|legacy\.css/.test(src.app) && !all.some(([p]) => /Stub\.svelte$|SignIn\.svelte$|UsageChip|legacy\.css/.test(p)));
+  // C7 Task 13: every route mounts its real view; no stub is left anywhere
+  ok('every C7 route mounts its view', ['Search', 'Discover', 'MyLibrary', 'Local', 'History', 'Tools'].every((v) => new RegExp(`import ${v} from './views/${v}/${v}\\.svelte'`).test(src.app) && new RegExp(`<${v} />`).test(src.app)) && !/Stub/.test(src.app));
+  ok('another artist reloads the picker', /\{#key \$route\.id\}<Artist id=\{\$route\.id\} \/>\{\/key\}/.test(src.app));
+  ok('the import prompt is mounted once, at start', (src.app.match(/<ImportPrompt auto ondone=\{refresh\} \/>/g) || []).length === 1 && all.filter(([, s]) => /<ImportPrompt auto/.test(s)).length === 1);
+  ok('file drop registered with Wails (T11-A)', /OnFileDrop\(\(\) => \{\}, false\)/.test(src.app));
+  ok('a pasted artist link opens the artist route (C7-R15)', /const open = \(\) => go\('artist', artists\[0\]\)/.test(src.dl) && /!releases\.length && !linkErrors\.length\) \{ text = ''; open\(\);/.test(src.dl) && /r\.Releases \|\| r\.Junk \|\| r\.Errors \|\| r\.Artists/.test(src.dl));
+  ok('a podcast previews in the episode picker', /\{#if r\.Kind === 'podcast'\}<EpisodePicker release=\{r\}/.test(src.dl));
   ok('signed out or first run shows Get started', /const inApp = \$derived\(!!acct\?\.signedIn && !firstRun\)/.test(src.app) && /\{#if !inApp \|\| \$route\.name === 'start'\}/.test(src.app));
   ok('first run decided by needsFirstRun', /firstRun = needsFirstRun\(/.test(src.app));
   ok('Get started hands back to the shell', /<Start ondone=\{refresh\}/.test(src.app) && /ondone\(\)/.test(src.start));
@@ -71,6 +78,13 @@ const sab = [
   ['start', "shownStep !== step) void tick()", "shownStep !== step && false) void tick()"],
   ['group', "? t('downloads.job.in_library')", "? t('downloads.job.saved')"],
   ['set', 'void load(); return', 'void load(); downloads.start(); return'],
+  ['app', "<Search />", '<SearchStub />'],
+  ['app', '{#key $route.id}<Artist id={$route.id} />{/key}', '<Artist id={$route.id} />'],
+  ['app', '<ImportPrompt auto ondone={refresh} />', ''],
+  ['app', 'OnFileDrop(() => {}, false);', ''],
+  ['dl', "const open = () => go('artist', artists[0]);", 'const open = () => {};'],
+  ['dl', ' || r.Artists) show(r)', ') show(r)'],
+  ['dl', "{#if r.Kind === 'podcast'}<EpisodePicker", "{#if false}<EpisodePicker"],
 ];
 let caught = 0;
 for (const [k, a, b] of sab) {

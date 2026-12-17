@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/anandprtp/Antra/desktop/internal/meta"
@@ -57,6 +58,9 @@ func TestPodcastJobSkipsGateway(t *testing.T) {
 		t.Fatalf("%+v %v", res, err)
 	}
 	rv := res.Releases[0]
+	if !strings.HasPrefix(rv.Tracks[0].Date, "2026-01-02") { // the episode picker sorts newest first by it
+		t.Fatalf("episode date not in the preview: %+v", rv.Tracks[0])
+	}
 	if err := r.a.DownloadSelection(rv.ID, []string{rv.Tracks[0].RowID}); err != nil {
 		t.Fatal(err)
 	}

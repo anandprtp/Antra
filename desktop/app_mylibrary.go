@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"os"
 	"runtime"
 	"strings"
@@ -20,7 +21,14 @@ import (
 type ConnState struct {
 	Connected bool
 	Name      string
-	Err       string
+	Err       string // for the log only: the UI shows fixed copy chosen by Code
+	Code      string // "" connected, "refused" (the value was turned down), "failed" (network, service or disk)
+}
+
+// connFail builds a refused or failed answer and logs its detail (already redacted by plain).
+func connFail(service, code, msg string) ConnState {
+	log.Printf("[mylibrary] %s not connected (%s): %s", service, code, msg)
+	return ConnState{Err: msg, Code: code}
 }
 
 type MyLibStatus struct{ Spotify, Apple ConnState }
@@ -181,11 +189,11 @@ func (a *App) MyLibraryStatus() MyLibStatus {
 func (a *App) ConnectSpotify(spdc string) ConnState {
 	spdc = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(spdc), "sp_dc="))
 	if !credShapeOK(spdc) {
-		return ConnState{Err: "That does not look like an sp_dc cookie value."}
+		return connFail("spotify", "refused", "That does not look like an sp_dc cookie value.")
 	}
 	store, err := a.secretStore()
 	if err != nil {
-		return ConnState{Err: err.Error()}
+		return connFail("spotify", "failed", err.Error())
 	}
 	st := a.ml()
 	sp := st.newSpotify(spdc)
@@ -193,13 +201,13 @@ func (a *App) ConnectSpotify(spdc string) ConnState {
 	defer cancel()
 	name, err := mylib.Spotify{S: sp}.Name(ctx)
 	if errors.Is(err, meta.ErrSpotifyCookie) {
-		return ConnState{Err: "Spotify did not accept that sp_dc cookie. Copy it again from open.spotify.com while signed in."}
+		return connFail("spotify", "refused", "Spotify did not accept that sp_dc cookie. Copy it again from open.spotify.com while signed in.")
 	}
 	if err != nil {
-		return ConnState{Err: "Could not check the cookie with Spotify: " + plain(err, spdc)}
+		return connFail("spotify", "failed", "Could not check the cookie with Spotify: "+plain(err, spdc))
 	}
 	if err := store.Set(secSpDC, spdc); err != nil {
-		return ConnState{Err: "Could not save the cookie: " + plain(err, spdc)}
+		return connFail("spotify", "failed", "Could not save the cookie: "+plain(err, spdc))
 	}
 	st.mu.Lock()
 	st.sp, st.spName, st.spNamed = sp, name, true
@@ -215,11 +223,11 @@ func (a *App) ConnectApple(userToken string) ConnState {
 // connectApple validates with the scraped web token, then dev (a captured Bearer); stores both on success.
 func (a *App) connectApple(tok, dev string) ConnState {
 	if !credShapeOK(tok) {
-		return ConnState{Err: "That does not look like a media-user-token."}
+		return connFail("apple", "refused", "That does not look like a media-user-token.")
 	}
 	store, err := a.secretStore()
 	if err != nil {
-		return ConnState{Err: err.Error()}
+		return connFail("apple", "failed", err.Error())
 	}
 	if dev == "" {
 		dev = store.Get(secAppleDev)
@@ -228,15 +236,19 @@ func (a *App) connectApple(tok, dev string) ConnState {
 	ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
 	defer cancel()
 	if err := ap.Validate(ctx); err != nil {
-		return ConnState{Err: plain(err, tok, dev, strings.TrimPrefix(dev, "Bearer "))}
+		code := "failed"
+		if errors.Is(err, mylib.ErrRefused) {
+			code = "refused"
+		}
+		return connFail("apple", code, plain(err, tok, dev, strings.TrimPrefix(dev, "Bearer ")))
 	}
 	if dev != "" && dev != store.Get(secAppleDev) {
 		if err := store.Set(secAppleDev, dev); err != nil {
-			return ConnState{Err: "Could not save the Apple Music session: " + plain(err, dev, strings.TrimPrefix(dev, "Bearer "))}
+			return connFail("apple", "failed", "Could not save the Apple Music session: "+plain(err, dev, strings.TrimPrefix(dev, "Bearer ")))
 		}
 	}
 	if err := store.Set(secAppleUsr, tok); err != nil {
-		return ConnState{Err: "Could not save the token: " + plain(err, tok)}
+		return connFail("apple", "failed", "Could not save the token: "+plain(err, tok))
 	}
 	return ConnState{Connected: true, Name: "Apple Music"}
 }
@@ -267,7 +279,9 @@ func (a *App) SpotifyLibrary() SpotifyLibraryResult {
 	defer cancel()
 	lib, err := mylib.Spotify{S: sp}.Library(ctx)
 	if err != nil {
-		return SpotifyLibraryResult{Err: plain(err, sp.SpDC)}
+		msg := plain(err, sp.SpDC)
+		log.Printf("[mylibrary] spotify library: %s", msg)
+		return SpotifyLibraryResult{Err: msg}
 	}
 	return SpotifyLibraryResult{Lib: lib}
 }
@@ -281,7 +295,9 @@ func (a *App) AppleLibrary() AppleLibraryResult {
 	defer cancel()
 	lib, err := ap.Library(ctx)
 	if err != nil {
-		return AppleLibraryResult{Err: plain(err, ap.A.UserToken, ap.DevToken)}
+		msg := plain(err, ap.A.UserToken, ap.DevToken)
+		log.Printf("[mylibrary] apple library: %s", msg)
+		return AppleLibraryResult{Err: msg}
 	}
 	return AppleLibraryResult{Lib: lib}
 }

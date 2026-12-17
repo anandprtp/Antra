@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -39,11 +40,6 @@ type AvailabilityResult struct {
 	Err string                     `json:"err"`
 }
 
-type PNGItem struct {
-	Name    string `json:"name"`
-	DataURL string `json:"dataUrl"`
-}
-
 const (
 	maxFolderFiles = 500
 	maxIssued      = 10000
@@ -61,6 +57,7 @@ type toolsState struct {
 	mu      sync.Mutex
 	files   map[string]string // id -> absolute path, issued by Go only
 	dropped []AnalyzerFile
+	exportDir string // Save all's folder, chosen by AnalyzerExportFolder
 	runs    map[int]context.CancelFunc
 	slots   chan struct{} // at most maxAnalyze decodes at once, whatever the UI fires
 	nextRun int
@@ -255,7 +252,9 @@ func (a *App) Analyze(id string) AnalyzeResult {
 		if ctx.Err() != nil {
 			return AnalyzeResult{Err: "Cancelled."}
 		}
-		return AnalyzeResult{Err: "Could not analyse this file: " + strings.ReplaceAll(err.Error(), p, filepath.Base(p))}
+		msg := "Could not analyse this file: " + strings.ReplaceAll(err.Error(), p, filepath.Base(p))
+		log.Printf("[analyzer] %s", msg)
+		return AnalyzeResult{Err: msg}
 	}
 	return AnalyzeResult{Report: &r}
 }
@@ -310,34 +309,46 @@ func (a *App) SaveAnalyzerPNG(name, dataURL string) (string, error) {
 	return filepath.Base(p), nil
 }
 
-// SaveAnalyzerPNGs asks for a folder and writes one PNG per item, never
-// overwriting a file already there. It returns how many were written.
-func (a *App) SaveAnalyzerPNGs(items []PNGItem) (int, error) {
+// AnalyzerExportFolder asks once for the folder "Save all" writes into; false when cancelled.
+// Go keeps the folder: the webview never holds its path.
+func (a *App) AnalyzerExportFolder() (bool, error) {
 	t := a.tools()
 	dir, err := a.pickDir(t, "Choose a folder for the spectrograms")
-	if err != nil || dir == "" {
-		return 0, err
+	t.mu.Lock()
+	t.exportDir = dir
+	if err != nil {
+		t.exportDir = ""
 	}
-	n := 0
-	for _, it := range items {
-		b, err := pngBytes(it.DataURL)
-		if err != nil {
-			continue
-		}
-		name := pngName(it.Name)
-		p := filepath.Join(dir, name)
-		for i := 2; ; i++ {
-			if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
-				break
-			}
-			p = filepath.Join(dir, strings.TrimSuffix(name, ".png")+" ("+strconv.Itoa(i)+").png")
-		}
-		if err := fsutil.WriteAtomic(p, b); err != nil {
-			return n, err
-		}
-		n++
+	t.mu.Unlock()
+	return err == nil && dir != "", err
+}
+
+// SaveAnalyzerPNGInFolder writes one PNG into the folder AnalyzerExportFolder chose, never
+// overwriting a file already there (ruling T11-B: one data URL in flight at a time).
+func (a *App) SaveAnalyzerPNGInFolder(name, dataURL string) (bool, error) {
+	t := a.tools()
+	t.mu.Lock()
+	dir := t.exportDir
+	t.mu.Unlock()
+	if dir == "" {
+		return false, errors.New("no folder chosen")
 	}
-	return n, nil
+	b, err := pngBytes(dataURL)
+	if err != nil {
+		return false, err
+	}
+	name = pngName(name)
+	p := filepath.Join(dir, name)
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
+			break
+		}
+		p = filepath.Join(dir, strings.TrimSuffix(name, ".png")+" ("+strconv.Itoa(i)+").png")
+	}
+	if err := fsutil.WriteAtomic(p, b); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // AlbumAvailability looks a Spotify or Deezer album link up.
@@ -352,6 +363,7 @@ func (a *App) AlbumAvailability(link string) AvailabilityResult {
 		if errors.Is(err, availability.ErrUnsupported) {
 			return AvailabilityResult{Err: "Paste a Spotify or Deezer album link."}
 		}
+		log.Printf("[availability] %v", err)
 		return AvailabilityResult{Err: err.Error()}
 	}
 	return AvailabilityResult{A: &r}

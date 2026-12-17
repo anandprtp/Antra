@@ -10,14 +10,16 @@
   import OfflineBar from './components/ui/OfflineBar.svelte';
   import Palette from './components/palette/Palette.svelte';
   import Downloads from './views/Downloads/Downloads.svelte';
-  // C7 Task 0 stubs; each Wave B task replaces its Stub in place
-  import SearchStub from './views/Search/Stub.svelte';
-  import ArtistStub from './views/Artist/Stub.svelte';
-  import DiscoverStub from './views/Discover/Stub.svelte';
-  import MyLibraryStub from './views/MyLibrary/Stub.svelte';
-  import LocalStub from './views/Local/Stub.svelte';
-  import HistoryStub from './views/History/Stub.svelte';
-  import ToolsStub from './views/Tools/Stub.svelte';
+  import Search from './views/Search/Search.svelte';
+  import Artist from './views/Artist/Artist.svelte';
+  import Discover from './views/Discover/Discover.svelte';
+  import MyLibrary from './views/MyLibrary/MyLibrary.svelte';
+  import Local from './views/Local/Local.svelte';
+  import History from './views/History/History.svelte';
+  import Tools from './views/Tools/Tools.svelte';
+  import ImportPrompt from './components/import/ImportPrompt.svelte';
+  import { AutoSyncStatus, OnFileDrop } from './lib/api';
+  import { syncAdded, SYNC_POLL_MS } from './lib/mylibrary';
   import { downloads } from './views/Downloads/store';
   import { finished, sponsorWorthy } from './lib/downloads';
   import { views, loadView, viewFor, preloadViews } from './lib/views';
@@ -82,6 +84,21 @@
       return art.startsWith('https://') ? art : undefined; // same rule as Group.svelte (M9)
     });
     const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 60_000); // the /me call obeys the visibility rule (M11)
+    // a scheduled auto-sync that queued something says so (C7-R7); the first answer is only the baseline
+    let seenAt: string | null = null;
+    const askSync = async () => {
+      if (document.visibilityState !== 'visible' || !inApp) return;
+      try {
+        const r = await AutoSyncStatus();
+        const n = syncAdded(r, seenAt);
+        seenAt = r?.At ?? '';
+        if (n) toast(t('shell.autosync_added', { count: n }), { action: { label: t('shell.autosync_view'), run: () => go('download') } });
+      } catch { /* the next tick asks again */ }
+    };
+    void askSync();
+    const syncTimer = setInterval(askSync, SYNC_POLL_MS);
+    // Wails delivers a file drop to Go only after the page registers for it (T11-A); the analyzer reads the files from Go by id
+    OnFileDrop(() => {}, false);
     const idle = (window as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1200));
     idle(() => void preloadViews());
     const untip = installTooltips();
@@ -94,7 +111,7 @@
     const mouse = (e: MouseEvent) => { if (e.button === 3) goBack(); else if (e.button === 4) goForward(); };
     window.addEventListener('keydown', key);
     window.addEventListener('mouseup', mouse);
-    return () => { offEnd(); stopArtworkTheme(); clearInterval(timer); untip(); window.removeEventListener('keydown', key); window.removeEventListener('mouseup', mouse); };
+    return () => { offEnd(); stopArtworkTheme(); clearInterval(timer); clearInterval(syncTimer); untip(); window.removeEventListener('keydown', key); window.removeEventListener('mouseup', mouse); };
   });
 </script>
 
@@ -113,13 +130,13 @@
           <div class="page">
             {#if !inApp || $route.name === 'start'}{#if $views.start}{@const Start = $views.start}<Start ondone={refresh} />{/if}
             {:else if $route.name === 'download'}<Downloads />
-            {:else if $route.name === 'search'}<SearchStub />
-            {:else if $route.name === 'artist'}<ArtistStub />
-            {:else if $route.name === 'discover'}<DiscoverStub />
-            {:else if $route.name === 'mylibrary'}<MyLibraryStub />
-            {:else if $route.name === 'local'}<LocalStub />
-            {:else if $route.name === 'history'}<HistoryStub />
-            {:else if $route.name === 'tools'}<ToolsStub />
+            {:else if $route.name === 'search'}<Search />
+            {:else if $route.name === 'artist'}{#key $route.id}<Artist id={$route.id} />{/key}
+            {:else if $route.name === 'discover'}<Discover />
+            {:else if $route.name === 'mylibrary'}<MyLibrary />
+            {:else if $route.name === 'local'}<Local />
+            {:else if $route.name === 'history'}<History />
+            {:else if $route.name === 'tools'}<Tools />
             {:else if $route.name === 'settings'}{#if $views.settings}{@const Settings = $views.settings}<Settings area={$route.id} onsignout={leave} />{/if}
             {/if}
           </div>
@@ -128,6 +145,7 @@
     </div>
   </div>
   {#if paletteOpen && inApp}<Palette onclose={() => (paletteOpen = false)} onsignout={leave} />{/if}
+  <ImportPrompt auto ondone={refresh} />
 {/if}
 <Toast />
 

@@ -119,7 +119,7 @@ const S = (p) => { let v; p.subscribe((x) => (v = x))(); return v; };
   const bar = read('components/local/PlayerBar.svelte');
   ok('player bar: play/prev/next/seek wired', ['toggle', 'prev', 'next', 'seek'].every((m) => bar.includes('player.' + m + '(')), bar.length);
   ok('player bar: volume slider wired', /class="vol"[^>]*oninput=\{\(e\) => player\.setVolume\(/.test(bar));
-  const view = read('views/Local/Stub.svelte');
+  const view = read('views/Local/Local.svelte');
   ok('view: one <audio> forwards its events', /<audio[^>]*ontimeupdate=/.test(view) && /onended=/.test(view));
   ok('view: albums/playlists switch is plain pressed buttons', /aria-pressed=\{tab === 'albums'\}/.test(view) && /aria-pressed=\{tab === 'playlists'\}/.test(view) && !/role="tab"/.test(view));
   ok('view: a release opens through LocalRelease into Detail', /await LocalRelease\(id\)/.test(view) && /<Detail[^>]*tracks=\{rel\.tracks\}/.test(view));
@@ -146,7 +146,7 @@ const S = (p) => { let v; p.subscribe((x) => (v = x))(); return v; };
   ok('release page lists its tracks', h.includes('Song &lt;One>') && h.includes('Second') && h.includes('Disc 2'), h.match(/Song[^<]*.{0,20}/)?.[0]);
   ok('release page loading shows no tracks', !html('loading', []).includes('Song'));
   ok('release page error offers retry', html('error', []).includes('Retry'));
-  for (const f of ['views/Local/Stub.svelte', 'components/local/Lyrics.svelte', 'components/local/PlayerBar.svelte', 'components/local/Tile.svelte', 'components/local/Detail.svelte'])
+  for (const f of ['views/Local/Local.svelte', 'components/local/Lyrics.svelte', 'components/local/PlayerBar.svelte', 'components/local/Tile.svelte', 'components/local/Detail.svelte'])
     ok(`no {@html} in ${f}`, !/\{@html/.test(read(f)));
 
   console.log(fail ? `local: ${fail} of ${n} FAILED` : `local: ${n}/${n} ok`);

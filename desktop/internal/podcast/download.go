@@ -85,7 +85,13 @@ func Download(ctx context.Context, ff string, t meta.Track, root string, p namin
 		return "", err
 	}
 	part := final + ".part"
-	if _, err := download.Fetch(ctx, d.opener(src), fsutil.Long(part), func(k media.Kind) bool { return k != media.Unknown }, nil); err != nil {
+	fctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	if _, err := download.Fetch(fctx, capped(d.opener(src), stop), fsutil.Long(part), func(k media.Kind) bool { return k != media.Unknown }, nil); err != nil {
+		if errors.Is(context.Cause(fctx), ErrTooLarge) {
+			os.Remove(fsutil.Long(part))
+			return "", ErrTooLarge
+		}
 		return "", err
 	}
 	kind, enc := inspect(part)
@@ -115,6 +121,43 @@ func Download(ctx context.Context, ff string, t meta.Track, root string, p namin
 	}
 	d.tag(ctx, final, t)
 	return final, nil
+}
+
+// MaxBytes caps one episode's audio (a var so tests use a small one).
+var MaxBytes int64 = 2 << 30
+
+var ErrTooLarge = errors.New("this episode is larger than 2 GiB")
+
+// capped refuses a body announced or growing past MaxBytes and stops the whole fetch (no resume).
+func capped(open download.Opener, stop context.CancelCauseFunc) download.Opener {
+	return func(ctx context.Context, from int64) (*freelane.Stream, error) {
+		st, err := open(ctx, from)
+		if err != nil {
+			return st, err
+		}
+		if st.Total > MaxBytes {
+			st.Body.Close()
+			stop(ErrTooLarge)
+			return nil, ErrTooLarge
+		}
+		st.Body = &capBody{ReadCloser: st.Body, left: MaxBytes - st.Start, stop: stop}
+		return st, nil
+	}
+}
+
+type capBody struct {
+	io.ReadCloser
+	left int64
+	stop context.CancelCauseFunc
+}
+
+func (c *capBody) Read(p []byte) (int, error) {
+	n, err := c.ReadCloser.Read(p)
+	if c.left -= int64(n); c.left < 0 {
+		c.stop(ErrTooLarge)
+		return 0, ErrTooLarge
+	}
+	return n, err
 }
 
 // opener GETs the media URL from byte from; every URL passes the media guard first.

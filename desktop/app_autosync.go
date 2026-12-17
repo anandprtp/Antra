@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"path/filepath"
 	"sync"
 	"time"
@@ -135,7 +136,9 @@ func (a *App) signedInNow() bool {
 }
 
 // RunAutoSync syncs now; a run already going answers with the last result.
-func (a *App) RunAutoSync() autosync.Result {
+func (a *App) RunAutoSync() autosync.Result { return a.runAutoSync(false) }
+
+func (a *App) runAutoSync(scheduled bool) autosync.Result {
 	ss := a.syncState()
 	ss.mu.Lock()
 	if ss.running {
@@ -159,6 +162,12 @@ func (a *App) RunAutoSync() autosync.Result {
 				}
 				return q.AddJob(n)
 			}})
+	}
+	res.Scheduled = scheduled
+	for _, p := range res.Playlists {
+		if p.Err != "" {
+			log.Printf("[autosync] %s: %s", p.Name, p.Err)
+		}
 	}
 	ss.mu.Lock()
 	ss.running, ss.last = false, res
@@ -188,7 +197,7 @@ func (a *App) autoSyncTick(now time.Time) bool {
 	}
 	ss.mu.Unlock()
 	if due {
-		go a.RunAutoSync()
+		go a.runAutoSync(true)
 	}
 	return due
 }

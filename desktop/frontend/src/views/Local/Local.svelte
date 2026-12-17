@@ -13,6 +13,7 @@
   import { LocalLibrary, LocalRelease, LocalLyrics, LocalShowInFolder } from '../../lib/api';
   import { byKind, search, tabOf, openOf, artURL, current, createPlayer, type Release, type LocalTrack, type Lyrics as L, type Player } from '../../lib/local';
   import { stopPreview } from '../../lib/player.svelte';
+  import { analyzeLocalFile } from '../Tools/store';
   import { route, go } from '../../lib/route';
   import { toast } from '../../lib/toast';
   import { t } from '../../lib/i18n';
@@ -97,6 +98,8 @@
   });
 
   // Space plays and pauses when the focus is not on a control
+  // a file opens in Tools > Audio analyzer by its id (Go maps it to the file, C7-R10)
+  async function analyze(id: string) { if (!(await analyzeLocalFile(id))) toast(t('local.analyze_failed'), { tone: 'error' }); }
   function onkey(e: KeyboardEvent) {
     if (!player || !now || e.key !== ' ' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if ((e.target as HTMLElement).closest?.('input, textarea, select, button, a, [contenteditable="true"], dialog')) return;
@@ -115,7 +118,7 @@
   {#if openId}
     {#if open}
       <Detail r={open} tracks={rel.tracks} status={rel.id === open.id ? rel.status : 'loading'} playingId={from?.id === open.id ? now?.id ?? '' : ''}
-        onplay={(i) => play(open, rel.tracks, i)} onshuffle={() => void playRelease(open, true)} onfolder={(id) => void folder(id)}
+        onplay={(i) => play(open, rel.tracks, i)} onshuffle={() => void playRelease(open, true)} onfolder={(id) => void folder(id)} onanalyze={(id) => void analyze(id)}
         onback={() => go('local', open.kind === 'playlist' ? 'playlists' : undefined)} onretry={() => void loadRel(open.id)} />
     {:else if lib.status === 'loading'}
       <div class="skel head" aria-hidden="true"><span class="sa"></span><span class="sl"></span></div>

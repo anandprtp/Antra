@@ -2,6 +2,7 @@
 // small app-only preferences it edits (sound). Pure apart from localStorage and the two hand-over stores below.
 import { writable } from 'svelte/store';
 import type { SettingRow } from './settingsCatalog';
+import type { RName } from './route';
 import { FONTS } from './fonts';
 
 /** Hand-over to the Downloads view: "Preview this link" writes the link here and goes to the download route; the view
@@ -12,6 +13,9 @@ export const pendingLink = writable<string | null>(null);
 export const flashSetting = writable<string | null>(null);
 /** Hand-over to the Downloads view for commands that live there ('open-log' | 'export'); the view runs it and sets null. */
 export const pendingCmd = writable<'open-log' | 'export' | null>(null);
+/** Hand-over to My Library (open the connect dialog for a service) and History (ask to clear); the view runs it and sets null. */
+export type ViewCmd = 'connect:spotify' | 'connect:apple' | 'clear-history';
+export const pendingView = writable<ViewCmd | null>(null);
 
 /* ── sound preferences (read by Downloads when a whole job ends) ─────────────────────────────────────────────────── */
 export type SoundName = 'off' | 'crystal' | 'pluck' | 'blip';
@@ -102,7 +106,7 @@ export const target = (sel: number, n: number): number => (n <= 0 ? -1 : sel >= 
 
 /* ── the command list ────────────────────────────────────────────────────────────────────────────────────────────── */
 export interface Acts {
-  go: (name: 'download' | 'settings' | 'start', id?: string) => void;
+  go: (name: RName, id?: string) => void;
   setTheme: (id: 'dark' | 'light' | 'system') => void;
   setFont: (id: string) => void;
   setMotion: (id: 'auto' | 'full' | 'calm' | 'still') => void;
@@ -113,6 +117,8 @@ export interface Acts {
   signOut: () => void;
   event: (cmd: 'open-log' | 'export') => void;
   jump: (row: SettingRow) => void;
+  view: (cmd: ViewCmd) => void;    // a hand-over to My Library or History
+  syncNow: () => void;              // auto-sync every tracked playlist now
 }
 export interface Labels { [k: string]: string }
 
@@ -125,6 +131,17 @@ export function buildCommands(a: Acts, L: (k: string, v?: Record<string, unknown
   add('go:start', 'go', L('palette.go_start'), () => a.go('start'));
   add('go:account', 'go', L('palette.go_account'), () => a.go('settings', 'account'));
   add('go:about', 'go', L('palette.go_about'), () => a.go('settings', 'about'));
+  add('go:search', 'go', L('palette.go_search'), () => a.go('search'));
+  add('go:discover', 'go', L('palette.go_discover'), () => a.go('discover'));
+  add('go:mylibrary', 'go', L('palette.go_mylibrary'), () => a.go('mylibrary'));
+  add('go:local', 'go', L('palette.go_local'), () => a.go('local'));
+  add('go:history', 'go', L('palette.go_history'), () => a.go('history'));
+  add('go:analyzer', 'go', L('palette.go_analyzer'), () => a.go('tools', 'analyzer'));
+  add('go:availability', 'go', L('palette.go_availability'), () => a.go('tools', 'availability'));
+  add('connect:spotify', 'app', L('palette.connect_spotify'), () => a.view('connect:spotify'));
+  add('connect:apple', 'app', L('palette.connect_apple'), () => a.view('connect:apple'));
+  add('syncnow', 'app', L('palette.sync_now'), () => a.syncNow());
+  add('history:clear', 'app', L('palette.clear_history'), () => a.view('clear-history'));
   for (const [id, label] of formats) add('format:' + id, 'format', L('palette.format', { name: label }), () => a.setFormat(id));
   for (const id of ['dark', 'light', 'system'] as const) add('theme:' + id, 'theme', L('palette.theme_' + id), () => a.setTheme(id));
   add('art:on', 'theme', L('palette.artwork_on'), () => a.setArtwork(true));

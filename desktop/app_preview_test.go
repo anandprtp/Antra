@@ -186,3 +186,18 @@ func TestPreviewPlaylistFile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestPreviewArtistLinksOpenArtist (C7-R15): a pasted artist link is handed back as an artist route id, not an error.
+func TestPreviewArtistLinksOpenArtist(t *testing.T) {
+	r := newRig(t)
+	res, err := r.a.PreviewLinks("https://open.spotify.com/intl-de/artist/4rOoJ6Egrf8K2IrywzwOMk?si=1\nhttps://music.apple.com/us/artist/drake/271256")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Errors) != 0 || len(res.Releases) != 0 {
+		t.Fatalf("%+v", res)
+	}
+	if got := strings.Join(res.Artists, ","); got != "spotify:4rOoJ6Egrf8K2IrywzwOMk,apple:271256" {
+		t.Fatalf("artists %q", got)
+	}
+}

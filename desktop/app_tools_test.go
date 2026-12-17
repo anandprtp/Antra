@@ -183,14 +183,29 @@ func TestSaveAnalyzerPNG(t *testing.T) {
 	}
 }
 
-func TestSaveAnalyzerPNGs(t *testing.T) {
+// TestSaveAnalyzerPNGsPerFile (ruling T11-B): the folder is picked once, then each PNG is sent and written alone.
+func TestSaveAnalyzerPNGsPerFile(t *testing.T) {
 	dir := t.TempDir()
 	touch(t, filepath.Join(dir, "a.png")) // never overwritten
 	a := &App{}
-	a.tools().pickDir = func(string) (string, error) { return dir, nil }
-	n, err := a.SaveAnalyzerPNGs([]PNGItem{{"a.flac", onePixelPNG}, {"../a.flac", onePixelPNG}, {"bad", "data:text/plain,hi"}})
-	if err != nil || n != 2 {
-		t.Fatalf("%d %v", n, err)
+	if ok, err := a.SaveAnalyzerPNGInFolder("a.flac", onePixelPNG); ok || err == nil {
+		t.Fatalf("saved with no folder chosen: %v %v", ok, err)
+	}
+	picks := 0
+	a.tools().pickDir = func(string) (string, error) { picks++; return dir, nil }
+	if ok, err := a.AnalyzerExportFolder(); !ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+	for _, it := range []struct{ Name, DataURL string }{{"a.flac", onePixelPNG}, {"../a.flac", onePixelPNG}} {
+		if ok, err := a.SaveAnalyzerPNGInFolder(it.Name, it.DataURL); !ok || err != nil {
+			t.Fatalf("%s: %v %v", it.Name, ok, err)
+		}
+	}
+	if ok, err := a.SaveAnalyzerPNGInFolder("bad", "data:text/plain,hi"); ok || err == nil {
+		t.Fatalf("not a PNG saved: %v %v", ok, err)
+	}
+	if picks != 1 {
+		t.Fatalf("folder asked %d times", picks)
 	}
 	for _, f := range []string{"a (2).png", ".._a.png"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
@@ -199,6 +214,13 @@ func TestSaveAnalyzerPNGs(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "a.png")); string(b) != "x" {
 		t.Fatal("existing file overwritten")
+	}
+	a.tools().pickDir = func(string) (string, error) { return "", nil } // cancelled: the old folder is forgotten
+	if ok, _ := a.AnalyzerExportFolder(); ok {
+		t.Fatal("cancel reported a folder")
+	}
+	if ok, _ := a.SaveAnalyzerPNGInFolder("c.flac", onePixelPNG); ok {
+		t.Fatal("saved into the previous folder after a cancel")
 	}
 }
 

@@ -25,6 +25,9 @@ var (
 	queues   = map[*App]*queue.Queue{}
 )
 
+// queueFile is not queue.json: on macOS the old app shares this folder and its queue.json has another format (T8-B).
+const queueFile = "free-queue.json"
+
 // queue opens (once) the persisted queue in the app data dir.
 func (a *App) queue() (*queue.Queue, error) {
 	queuesMu.Lock()
@@ -36,7 +39,7 @@ func (a *App) queue() (*queue.Queue, error) {
 	if err != nil {
 		return nil, err
 	}
-	q := queue.Open(filepath.Join(s.dir, "queue.json"), a.runJob)
+	q := queue.Open(filepath.Join(s.dir, queueFile), a.runJob)
 	q.Finished = func(f queue.Finished) { a.testEvent("download:summary", f.Summary); a.recordHistory(f) }
 	q.RegisterOrphans = orphans.Register
 	q.NewSettings = func() json.RawMessage { b, _ := json.Marshal(a.Settings()); return b }

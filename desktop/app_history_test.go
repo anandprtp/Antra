@@ -44,6 +44,18 @@ func TestAutoSyncTickFiresOnce(t *testing.T) {
 	if res := r.a.AutoSyncStatus(); res.Playlists == nil {
 		t.Fatal("status needs a non-nil list")
 	}
+	// the UI toasts only scheduled runs (a Sync now shows its own result)
+	for end := time.Now().Add(5 * time.Second); r.a.AutoSyncStatus().At == ""; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the scheduled run never finished")
+		}
+	}
+	if !r.a.AutoSyncStatus().Scheduled {
+		t.Fatal("scheduled run not marked")
+	}
+	if r.a.RunAutoSync().Scheduled || r.a.AutoSyncStatus().Scheduled {
+		t.Fatal("a manual run marked scheduled")
+	}
 }
 
 func TestHistoryUsesFreeFileAndLeavesOldOne(t *testing.T) {

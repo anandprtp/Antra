@@ -2,7 +2,7 @@
    restored byte-identically (md5). Run: node test_history_negctl.cjs */
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 const md5 = (p) => crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex');
-const H = 'src/lib/history.ts', V = 'src/views/History/Stub.svelte';
+const H = 'src/lib/history.ts', V = 'src/views/History/History.svelte';
 const T = 'test_history.cjs';
 const SAB = [
   [T, H, "if (n(e.skipped)) out.push(", "if (false) out.push(", 'skipped count dropped'],

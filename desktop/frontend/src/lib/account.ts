@@ -34,9 +34,9 @@ export const FORMATS: [string, string][] = [
 
 import { PreviewLinks, PickPlaylistFile, DownloadSelection, CancelPreview } from './api'
 
-export type TrackView = { RowID: string; Title: string; Artist: string; Album: string; DurationMs: number; Explicit: boolean | null; PreviewURL: string; HasISRC: boolean; Guessed: boolean }
+export type TrackView = { RowID: string; Title: string; Artist: string; Album: string; DurationMs: number; Explicit: boolean | null; PreviewURL: string; HasISRC: boolean; Guessed: boolean; Date?: string }
 export type ReleaseView = { ID: string; Service: string; Kind: string; Title: string; Artist: string; ArtURL: string; Date: string; Truncated: boolean; Note: string; Tracks: TrackView[] }
-export type PreviewResult = { Releases: ReleaseView[] | null; Junk: string[] | null; Errors: { Link: string; Message: string }[] | null; Cancelled: boolean }
+export type PreviewResult = { Releases: ReleaseView[] | null; Junk: string[] | null; Errors: { Link: string; Message: string }[] | null; Cancelled: boolean; Artists?: string[] | null }
 
 export const previewLinks = (text: string): Promise<PreviewResult> => PreviewLinks(text) as any
 export const pickPlaylistFile = (): Promise<PreviewResult> => PickPlaylistFile() as any

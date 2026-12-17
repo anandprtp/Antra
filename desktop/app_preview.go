@@ -28,6 +28,7 @@ type TrackView struct {
 	Explicit                    *bool
 	PreviewURL                  string
 	HasISRC, Guessed            bool
+	Date                        string // release date (a podcast episode's own; the episode picker sorts by it)
 }
 
 type ReleaseView struct {
@@ -43,7 +44,8 @@ type PreviewResult struct {
 	Releases  []ReleaseView
 	Junk      []string
 	Errors    []LinkError
-	Cancelled bool // CancelPreview stopped it; Releases holds what loaded first
+	Cancelled bool     // CancelPreview stopped it; Releases holds what loaded first
+	Artists   []string // pasted artist links as artist route ids (service:id); the UI opens the discography picker (C7-R15)
 }
 
 // PreviewProgress is the "preview:progress" event: tracks checked so far across the preview.
@@ -185,8 +187,16 @@ func (a *App) loadLink(ctx context.Context, l links.Link, b *enrich.Budget, prog
 
 // PreviewLinks loads every link in text. Release data stays in Go; the view gets opaque ids.
 func (a *App) PreviewLinks(text string) (PreviewResult, error) {
-	ls, junk := links.Split(text)
+	all, junk := links.Split(text)
 	res := PreviewResult{Junk: junk}
+	var ls []links.Link
+	for _, l := range all {
+		if l.Kind == links.Artist && (l.Service == links.Spotify || l.Service == links.Apple) {
+			res.Artists = append(res.Artists, string(l.Service)+":"+l.ID)
+			continue
+		}
+		ls = append(ls, l)
+	}
 	rels := make([]meta.Release, len(ls))
 	errs := make([]error, len(ls))
 	var wg sync.WaitGroup
@@ -287,7 +297,7 @@ func (a *App) store(rels []meta.Release) []ReleaseView {
 			ArtURL: r.ArtURL, Date: r.Date, Truncated: r.Truncated, Note: r.Note, Tracks: []TrackView{}}
 		for _, t := range r.Tracks {
 			v.Tracks = append(v.Tracks, TrackView{RowID: t.RowID, Title: t.Title, Artist: t.Artist, Album: t.Album,
-				DurationMs: t.DurationMs, Explicit: t.Explicit, PreviewURL: t.PreviewURL, HasISRC: t.ISRC != "", Guessed: t.ISRCGuessed})
+				DurationMs: t.DurationMs, Explicit: t.Explicit, PreviewURL: t.PreviewURL, HasISRC: t.ISRC != "", Guessed: t.ISRCGuessed, Date: t.ReleaseDate})
 		}
 		views = append(views, v)
 	}
