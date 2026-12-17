@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	ht "net/http/httptest"
@@ -34,6 +33,7 @@ type fake struct {
 	episode   map[string]any // Spotify episodeUnionV2
 	audio     []byte
 	enclosure string // enclosure URL override
+	twin      bool   // a second iTunes show with the same name (another publisher)
 }
 
 func (f *fake) hit(p string) { f.mu.Lock(); f.hits[p]++; f.mu.Unlock() }
@@ -59,9 +59,11 @@ func newFake(t *testing.T) *fake {
 	})
 	mux.HandleFunc("/search", func(w http.ResponseWriter, r *http.Request) {
 		f.hit("search")
-		js(w, map[string]any{"results": []any{
-			map[string]any{"collectionName": "the  SHOW", "artistName": f.publisher, "feedUrl": f.srv.URL + "/feed.xml"},
-		}})
+		res := []any{map[string]any{"collectionName": "the  SHOW", "artistName": f.publisher, "feedUrl": f.srv.URL + "/feed.xml"}}
+		if f.twin {
+			res = append(res, map[string]any{"collectionName": "The Show", "artistName": "Other Pub", "feedUrl": f.srv.URL + "/other.xml"})
+		}
+		js(w, map[string]any{"results": res})
 	})
 	mux.HandleFunc("/feed.xml", func(w http.ResponseWriter, r *http.Request) {
 		f.hit("feed")
@@ -238,6 +240,50 @@ func TestSpotifyPublisherMismatchNotUsed(t *testing.T) {
 	}
 }
 
+// noPublisher is what anonymous Spotify answers: the show carries no publisher (ruling T7-A).
+func noPublisher(ep map[string]any) map[string]any {
+	ep["podcastV2"] = map[string]any{"data": map[string]any{"name": "The Show"}}
+	return ep
+}
+
+func TestNoPublisherExactNameAndEpisodeMatchUsesRSS(t *testing.T) {
+	f := newFake(t)
+	f.publisher = "Whoever"
+	f.episode = noPublisher(f.episode)
+	l, _ := links.Parse("https://open.spotify.com/episode/aaaaaaaaaaaaaaaaaaaaaa")
+	r, err := Load(context.Background(), l, f.deps(false))
+	if err != nil || r.Tracks[0].Podcast.AudioURL != f.srv.URL+"/ep1.mp3" {
+		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+func TestNoPublisherDateOffNotUsed(t *testing.T) {
+	f := newFake(t)
+	f.episode = noPublisher(spEpisode("First Ep", "2026-01-04", "aaaaaaaaaaaaaaaaaaaaaa"))
+	l, _ := links.Parse("https://open.spotify.com/episode/aaaaaaaaaaaaaaaaaaaaaa")
+	if _, err := Load(context.Background(), l, f.deps(false)); !errors.Is(err, ErrNeedsSpotify) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestNoPublisherTwoSameNamedShowsNotUsed(t *testing.T) {
+	f := newFake(t)
+	f.twin = true
+	f.episode = noPublisher(f.episode)
+	l, _ := links.Parse("https://open.spotify.com/episode/aaaaaaaaaaaaaaaaaaaaaa")
+	if _, err := Load(context.Background(), l, f.deps(false)); !errors.Is(err, ErrNeedsSpotify) {
+		t.Fatalf("got %v", err)
+	}
+	if f.count("feed") != 0 {
+		t.Fatal("guessed between two same-named shows")
+	}
+	// A known publisher still picks the right one of the two.
+	f.episode = spEpisode("First Ep", "2026-01-02", "aaaaaaaaaaaaaaaaaaaaaa")
+	if r, err := Load(context.Background(), l, f.deps(false)); err != nil || r.Tracks[0].Podcast.AudioURL == "" {
+		t.Fatalf("%v %+v", err, r)
+	}
+}
+
 func TestSpotifyShowWithoutUserKeepsMatched(t *testing.T) {
 	f := newFake(t)
 	l, _ := links.Parse("https://open.spotify.com/show/bbbbbbbbbbbbbbbbbbbbbb")
@@ -378,7 +424,7 @@ func m4aBody(t *testing.T, encrypted bool) []byte {
 
 func TestFold(t *testing.T) {
 	if fold("  The  SHOW ") != "the show" || !sameDay("2026-01-02", "2026-01-03") || sameDay("2026-01-02", "2026-01-04") {
-		t.Fatal(fmt.Sprint("fold/sameDay"))
+		t.Fatal("fold/sameDay")
 	}
 }
 
@@ -403,4 +449,19 @@ func TestLiveApplePodcast(t *testing.T) {
 	err = d.query(context.Background(), "getEpisodeOrChapter", map[string]any{"uri": "spotify:episode:76znOJr6u4B05it7NiZXxd"}, &v)
 	t.Logf("anonymous getEpisodeOrChapter: err=%v type=%q show=%q publisher=%q", err, v.EpisodeUnionV2.Typename,
 		v.EpisodeUnionV2.PodcastV2.Data.Name, v.EpisodeUnionV2.PodcastV2.Data.Publisher.Name)
+}
+
+// TestDefaultMediaClientRefusesPrivateRedirect: an enclosure that redirects to a private host is refused per hop.
+func TestDefaultMediaClientRefusesPrivateRedirect(t *testing.T) {
+	c := Deps{}.media()
+	for _, u := range []string{"https://10.0.0.5/a.mp3", "https://127.0.0.1/a.mp3", "http://cdn.example.com/a.mp3"} {
+		req, _ := http.NewRequest("GET", u, nil)
+		if c.CheckRedirect == nil || c.CheckRedirect(req, nil) == nil {
+			t.Errorf("redirect to %s not refused", u)
+		}
+	}
+	ok, _ := http.NewRequest("GET", "https://cdn.example.com/a.mp3", nil)
+	if err := c.CheckRedirect(ok, nil); err != nil {
+		t.Errorf("public redirect refused: %v", err)
+	}
 }

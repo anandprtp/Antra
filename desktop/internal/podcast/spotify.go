@@ -222,7 +222,7 @@ func (d Deps) resolveSpotify(ctx context.Context, id string) (string, error) {
 		} `json:"media"`
 	}
 	q := url.Values{"manifestFileFormat": {"file_ids_mp4", "manifest_ids_video"}}
-	if err := getJSON(ctx, c, base+"/track-playback/v1/media/"+uri+"?"+q.Encode(), hdr, &pb); err != nil {
+	if err := getJSON(ctx, c, base+"/track-playback/v1/media/"+url.PathEscape(uri)+"?"+q.Encode(), hdr, &pb); err != nil {
 		return "", fmt.Errorf("spotify playback: %w", err)
 	}
 	fileID, format, best := "", "10", -1

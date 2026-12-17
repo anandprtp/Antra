@@ -288,20 +288,26 @@ func match(eps []episode, title, date string, durMs int) *episode {
 	return nil
 }
 
-// feedFor finds the public feed of a Spotify show: an iTunes show whose name and publisher both
-// match exactly once folded. No match is (nil, nil).
+// feedFor finds the public feed of a Spotify show: the iTunes show whose folded name matches
+// and, when Spotify gives a publisher, whose publisher matches too. Without a publisher
+// (anonymous Spotify) the name must match exactly one iTunes show; the caller then uses the
+// feed only for an episode that passes match() (ruling T7-A). No match is (nil, nil).
 func (d Deps) feedFor(ctx context.Context, show, pub string) ([]episode, error) {
-	if fold(show) == "" || fold(pub) == "" {
+	if fold(show) == "" {
 		return nil, nil
 	}
 	res, err := d.itunes(ctx, "/search", url.Values{"media": {"podcast"}, "entity": {"podcast"}, "term": {show}, "limit": {"25"}})
 	if err != nil {
 		return nil, err
 	}
+	var hits []itItem
 	for _, it := range res {
-		if it.FeedURL != "" && fold(it.CollectionName) == fold(show) && fold(it.ArtistName) == fold(pub) {
-			return d.feed(ctx, it.FeedURL)
+		if it.FeedURL != "" && fold(it.CollectionName) == fold(show) && (fold(pub) == "" || fold(it.ArtistName) == fold(pub)) {
+			hits = append(hits, it)
 		}
 	}
-	return nil, nil
+	if len(hits) == 0 || (fold(pub) == "" && len(hits) > 1) { // ambiguous without a publisher: do not guess
+		return nil, nil
+	}
+	return d.feed(ctx, hits[0].FeedURL)
 }
