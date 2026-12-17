@@ -1,0 +1,31 @@
+{
+  "title": "Bring over your old Antra?",
+  "lead": "Antra found settings from the earlier version on this computer:",
+  "found": {
+    "settings": "Download, naming and tag settings",
+    "history": "Download history",
+    "tracked": "Tracked playlists",
+    "accounts": "Spotify or Apple Music connections for My Library"
+  },
+  "already": "You imported these before. Importing again adds anything new.",
+  "safe": "The old files are only read, never changed. Keys for paid services are not copied.",
+  "all": "Bring everything over",
+  "keep": "Keep my current settings",
+  "not_now": "Not now",
+  "working": "Importing…",
+  "checking": "Looking for the old Antra…",
+  "none": "No earlier version of Antra was found on this computer.",
+  "read_failed": "Antra could not look for the earlier version just now. Nothing was changed.",
+  "try_again": "Try again",
+  "close": "Close",
+  "done_title": "Imported",
+  "failed_title": "The import did not work",
+  "failed_body": "The old Antra settings could not be read. Nothing was changed in either app.",
+  "got_settings_one": "{count} setting",
+  "got_settings_other": "{count} settings",
+  "got_history_one": "{count} history entry",
+  "got_history_other": "{count} history entries",
+  "got_tracked_one": "{count} tracked playlist",
+  "got_tracked_other": "{count} tracked playlists",
+  "got_accounts": "My Library: {names}"
+}

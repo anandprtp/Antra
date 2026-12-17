@@ -20,6 +20,7 @@
   import Dialog from '../../components/ui/Dialog.svelte';
   import Account from './Account.svelte';
   import About from './About.svelte';
+  import SourcesSync from './SourcesSync.svelte';
 
   let { area: target = undefined, onsignout = () => {} }: { area?: string; onsignout?: () => void } = $props();
 
@@ -40,6 +41,8 @@
   async function load() {
     try { prefs = { ...(await getSettings()) }; } catch { toast(t('settings.load_failed'), { tone: 'error' }); }
   }
+  // after an import from About: settings.json changed under us, so drop what is shown and read it again
+  function reload() { dirty.clear(); void load(); }
   // keys typed into since the last change event: a reload from Go must not overwrite them
   const dirty = new Set<string>();
   async function reconcile(more: () => boolean) {
@@ -180,7 +183,8 @@
       <div class="rows">
         {#if cur.id === 'appearance'}<Appearance />
         {:else if cur.id === 'account'}<Account {onsignout} />
-        {:else if cur.id === 'about'}<About />
+        {:else if cur.id === 'about'}<About onimported={reload} />
+        {:else if cur.id === 'sources' && prefs}<SourcesSync {prefs} {saved} {set} />
         {:else if prefs}
           {#each rows as r (r.key)}
             {#if r.key === 'post_command_confirmed'}<!-- part of the command gate, not its own row -->
