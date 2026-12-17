@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from "../../lib/i18n";
+  // Kept under the C7 Task 0 name until Task 13 imports Tools.svelte directly.
+  import Tools from './Tools.svelte';
 </script>
-<h1 class="t-20">{t("tools.title")}</h1>
-<p class="t-14 ink-3">{t("shell.coming")}</p>
+<Tools />
