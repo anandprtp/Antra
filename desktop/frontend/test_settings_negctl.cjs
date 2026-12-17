@@ -21,6 +21,12 @@ const CASES = [
   ['a naming default drifts', sub("track_number_padding: 2,", "track_number_padding: 3,"), go],
   ['an app row goes missing', sub(/\n  \{ key: 'sound_volume'[^\n]*/.exec(cat)[0], ''), go],
   ['a row in an unknown area', sub("area: 'download', label: 'Strict matching'", "area: 'misc', label: 'Strict matching'"), go],
+  // C7 Task 12: the Sources & sync rows
+  ['the source list turned into text', sub("key: 'disabled_sources', area: 'sources', label: 'Sources to skip', kind: 'multiselect'", "key: 'disabled_sources', area: 'sources', label: 'Sources to skip', kind: 'text'"), go],
+  ['the sync time turned into a number', sub("key: 'auto_sync_hour', area: 'sources', label: 'Check at (hour)', kind: 'time'", "key: 'auto_sync_hour', area: 'sources', label: 'Check at (hour)', kind: 'number'"), go],
+  ['the sync days turned into text', sub("key: 'auto_sync_days', area: 'sources', label: 'Check on', kind: 'days'", "key: 'auto_sync_days', area: 'sources', label: 'Check on', kind: 'text'"), go],
+  ['a sync row moved out of Sources & sync', sub("key: 'auto_sync_enabled', area: 'sources'", "key: 'auto_sync_enabled', area: 'download'"), go],
+  ['the storefront row goes missing', sub(/\n  \{ key: 'apple_storefront'[^\n]*/.exec(cat)[0], ''), go],
   ['a new Go field without a row', cat, goSub('PostCommandTimeout   int    `json:"post_command_timeout"`', 'PostCommandTimeout   int    `json:"post_command_timeout"`\n\tNewThing bool `json:"new_thing"`')],
 ];
 let fail = 0;

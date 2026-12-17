@@ -5,6 +5,9 @@
   import { t } from '../../lib/i18n';
   import { Version, FFmpegFound } from '../../lib/api';
   import Row from '../../components/settings/Row.svelte';
+  import ImportPrompt from '../../components/import/ImportPrompt.svelte';
+
+  let importOpen = $state(false);
 
   let version = $state('');
   let ffmpeg = $state<boolean | null>(null);
@@ -26,6 +29,12 @@
     <p class="t-14">{ffmpeg === null ? '' : ffmpeg ? t('settings.ffmpeg_yes') : t('settings.ffmpeg_no')}</p>
   </Row>
 </div>
+<div data-key="import">
+  <Row label={t('settings.import')} help={t('settings.import_help')}>
+    <button class="btn imp" onclick={() => (importOpen = true)}>{t('settings.import_button')}</button>
+  </Row>
+</div>
+<ImportPrompt bind:open={importOpen} />
 <div data-key="licences">
   <Row label={t('settings.licences')}>
     <dl class="t-14">{#each LICENCES as [name, lic] (name)}<dt>{name}</dt><dd class="ink-2">{lic}</dd>{/each}</dl>
@@ -36,4 +45,5 @@
   .num { font-variant-numeric: tabular-nums; }
   dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; }
   dd { margin: 0; }
+  .imp { align-self: flex-start; }
 </style>
