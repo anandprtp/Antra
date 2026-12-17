@@ -70,7 +70,11 @@ func (a *App) askSave(title, name string) (string, error) {
 	if a.saveFile != nil {
 		return a.saveFile(title, name)
 	}
-	return runtime.SaveFileDialog(a.context(), runtime.SaveDialogOptions{Title: title, DefaultFilename: name})
+	opts := runtime.SaveDialogOptions{Title: title, DefaultFilename: name}
+	if ext := strings.ToLower(filepath.Ext(name)); ext != "" { // the dialog offers the file's own type, not "All Files (*.*)"
+		opts.Filters = []runtime.FileFilter{{DisplayName: strings.ToUpper(ext[1:]) + " file (*" + ext + ")", Pattern: "*" + ext}}
+	}
+	return runtime.SaveFileDialog(a.context(), opts)
 }
 
 // OpenExternal opens an https link in the OS browser; anything else is refused.

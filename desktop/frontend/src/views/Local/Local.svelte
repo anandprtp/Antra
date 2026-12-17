@@ -114,7 +114,7 @@
 <audio bind:this={audio} preload="metadata" ontimeupdate={() => player?.onTime()} onloadedmetadata={() => player?.onTime()}
   onended={() => player?.onEnded()} onerror={() => player?.onError()} onpause={() => player?.onPause()} onplay={() => player?.onPlay()}></audio>
 
-<div class="loc" class:lyr-open={lyricsOpen && !!now}>
+<div class="loc" class:lyr-open={lyricsOpen && !!now} class:docked={!!(player && st && now)}>
   {#if openId}
     {#if open}
       <Detail r={open} tracks={rel.tracks} status={rel.id === open.id ? rel.status : 'loading'} playingId={from?.id === open.id ? now?.id ?? '' : ''}
@@ -187,6 +187,9 @@
 
 <style>
   .loc { padding-top: 8px; }
+  /* with the player up the page fills the window, so the bar sits at its foot even under a one-track release (the page's own
+     48px foot padding is cancelled: the bar's ground strip takes its place) */
+  .loc.docked { display: flex; flex-direction: column; min-height: calc(100vh - var(--title-h) - 16px); margin-bottom: -48px; }
   .top { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
   .sum { margin-top: 4px; }
   .top :global(.spin) { animation: spin 1s linear infinite; }
@@ -217,7 +220,8 @@
   .skel.head .sa { width: 240px; }
   .skel.head .sl { width: 320px; height: 28px; }
 
-  .dock { position: sticky; bottom: 0; z-index: 5; margin-top: 32px; display: flex; flex-direction: column; gap: 8px; }
+  .dock { position: sticky; bottom: 0; z-index: 5; margin-top: auto; padding-top: 32px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .dock > * { pointer-events: auto; } /* the gap above the bar must not swallow clicks on the rows scrolling under it */
   /* a strip of page ground under the bar, so rows never show through the gap at the window's foot */
   .barwrap { background: var(--ground); padding-bottom: 12px; }
   .lyrcard { border-radius: 16px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .24); }

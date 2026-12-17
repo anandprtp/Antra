@@ -67,9 +67,9 @@
       <p class="err" role="alert">{t('import.failed_body')}</p>
     {:else}
       <ul class="got t-14">
-        <li><Icon name="check" size={16} />{t('import.got_settings', { count: report.Settings })}</li>
-        <li><Icon name="check" size={16} />{t('import.got_history', { count: report.History })}</li>
-        <li><Icon name="check" size={16} />{t('import.got_tracked', { count: report.Tracked })}</li>
+        <li class:none={!report.Settings}>{#if report.Settings}<Icon name="check" size={16} />{:else}<span class="dash" aria-hidden="true">–</span>{/if}{t('import.got_settings', { count: report.Settings })}</li>
+        <li class:none={!report.History}>{#if report.History}<Icon name="check" size={16} />{:else}<span class="dash" aria-hidden="true">–</span>{/if}{t('import.got_history', { count: report.History })}</li>
+        <li class:none={!report.Tracked}>{#if report.Tracked}<Icon name="check" size={16} />{:else}<span class="dash" aria-hidden="true">–</span>{/if}{t('import.got_tracked', { count: report.Tracked })}</li>
         {#if report.Accounts?.length}<li><Icon name="check" size={16} />{t('import.got_accounts', { names: report.Accounts.map((a) => (a === 'spotify' ? 'Spotify' : 'Apple Music')).join(', ') })}</li>{/if}
       </ul>
     {/if}
@@ -102,6 +102,8 @@
 <style>
   .got { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; color: var(--ink); }
   .got li { display: flex; gap: 10px; align-items: center; }
+  .got li.none { color: var(--ink-3); }
+  .dash { width: 16px; text-align: center; } /* nothing of that kind to bring: a dash, not a success tick */
   .got :global(.icon) { color: var(--positive); flex: none; }
   .err { color: var(--negative); overflow-wrap: anywhere; }
 </style>

@@ -57,7 +57,7 @@
   {:else if !list.length}
     <p class="t-14 ink-3 empty">{t('mylibrary.no_match', { q })}</p>
   {:else}
-    <ul class="list" aria-label={t('mylibrary.podcast.episodes')}>
+    <ul class="list scroll" aria-label={t('mylibrary.podcast.episodes')}>
       {#each list.slice(0, shown) as e (e.RowID)}
         <li>
           <label class="row" class:on={picked.has(e.RowID)}>

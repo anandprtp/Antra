@@ -85,7 +85,7 @@
           <div id="pal-opt-{i}" class="opt" class:on={i === sel} role="option" aria-selected={i === sel} tabindex="-1"
             onpointermove={() => (sel = i)} onclick={() => { o.run(); done(); }}>
             <span class="glyph" aria-hidden="true"><Icon name={o.icon ?? 'search'} size={16} /></span>
-            <span class="tt"><span class="ti t-14">{o.title}</span>{#if o.sub || o.group}<span class="su t-12">{[o.group, o.sub].filter(Boolean).join(' · ')}</span>{/if}</span>
+            <span class="tt"><span class="ti t-14">{o.title}</span>{#if o.sub || (o.group && !o.title.startsWith(o.group))}<span class="su t-12">{[o.title.startsWith(o.group) ? '' : o.group, o.sub].filter(Boolean).join(' · ')}</span>{/if}</span>
           </div>
         {/each}
       </div>

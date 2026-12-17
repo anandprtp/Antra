@@ -16,6 +16,8 @@
   let ffmpeg = $state<boolean | null>(null);
   const LICENCES: [string, string][] = [
     ['Geist (typeface)', 'SIL Open Font License 1.1'],
+    ['Nunito (typeface)', 'SIL Open Font License 1.1'],
+    ['OpenDyslexic (typeface)', 'CC BY 3.0, Abelardo Gonzalez; based on Bitstream Vera'],
     ['Lucide icons', 'ISC'],
     ['Wails', 'MIT'],
     ['Svelte', 'MIT'],

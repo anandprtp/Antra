@@ -215,12 +215,12 @@
                       {#each TAGS as [id, lab] (id)}<Switch label={lab} checked={!(prefs.disabled_tags ?? []).includes(id)} onchange={(v) => toggleTag(id, v)} />{/each}
                     </div>
                   {:else if r.key === 'post_command_enabled'}
-                    <Switch label={r.label} bind:checked={prefs.post_command_enabled} onchange={enableCommand} />
+                    <Switch label={prefs.post_command_enabled ? t('settings.on') : t('settings.off')} name={r.label} bind:checked={prefs.post_command_enabled} onchange={enableCommand} />
                     {#if prefs.post_command_enabled}<p class="t-12 ink-3">{t('settings.cmd_confirmed')}</p>{/if}
                   {:else if r.key === 'post_command'}
                     <Field label={r.label} hideLabel bind:value={prefs.post_command} placeholder={t('settings.cmd_placeholder')} oninput={() => dirty.add('post_command')} onchange={commandChanged} />
                   {:else if r.kind === 'switch'}
-                    <Switch label={r.label} checked={prefs[r.key]} onchange={(v) => set(r.key, v)} />
+                    <Switch label={prefs[r.key] ? t('settings.on') : t('settings.off')} name={r.label} checked={prefs[r.key]} onchange={(v) => set(r.key, v)} />
                   {:else if r.kind === 'segmented'}
                     <Segmented label={r.label} value={prefs[r.key]} options={(r.values ?? []).map((v) => ({ id: v, label: choiceLabel(r, v) }))} onchange={(v) => set(r.key, v)} />
                   {:else if r.kind === 'select'}

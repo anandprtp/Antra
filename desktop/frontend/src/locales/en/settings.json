@@ -38,6 +38,8 @@
   "ffmpeg_yes": "Found",
   "ffmpeg_no": "Not found",
   "licences": "Open-source licences",
+  "on": "On",
+  "off": "Off",
   "sources_label": "Download sources",
   "sources_help": "Switch a source off to leave it out of the search for each track.",
   "sources_last": "At least one source stays on.",

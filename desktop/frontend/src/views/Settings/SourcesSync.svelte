@@ -89,7 +89,7 @@
 
 <div class="jump" data-key="auto_sync_enabled">
   <Row label={row('auto_sync_enabled').label} help={row('auto_sync_enabled').help} saved={saved.auto_sync_enabled}>
-    <Switch label={row('auto_sync_enabled').label} checked={!!prefs.auto_sync_enabled} onchange={(v) => set('auto_sync_enabled', v)} />
+    <Switch label={prefs.auto_sync_enabled ? t('settings.on') : t('settings.off')} name={row('auto_sync_enabled').label} checked={!!prefs.auto_sync_enabled} onchange={(v) => set('auto_sync_enabled', v)} />
     <div class="when" class:off={!prefs.auto_sync_enabled}>
       <div class="jump inline" data-key="auto_sync_hour">
         <label class="t-12 ink-2" for="ss-time">{t('settings.sync_time')}</label>

@@ -123,7 +123,7 @@
   .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .search { width: 240px; }
 
-  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 6px; }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 6px; }
   .cell { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; background: var(--surface); }
   .cn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
   .cc { color: var(--ink-3); }

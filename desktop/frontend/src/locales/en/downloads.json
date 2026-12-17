@@ -35,6 +35,7 @@
     "no_isrc": "No ISRC: direct sources only",
     "guessed": "ISRC guessed",
     "truncated": "Only part of this list was loaded.",
+    "empty": "Nothing to download from this link. Check that it opens in your browser, then paste it again.",
     "download": "Download now",
     "cancel": "Cancel",
     "queued": "Added to the queue.",
