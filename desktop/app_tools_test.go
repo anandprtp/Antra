@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
+
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
-	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/analyzer"
 	"github.com/anandprtp/Antra/desktop/internal/availability"
@@ -214,4 +216,65 @@ func TestAlbumAvailabilityBinding(t *testing.T) {
 	if r := a.AlbumAvailability("x"); r.A == nil || r.A.Title != "T" {
 		t.Fatalf("%+v", r)
 	}
+}
+
+// TestAnalyzeBounded: ten parallel Analyze calls never decode more than maxAnalyze at once,
+// and a call still waiting for its turn honours CancelAnalyze.
+func TestAnalyzeBounded(t *testing.T) {
+	dir := t.TempDir()
+	a := &App{}
+	tl := a.tools()
+	tl.findFF = func() (string, error) { return "ff", nil }
+	var mu sync.Mutex
+	cur, peak := 0, 0
+	tl.analyze = func(context.Context, string, string) (analyzer.Report, error) {
+		mu.Lock()
+		cur++
+		peak = max(peak, cur)
+		mu.Unlock()
+		time.Sleep(20 * time.Millisecond)
+		mu.Lock()
+		cur--
+		mu.Unlock()
+		return analyzer.Report{}, nil
+	}
+	var ids []string
+	for i := 0; i < 10; i++ {
+		ids = append(ids, tl.issue([]string{touch(t, filepath.Join(dir, fmt.Sprintf("%d.flac", i)))})[0].ID)
+	}
+	var wg sync.WaitGroup
+	for _, id := range ids {
+		wg.Add(1)
+		go func() { defer wg.Done(); a.Analyze(id) }()
+	}
+	wg.Wait()
+	if peak > maxAnalyze || peak == 0 {
+		t.Fatalf("%d decodes at once, bound is %d", peak, maxAnalyze)
+	}
+
+	block := make(chan struct{})
+	tl.analyze = func(ctx context.Context, _, _ string) (analyzer.Report, error) {
+		select {
+		case <-block:
+		case <-ctx.Done():
+		}
+		return analyzer.Report{}, ctx.Err()
+	}
+	res := make(chan AnalyzeResult, maxAnalyze+1)
+	for i := 0; i <= maxAnalyze; i++ { // one more than the bound: the last one waits
+		go func() { res <- a.Analyze(ids[i]) }()
+	}
+	time.Sleep(50 * time.Millisecond)
+	a.CancelAnalyze()
+	for i := 0; i <= maxAnalyze; i++ {
+		select {
+		case r := <-res:
+			if r.Err != "Cancelled." {
+				t.Fatalf("got %+v", r)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a waiting call did not honour CancelAnalyze")
+		}
+	}
+	close(block)
 }

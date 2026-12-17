@@ -191,7 +191,8 @@ func TestDeezer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprint(stateOf(a)); got != fmt.Sprint(map[string]string{"US": "ok", "GB": "ok", "DE": "warn"}) {
+	// Track 13 has no data (error 800), so no country may claim the whole album.
+	if got := fmt.Sprint(stateOf(a)); got != fmt.Sprint(map[string]string{"US": "warn", "GB": "warn", "DE": "warn"}) {
 		t.Fatalf("states %s", got)
 	}
 	if a.Title != "Discovery" || a.Artist != "Daft Punk" || a.UPC != "724384960650" || !strings.HasPrefix(a.ArtURL, "https://") {
@@ -225,5 +226,67 @@ func TestHTTPSOnly(t *testing.T) {
 	c := Client{DeezerAPI: "http://127.0.0.1:1"}
 	if _, err := c.Lookup(context.Background(), "https://www.deezer.com/album/1"); err == nil || !strings.Contains(err.Error(), "https") {
 		t.Fatalf("err %v", err)
+	}
+}
+
+// quotaServer answers track 12 with Deezer's quota error (HTTP 200, error code 4) quotaTimes times.
+func quotaServer(quotaTimes int, maxParallel *int) *httptest.Server {
+	var mu sync.Mutex
+	n, cur := 0, 0
+	return httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		cur++
+		*maxParallel = max(*maxParallel, cur)
+		mu.Unlock()
+		defer func() { mu.Lock(); cur--; mu.Unlock() }()
+		time.Sleep(5 * time.Millisecond)
+		switch r.URL.Path {
+		case "/album/9":
+			fmt.Fprint(w, `{"title":"Q","artist":{"name":"A"}}`)
+		case "/album/9/tracks":
+			fmt.Fprint(w, `{"data":[{"id":11},{"id":12},{"id":13}],"total":3}`)
+		case "/track/11", "/track/13":
+			fmt.Fprint(w, `{"available_countries":["US","GB","DE"]}`)
+		case "/track/12":
+			mu.Lock()
+			n++
+			q := n <= quotaTimes
+			mu.Unlock()
+			if q {
+				fmt.Fprint(w, `{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}`)
+				return
+			}
+			fmt.Fprint(w, `{"available_countries":["US"]}`)
+		}
+	}))
+}
+
+func TestDeezerQuota(t *testing.T) {
+	// Once: waited for and retried, so the answer is complete and sequential.
+	par := 0
+	srv := quotaServer(1, &par)
+	var sl sleeps
+	a, err := Client{HTTP: srv.Client(), DeezerAPI: srv.URL, Sleep: sl.sleep}.Lookup(context.Background(), "https://www.deezer.com/album/9")
+	srv.Close()
+	if err != nil || fmt.Sprint(stateOf(a)) != fmt.Sprint(map[string]string{"US": "ok", "GB": "warn", "DE": "warn"}) || len(sl.d) != 1 {
+		t.Fatalf("once: %v %v sleeps %v", err, stateOf(a), sl.d)
+	}
+	if par != 1 {
+		t.Fatalf("%d Deezer requests at once, want 1 (sequential, as the Python)", par)
+	}
+	// Always: track 12 stays unknown, so no country may claim the whole album.
+	srv = quotaServer(1000, &par)
+	a, err = Client{HTTP: srv.Client(), DeezerAPI: srv.URL, Sleep: sl.sleep}.Lookup(context.Background(), "https://www.deezer.com/album/9")
+	srv.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for cc, s := range stateOf(a) {
+		if s == "ok" {
+			t.Fatalf("%s shown as the whole album while a track is unknown: %v", cc, stateOf(a))
+		}
+	}
+	if !strings.Contains(strings.Join(a.Notes, " "), "incomplete") {
+		t.Fatalf("notes %q do not say the answer is incomplete", a.Notes)
 	}
 }

@@ -351,6 +351,10 @@ func (c Client) dzGet(ctx context.Context, path string, v any) error {
 		if err != nil {
 			return err
 		}
+		var q dzErr
+		if json.Unmarshal(b, &q) == nil && q.Error != nil && q.Error.Code == 4 {
+			return statusErr{429, ""} // Deezer's quota answer is HTTP 200 with error code 4
+		}
 		return json.Unmarshal(b, v)
 	})
 }
@@ -389,30 +393,25 @@ func (c Client) deezer(ctx context.Context, id string) (Availability, error) {
 	if len(ids) == 0 {
 		return Availability{}, errors.New("deezer: the album has no tracks")
 	}
+	// Sequential, as the Python: Deezer allows about 50 requests per 5 s.
 	sets := make([]map[string]bool, len(ids))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 6)
 	for i, tid := range ids {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			var tr struct {
-				dzErr
-				Countries []string `json:"available_countries"`
+		var tr struct {
+			dzErr
+			Countries []string `json:"available_countries"`
+		}
+		if err := c.dzGet(ctx, fmt.Sprintf("/track/%d", tid), &tr); err != nil || tr.Error != nil {
+			if ctx.Err() != nil {
+				return Availability{}, ctx.Err()
 			}
-			if c.dzGet(ctx, fmt.Sprintf("/track/%d", tid), &tr) != nil || tr.Error != nil {
-				return // a track without data is left out, as the Python did
-			}
-			s := map[string]bool{}
-			for _, cc := range tr.Countries {
-				s[strings.ToUpper(cc)] = true
-			}
-			sets[i] = s
-		}()
+			continue // unknown: counted below, never silently left out
+		}
+		s := map[string]bool{}
+		for _, cc := range tr.Countries {
+			s[strings.ToUpper(cc)] = true
+		}
+		sets[i] = s
 	}
-	wg.Wait()
 	union, count, n := map[string]bool{}, map[string]int{}, 0
 	for _, s := range sets {
 		if s == nil {
@@ -430,7 +429,7 @@ func (c Client) deezer(ctx context.Context, id string) (Availability, error) {
 	state := map[string]string{}
 	for cc := range union {
 		state[cc] = "warn"
-		if count[cc] == n {
+		if count[cc] == n && n == len(ids) { // an unknown track never lets a country claim the whole album
 			state[cc] = "ok"
 		}
 	}
@@ -444,7 +443,7 @@ func (c Client) deezer(ctx context.Context, id string) (Availability, error) {
 		}
 	}
 	if n < len(ids) {
-		out.Notes = append(out.Notes, fmt.Sprintf("%d of %d tracks had no country data and were left out.", len(ids)-n, len(ids)))
+		out.Notes = append(out.Notes, fmt.Sprintf("This answer is incomplete: %d of %d tracks could not be checked, so no country is shown as having the whole album.", len(ids)-n, len(ids)))
 	}
 	return out, nil
 }

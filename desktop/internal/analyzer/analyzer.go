@@ -7,7 +7,6 @@ import (
 	"errors"
 	"math"
 	"os"
-	"sort"
 	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/ffmpeg"
@@ -15,14 +14,12 @@ import (
 )
 
 const (
-	MaxDecode    = 10 * time.Minute // a long mix is judged on its first 10 minutes (C7-R8)
-	MaxPCMBytes  = 512 << 20
-	SilenceDB    = -144.0 // reported for "no measurable level": JSON has no -Inf
-	tpThreshold  = 0.5    // only oversample around samples within 6 dB of the peak
-	tpPhases     = 4
-	tpTapsPerPh  = 12
-	lraWindow    = 27 // momentary blocks per short-term window (see shortTerm)
-	lraRelGateLU = -20.0
+	MaxDecode   = 10 * time.Minute // a long mix is judged on its first 10 minutes (C7-R8)
+	MaxPCMBytes = 512 << 20
+	SilenceDB   = -144.0 // reported for "no measurable level": JSON has no -Inf
+	tpThreshold = 0.5    // only oversample around samples within 6 dB of the peak
+	tpPhases    = 4
+	tpTapsPerPh = 12
 )
 
 // Report is everything the analyzer shows for one file.
@@ -105,7 +102,7 @@ func fromPCM(p loudness.PCM) (Report, error) {
 	if l, ok := loudness.Integrated(m); ok {
 		r.LUFSI = l
 	}
-	r.LRA = lra(m.Blocks)
+	r.LRA = lraOf(p.Ch, p.Rate)
 	s, err := analyseSpectrum(mono, p.Rate)
 	if err != nil {
 		return Report{}, err
@@ -163,66 +160,4 @@ func truePeak(x []float32, samplePeak float64) float64 {
 		}
 	}
 	return tp
-}
-
-// lra is EBU Tech 3342 loudness range from 3 s short-term values (10 Hz):
-// absolute gate -70 LUFS, relative gate -20 LU, then the 95th minus the 10th percentile.
-func lra(blocks []float64) float64 {
-	st := shortTerm(blocks)
-	var abs []float64
-	sum := 0.0
-	for _, l := range st {
-		if l > -70 {
-			abs = append(abs, l)
-			sum += math.Pow(10, (l+0.691)/10)
-		}
-	}
-	if len(abs) < 2 {
-		return 0
-	}
-	rel := -0.691 + 10*math.Log10(sum/float64(len(abs))) + lraRelGateLU
-	var g []float64
-	for _, l := range abs {
-		if l > rel {
-			g = append(g, l)
-		}
-	}
-	if len(g) < 2 {
-		return 0
-	}
-	sort.Float64s(g)
-	at := func(p float64) float64 { return g[int(math.Round(p*float64(len(g)-1)))] }
-	return at(0.95) - at(0.10)
-}
-
-// shortTerm turns momentary blocks (400 ms, 100 ms hop) into 3 s short-term
-// loudness. shortcut: averaging 27 consecutive momentary energies spans the
-// same 3 s of 100 ms sub-blocks but tapers the first and last 300 ms; exact
-// windows need the sub-block energies, which loudness does not export.
-func shortTerm(blocks []float64) []float64 {
-	if len(blocks) < lraWindow {
-		return nil
-	}
-	e := make([]float64, len(blocks))
-	for i, b := range blocks {
-		if !math.IsInf(b, 0) && !math.IsNaN(b) {
-			e[i] = math.Pow(10, (b+0.691)/10)
-		}
-	}
-	out := make([]float64, 0, len(e)-lraWindow+1)
-	sum := 0.0
-	for i, v := range e {
-		sum += v
-		if i >= lraWindow {
-			sum -= e[i-lraWindow]
-		}
-		if i >= lraWindow-1 {
-			if mean := sum / lraWindow; mean > 0 {
-				out = append(out, -0.691+10*math.Log10(mean))
-			} else {
-				out = append(out, math.Inf(-1))
-			}
-		}
-	}
-	return out
 }

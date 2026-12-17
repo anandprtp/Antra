@@ -48,6 +48,7 @@ const (
 	maxFolderFiles = 500
 	maxIssued      = 10000
 	maxPNGBytes    = 64 << 20
+	maxAnalyze     = 1 // decodes at once: each may hold up to ~1 GiB (512 MiB PCM cap plus buffers)
 )
 
 var audioExt = map[string]bool{".flac": true, ".mp3": true, ".m4a": true, ".mp4": true, ".aac": true, ".alac": true,
@@ -61,6 +62,7 @@ type toolsState struct {
 	files   map[string]string // id -> absolute path, issued by Go only
 	dropped []AnalyzerFile
 	runs    map[int]context.CancelFunc
+	slots   chan struct{} // at most maxAnalyze decodes at once, whatever the UI fires
 	nextRun int
 
 	local     func(localID string) (string, error) // Downloaded Music id -> path (Task 4); nil = none yet
@@ -81,7 +83,7 @@ func (a *App) tools() *toolsState {
 	defer toolsMu.Unlock()
 	t := toolsReg[a]
 	if t == nil {
-		t = &toolsState{files: map[string]string{}, runs: map[int]context.CancelFunc{}}
+		t = &toolsState{files: map[string]string{}, runs: map[int]context.CancelFunc{}, slots: make(chan struct{}, maxAnalyze)}
 		toolsReg[a] = t
 	}
 	return t
@@ -212,7 +214,7 @@ func (a *App) AnalyzerLocal(localID string) AnalyzerFile {
 	return AnalyzerFile{}
 }
 
-// Analyze measures one issued file. Several may run at once; CancelAnalyze stops them all.
+// Analyze measures one issued file. Calls queue for one of maxAnalyze slots; CancelAnalyze stops them all.
 func (a *App) Analyze(id string) AnalyzeResult {
 	t := a.tools()
 	t.mu.Lock()
@@ -241,6 +243,12 @@ func (a *App) Analyze(id string) AnalyzeResult {
 	ff, err := find()
 	if err != nil {
 		return AnalyzeResult{Err: "The analyzer needs FFmpeg, which was not found."}
+	}
+	select { // wait for a slot; CancelAnalyze also stops a call still waiting
+	case t.slots <- struct{}{}:
+		defer func() { <-t.slots }()
+	case <-ctx.Done():
+		return AnalyzeResult{Err: "Cancelled."}
 	}
 	r, err := analyze(ctx, ff, p)
 	if err != nil {

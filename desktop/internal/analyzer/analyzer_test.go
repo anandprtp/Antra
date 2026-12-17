@@ -193,7 +193,7 @@ func TestLRA(t *testing.T) {
 		}
 		x[i] = float32(a * math.Sin(2*math.Pi*1000*float64(i)/rate))
 	}
-	if got := lra(loudness.FromPCM([][]float32{x}, rate).Blocks); math.Abs(got-10) > 1 {
+	if got := lraOf([][]float32{x}, rate); math.Abs(got-10) > 1 {
 		t.Fatalf("LRA %.2f, want ~10", got)
 	}
 }
@@ -345,5 +345,28 @@ func TestUpsampledVerdict(t *testing.T) {
 		if r.Verdict != c.want {
 			t.Errorf("wall %.0f: verdict %s cutoff %d, want %s", c.wall, r.Verdict, r.CutoffHz, c.want)
 		}
+	}
+}
+
+// sineLevels is a 1 kHz sine whose level switches between the given dBFS values every seg seconds.
+func sineLevels(rate int, secs, seg float64, levels ...float64) []float32 {
+	x := make([]float32, int(float64(rate)*secs))
+	for i := range x {
+		l := levels[int(float64(i)/float64(rate)/seg)%len(levels)]
+		x[i] = float32(math.Pow(10, l/20) * math.Sin(2*math.Pi*1000*float64(i)/float64(rate)))
+	}
+	return x
+}
+
+// TestLRAShortTermWindow: by hand, 10 s at -20 then 10 s at -30 dBFS spans 10 LU; a level that
+// flips every 1.5 s puts exactly 1.5 s of each in every 3 s window, so the short-term level is
+// constant and the range is ~0 (a window of any other length would see it swing).
+func TestLRAShortTermWindow(t *testing.T) {
+	const rate = 48000
+	if got := lraOf([][]float32{sineLevels(rate, 20, 10, -20, -30)}, rate); math.Abs(got-10) > 0.5 {
+		t.Fatalf("10 s / 10 s: LRA %.2f, want ~10", got)
+	}
+	if got := lraOf([][]float32{sineLevels(rate, 30, 1.5, -20, -30)}, rate); got > 0.3 {
+		t.Fatalf("1.5 s flips: LRA %.2f, want ~0 for exact 3 s windows", got)
 	}
 }
