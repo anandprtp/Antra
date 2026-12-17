@@ -8,9 +8,9 @@
   import { artURL, multiDisc, totalSeconds, type LocalTrack, type Release } from '../../lib/local';
   import { t } from '../../lib/i18n';
 
-  let { r, tracks, status, playingId = '', onplay, onshuffle, onfolder, onback, onretry }:
+  let { r, tracks, status, playingId = '', onplay, onshuffle, onfolder, onanalyze, onback, onretry }:
     { r: Release; tracks: LocalTrack[]; status: 'loading' | 'ok' | 'error'; playingId?: string; onplay: (i: number) => void; onshuffle: () => void;
-      onfolder: (id: string) => void; onback: () => void; onretry: () => void } = $props();
+      onfolder: (id: string) => void; onanalyze?: (audioId: string) => void; onback: () => void; onretry: () => void } = $props();
 
   let head = $state<HTMLElement>();
   $effect(() => {
@@ -63,7 +63,7 @@
       {#each tracks as tr, i (tr.id)}
         {#if startsDisc(tr, i)}<h2 class="disc t-14">{t('local.disc', { n: tr.disc || 1 })}</h2>{/if}
         <TrackRow {tr} n={r.kind === 'playlist' ? i + 1 : tr.track || i + 1} albumArtist={r.kind === 'playlist' ? '' : r.artist}
-          playing={playingId === tr.id} onplay={() => onplay(i)} onfolder={() => onfolder(tr.id)} />
+          playing={playingId === tr.id} onplay={() => onplay(i)} onfolder={() => onfolder(tr.id)} onanalyze={onanalyze ? () => onanalyze(tr.audio_id) : undefined} />
       {/each}
     {/if}
   </div>

@@ -18,8 +18,9 @@ func TestFinishedJobRecordsHistory(t *testing.T) {
 	if len(h) != 1 || h[0].Title != rv.Title || h[0].Done != 2 || h[0].Total != 2 || h[0].ID == "" {
 		t.Fatalf("%+v", h)
 	}
-	if _, err := r.a.RequeueHistory(h[0].ID); err == nil { // jobs added the old way carry no link: refused, not a crash
-		t.Fatal("empty link accepted")
+	// every download comes from a preview, so its entry keeps the pasted link and Open again works (Task 13 seam)
+	if l, err := r.a.RequeueHistory(h[0].ID); err != nil || l != "https://www.deezer.com/album/5" {
+		t.Fatalf("requeue: %q %v", l, err)
 	}
 	if _, err := r.a.RequeueHistory("nope"); err == nil {
 		t.Fatal("unknown id accepted")
@@ -43,6 +44,23 @@ func TestAutoSyncTickFiresOnce(t *testing.T) {
 	}
 	if res := r.a.AutoSyncStatus(); res.Playlists == nil {
 		t.Fatal("status needs a non-nil list")
+	}
+	// the UI toasts only scheduled runs (a Sync now shows its own result)
+	for end := time.Now().Add(5 * time.Second); r.a.AutoSyncStatus().At == ""; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the scheduled run never finished")
+		}
+	}
+	if !r.a.AutoSyncStatus().Scheduled {
+		t.Fatal("scheduled run not marked")
+	}
+	sched := r.a.AutoSyncStatus()
+	if r.a.RunAutoSync().Scheduled || r.a.AutoSyncStatus().Scheduled {
+		t.Fatal("a manual run marked scheduled")
+	}
+	// a Sync now before the UI's next poll must not hide the scheduled run from the toast (fix round 1)
+	if got := r.a.AutoSyncScheduled(); !got.Scheduled || got.At != sched.At {
+		t.Fatalf("scheduled result lost after Sync now: %+v (want At %s)", got, sched.At)
 	}
 }
 

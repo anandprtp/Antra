@@ -8,15 +8,17 @@
   import Dialog from '../../components/ui/Dialog.svelte';
   import Group from '../../components/downloads/Group.svelte';
   import ReleasePreview from '../../components/downloads/ReleasePreview.svelte';
+  import EpisodePicker from '../../components/podcast/EpisodePicker.svelte';
   import LogPanel from '../../components/downloads/LogPanel.svelte';
   import SummaryDialog from '../../components/downloads/SummaryDialog.svelte';
   import { downloads, unseen } from './store';
-  import { banner, finished, linkErrorCopy, createPace, createRates, nextSummary, pruneUnseen, deleteOutcome, queueErrorCopy } from '../../lib/downloads';
+  import { banner, finished, linkErrorCopy, artistPaste, createPace, createRates, nextSummary, pruneUnseen, deleteOutcome, queueErrorCopy } from '../../lib/downloads';
   import { pickLibrary, previewLinks, pickPlaylistFile, cancelPreview, onPreviewProgress, downloadSelection, type PreviewResult, type ReleaseView } from '../../lib/account';
   import { stopPreview } from '../../lib/player.svelte';
   import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans } from '../../lib/api';
   import { toast } from '../../lib/toast';
   import { pendingLink, pendingCmd } from '../../lib/palette';
+  import { go } from '../../lib/route';
   import { t } from '../../lib/i18n';
 
   const { queue } = downloads;
@@ -43,10 +45,22 @@
     stopPreview();
     releases = r.Releases ?? []; junk = r.Junk ?? []; linkErrors = r.Errors ?? [];
     note = r.Cancelled ? t('downloads.paste.cancelled') : '';
+    // C7-R15: an artist link opens its discography picker; alone, it goes straight there and says what it did not open
+    const p = artistPaste(r);
+    if (!p) return;
+    if (p.open) {
+      const id = p.open;
+      if (!p.skipped) text = ''; // anything not opened stays in the box (and in the ignored-lines note) for later
+      go('artist', id);
+      if (p.skipped) toast(t('downloads.paste.artist_skipped', { count: p.skipped }));
+    } else {
+      const id = p.offer!;
+      toast(t('downloads.paste.artist_found', { count: p.count }), { action: { label: t('downloads.paste.artist_open'), run: () => go('artist', id) } });
+    }
   }
   async function load(f: () => Promise<PreviewResult>) {
     note = ''; progress = { Done: 0, Total: 0 }; loading = true;
-    try { const r = await f(); if (r.Releases || r.Junk || r.Errors) show(r); } catch { note = t('downloads.paste.failed'); } finally { loading = false; }
+    try { const r = await f(); if (r.Releases || r.Junk || r.Errors || r.Artists) show(r); } catch { note = t('downloads.paste.failed'); } finally { loading = false; }
   }
   const preview = () => { if (text.trim() && !loading) void load(() => previewLinks(text)); };
   const importFile = () => { if (!loading) void load(pickPlaylistFile); };
@@ -150,7 +164,8 @@
       <details class="junk t-14 ink-2"><summary>{t('downloads.paste.ignored', { count: junk.length })}</summary><ul>{#each junk as j, i (i)}<li><bdi>{j}</bdi></li>{/each}</ul></details>
     {/if}
     {#each releases as r (r.ID)}
-      <ReleasePreview release={r} ondownload={(ids) => enqueue(r.ID, ids)} oncancel={() => drop(r.ID)} />
+      {#if r.Kind === 'podcast'}<EpisodePicker release={r} ondownload={(ids) => enqueue(r.ID, ids)} oncancel={() => drop(r.ID)} />
+      {:else}<ReleasePreview release={r} ondownload={(ids) => enqueue(r.ID, ids)} oncancel={() => drop(r.ID)} />{/if}
     {/each}
   </section>
 

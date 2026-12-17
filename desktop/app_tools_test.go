@@ -183,22 +183,58 @@ func TestSaveAnalyzerPNG(t *testing.T) {
 	}
 }
 
-func TestSaveAnalyzerPNGs(t *testing.T) {
-	dir := t.TempDir()
+// TestSaveAnalyzerPNGsPerFile (ruling T11-B): the folder is picked once per Save all run, then each PNG is sent
+// and written alone. Each run has its own opaque token, so two overlapping runs never share a folder.
+func TestSaveAnalyzerPNGsPerFile(t *testing.T) {
+	dir, dir2 := t.TempDir(), t.TempDir()
 	touch(t, filepath.Join(dir, "a.png")) // never overwritten
 	a := &App{}
-	a.tools().pickDir = func(string) (string, error) { return dir, nil }
-	n, err := a.SaveAnalyzerPNGs([]PNGItem{{"a.flac", onePixelPNG}, {"../a.flac", onePixelPNG}, {"bad", "data:text/plain,hi"}})
-	if err != nil || n != 2 {
-		t.Fatalf("%d %v", n, err)
+	if ok, err := a.SaveAnalyzerPNGInFolder("nope", "a.flac", onePixelPNG); ok || err == nil {
+		t.Fatalf("saved with no folder chosen: %v %v", ok, err)
+	}
+	picks := 0
+	a.tools().pickDir = func(string) (string, error) { picks++; return dir, nil }
+	run, err := a.AnalyzerExportFolder()
+	if run == "" || err != nil || strings.Contains(run, filepath.Base(dir)) {
+		t.Fatalf("run %q %v", run, err)
+	}
+	a.tools().pickDir = func(string) (string, error) { return dir2, nil }
+	run2, _ := a.AnalyzerExportFolder() // a second, overlapping run
+	for _, it := range []struct{ Name, DataURL string }{{"a.flac", onePixelPNG}, {"../a.flac", onePixelPNG}} {
+		if ok, err := a.SaveAnalyzerPNGInFolder(run, it.Name, it.DataURL); !ok || err != nil {
+			t.Fatalf("%s: %v %v", it.Name, ok, err)
+		}
+	}
+	if ok, err := a.SaveAnalyzerPNGInFolder(run2, "b.flac", onePixelPNG); !ok || err != nil {
+		t.Fatalf("second run: %v %v", ok, err)
+	}
+	if ok, err := a.SaveAnalyzerPNGInFolder(run, "bad", "data:text/plain,hi"); ok || err == nil {
+		t.Fatalf("not a PNG saved: %v %v", ok, err)
+	}
+	if picks != 1 {
+		t.Fatalf("folder asked %d times", picks)
 	}
 	for _, f := range []string{"a (2).png", ".._a.png"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Errorf("%s: %v", f, err)
 		}
 	}
+	if _, err := os.Stat(filepath.Join(dir2, "b.png")); err != nil {
+		t.Errorf("second run's file not in its own folder: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir2, "a.png")); err == nil {
+		t.Error("first run wrote into the second run's folder")
+	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "a.png")); string(b) != "x" {
 		t.Fatal("existing file overwritten")
+	}
+	a.AnalyzerExportDone(run)
+	if ok, _ := a.SaveAnalyzerPNGInFolder(run, "c.flac", onePixelPNG); ok {
+		t.Fatal("saved after the run ended")
+	}
+	a.tools().pickDir = func(string) (string, error) { return "", nil }
+	if r, _ := a.AnalyzerExportFolder(); r != "" {
+		t.Fatal("cancel reported a run")
 	}
 }
 

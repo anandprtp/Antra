@@ -167,3 +167,26 @@ func TestNoLibraryFixedByChoosingAnother(t *testing.T) {
 		t.Fatalf("saved to %q, want under %q", p, lib)
 	}
 }
+
+// TestOldQueueFileNeverTouched (ruling T8-B): on macOS the old app shares the data folder and its queue.json
+// has another format. The free queue lives in free-queue.json and never reads or writes queue.json.
+func TestOldQueueFileNeverTouched(t *testing.T) {
+	r := newRig(t)
+	r.setLib(t)
+	old := filepath.Join(r.a.acc.dir, "queue.json")
+	body := []byte(`{"queue":[{"url":"https://open.spotify.com/album/x","status":"pending"}]}`)
+	if err := os.WriteFile(old, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.run(t, 0)
+	waitQueue(t, r)
+	if sn := r.a.DownloadStatus(); sn.Paused || len(sn.Jobs) != 1 {
+		t.Fatalf("the old file was read: %+v", sn)
+	}
+	if b, err := os.ReadFile(old); err != nil || string(b) != string(body) {
+		t.Fatalf("queue.json changed: %v %q", err, b)
+	}
+	if _, err := os.Stat(filepath.Join(r.a.acc.dir, "free-queue.json")); err != nil {
+		t.Fatalf("free-queue.json not written: %v", err)
+	}
+}

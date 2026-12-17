@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -59,6 +60,11 @@ func (a *App) ImportAvailable() ImportOffer {
 // ImportOld copies the importable parts of the old app's files. The old files are never touched. An
 // existing settings.json is kept unless overwriteSettings is true.
 func (a *App) ImportOld(overwriteSettings bool) (rep ImportReport) {
+	defer func() {
+		if rep.Err != "" {
+			log.Printf("[import] %s", rep.Err) // the UI shows fixed copy; the detail is here
+		}
+	}()
 	st, err := a.acct()
 	if err != nil {
 		rep.Err = err.Error()

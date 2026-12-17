@@ -10,7 +10,6 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/anandprtp/Antra/desktop/internal/podcast"
 	"github.com/anandprtp/Antra/desktop/internal/queue"
-	"github.com/anandprtp/Antra/desktop/internal/secrets"
 )
 
 var (
@@ -22,13 +21,7 @@ var (
 // connected, a user instance. A var so tests use fakes.
 var podcastDepsFor = func(a *App) podcast.Deps {
 	anonSpotifyOnce.Do(func() { anonSpotify = &meta.Spotify{} })
-	d := podcast.Deps{Spotify: anonSpotify}
-	if acc, err := a.acct(); err == nil {
-		if v := secrets.Open(acc.dir).Get("spotify_sp_dc"); v != "" {
-			d.User = &meta.Spotify{SpDC: v}
-		}
-	}
-	return d
+	return podcast.Deps{Spotify: anonSpotify, User: a.userSpotify()} // the shared My Library store and user instance
 }
 
 // runPodcasts downloads a podcast job: no gateway, no daily budget, no job slot (DESIGN §12).

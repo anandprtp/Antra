@@ -237,6 +237,15 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   // I3: an all-failed or never-run job does not count toward the sponsor toast
   ok('sponsor counts a job that saved something', D.sponsorWorthy(J('x', 'done', [R('a', 'done'), R('b', 'failed')])));
   ok('sponsor skips all-failed and cancelled jobs', !D.sponsorWorthy(J('x', 'done', [R('a', 'failed')])) && !D.sponsorWorthy(J('x', 'stopped', [R('a', 'done')])));
+  // pasted artist links (C7-R15, fix round 1): alone -> open the first and count what was not opened; with releases -> offer it
+  const AP = (a, rel = 0, err = 0, junk = 0) => D.artistPaste({ Artists: a, Releases: Array(rel).fill({}), Errors: Array(err).fill({}), Junk: Array(junk).fill('x') });
+  ok('no artist: nothing to do', AP([]) === null && AP(null) === null);
+  ok('one artist alone opens it, nothing skipped', JSON.stringify(AP(['spotify:a'])) === JSON.stringify({ open: 'spotify:a', offer: null, skipped: 0, count: 1 }));
+  ok('extra artists and junk lines are counted, not dropped silently', AP(['spotify:a', 'apple:b'], 0, 0, 2).skipped === 3 && AP(['spotify:a', 'apple:b'], 0, 0, 2).open === 'spotify:a');
+  ok('with releases the artist is offered, with its count', (() => { const p = AP(['spotify:a', 'apple:b'], 1); return p.open === null && p.offer === 'spotify:a' && p.count === 2; })());
+  ok('with errors the artist is offered too', AP(['spotify:a'], 0, 1).offer === 'spotify:a');
+  const dlv = fs.readFileSync(path.join(__dirname, 'src/views/Downloads/Downloads.svelte'), 'utf8');
+  ok('Downloads names the skipped lines and keeps the text then', /artist_skipped', \{ count: p\.skipped \}/.test(dlv) && /if \(!p\.skipped\) text = ''/.test(dlv) && /artist_found', \{ count: p\.count \}/.test(dlv));
   console.log(fail ? `downloads: ${fail} of ${n} FAILED` : `downloads: ${n}/${n} ok`);
   process.exit(fail ? 1 : 0);
 })();

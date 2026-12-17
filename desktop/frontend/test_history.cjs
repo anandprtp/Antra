@@ -87,7 +87,7 @@ const E = (x = {}) => ({ id: 'e1', date: '2026-12-17T10:05:00Z', url: 'https://w
   ok('confirm without ask does nothing', (await c3.confirm()) === false && cleared === 1);
 
   // the view: Re-queue goes through requeue(..., open: openLink), Clear through the dialog
-  const view = fs.readFileSync(process.env.HIST_VIEW || path.join(__dirname, 'src/views/History/Stub.svelte'), 'utf8');
+  const view = fs.readFileSync(process.env.HIST_VIEW || path.join(__dirname, 'src/views/History/History.svelte'), 'utf8');
   ok('view imports openLink', /import\s*\{\s*openLink\s*\}\s*from\s*'..\/..\/lib\/openLink'/.test(view));
   ok('view requeues with openLink', /requeue\([^)]*open:\s*openLink/.test(view));
   ok('view clears through createClear', /createClear\(/.test(view) && /ClearHistory/.test(view) && /<Dialog/.test(view));

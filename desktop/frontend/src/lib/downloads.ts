@@ -87,6 +87,17 @@ const LINK_RULES: [RegExp, string][] = [
   [/larger than/i, 'file_big'], [/no tracks found in that file/i, 'file_empty'], [/not found|no data|no tracks|has no songs|no track in/i, 'not_found'],
 ];
 /** A preview error (Go's raw text) as plain copy; the raw text itself is never shown. */
+/** Pasted artist links (C7-R15). Alone (no release, no error), the first artist opens and `skipped` counts what was not
+ *  opened (the other artists and the lines that were not links); with releases or errors, the first is only offered and
+ *  `count` says how many were pasted. null: no artist. */
+export function artistPaste(r: { Artists?: string[] | null; Releases?: unknown[] | null; Errors?: unknown[] | null; Junk?: string[] | null }):
+  { open: string | null; offer: string | null; skipped: number; count: number } | null {
+  const a = r.Artists ?? [];
+  if (!a.length) return null;
+  if (!(r.Releases ?? []).length && !(r.Errors ?? []).length) return { open: a[0], offer: null, skipped: a.length - 1 + (r.Junk ?? []).length, count: a.length };
+  return { open: null, offer: a[0], skipped: 0, count: a.length };
+}
+
 export function linkErrorCopy(msg: string): string {
   const hit = LINK_RULES.find(([re]) => re.test(msg || ''));
   return t(`downloads.link.${hit ? hit[1] : 'other'}`);

@@ -216,9 +216,9 @@ func (a Apple) get(ctx context.Context, ref string, params map[string]string) (j
 	}
 	switch {
 	case ans.status == 401:
-		return nil, errors.New("Apple Music session expired. Connect your Apple Music account again in My Library")
+		return nil, refused{"Apple Music session expired. Connect your Apple Music account again in My Library"}
 	case ans.status == 403:
-		return nil, errors.New("Apple Music library access was denied for this account. Turn on Sync Library (iCloud Music Library), then connect again")
+		return nil, refused{"Apple Music library access was denied for this account. Turn on Sync Library (iCloud Music Library), then connect again"}
 	case ans.status >= 400 || ans.status < 200:
 		msg := fmt.Sprintf("Apple Music library request failed (HTTP %d)", ans.status)
 		if d := appleDetail(ans.body, append([]string{a.A.UserToken, a.DevToken}, bearers...)); d != "" {
@@ -348,6 +348,14 @@ func (a Apple) each(ctx context.Context, ref string, params map[string]string, v
 	}
 	return false, nil
 }
+
+// ErrRefused matches an answer where Apple turned the user's token down (401/403), not a network or server failure.
+var ErrRefused = errors.New("apple library: token refused")
+
+type refused struct{ msg string }
+
+func (e refused) Error() string        { return e.msg }
+func (e refused) Is(target error) bool { return target == ErrRefused }
 
 // Validate proves the user token with one cheap library call.
 func (a Apple) Validate(ctx context.Context) error {

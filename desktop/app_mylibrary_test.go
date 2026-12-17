@@ -305,7 +305,12 @@ func (p *stopProc) Kill() error {
 }
 func (p *stopProc) Wait() error { <-p.exit; return nil }
 
-func TestStopBrowserLogin(t *testing.T) {
+func TestStopBrowserLogin(t *testing.T) { stopLoginCase(t, (*App).stopBrowserLogin) }
+
+// TestShutdownStopsBrowserLogin: quitting during a browser login kills the browser and removes its profile (T6-A).
+func TestShutdownStopsBrowserLogin(t *testing.T) { stopLoginCase(t, (*App).shutdown) }
+
+func stopLoginCase(t *testing.T, stop func(*App)) {
 	a, _ := mlApp(t, mlFake(t))
 	m := a.ml()
 	tmp := t.TempDir()
@@ -322,7 +327,7 @@ func TestStopBrowserLogin(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the fake browser was never launched")
 	}
-	a.stopBrowserLogin()
+	stop(a)
 	if !p.killed.Load() {
 		t.Fatal("browser not killed on quit")
 	}
@@ -348,5 +353,34 @@ func TestStartRightAfterFinish(t *testing.T) {
 				t.Fatalf("round %d never finished", i)
 			}
 		}
+	}
+}
+
+// TestConnStateCode: the UI picks its sentence from a code, never from Go's English (Task 12 follow-up).
+func TestConnStateCode(t *testing.T) {
+	srv := mlFake(t)
+	a, _ := mlApp(t, srv)
+	for name, c := range map[string]ConnState{
+		"bad shape":       a.ConnectSpotify("has space"),
+		"spotify refused": a.ConnectSpotify("AQwrong-cookie-value-xx"),
+		"apple refused":   a.ConnectApple("wrong-user-token-value"),
+	} {
+		if c.Connected || c.Code != "refused" {
+			t.Errorf("%s: %+v", name, c)
+		}
+	}
+	if c := a.ConnectSpotify(fakeSpDC); !c.Connected || c.Code != "" {
+		t.Fatalf("connected: %+v", c)
+	}
+	down, _ := mlApp(t, srv)
+	srv2 := httptest.NewServer(http.NotFoundHandler())
+	srv2.Close() // nothing listens: a network failure
+	m := down.ml()
+	m.spWeb, m.spAPI, m.spCT, m.spSPC, m.apWeb, m.apAMP = srv2.URL, srv2.URL, srv2.URL, srv2.URL, srv2.URL, srv2.URL
+	if c := down.ConnectSpotify(fakeSpDC); c.Connected || c.Code != "failed" {
+		t.Errorf("spotify down: %+v", c)
+	}
+	if c := down.ConnectApple(fakeAppTok); c.Connected || c.Code != "failed" {
+		t.Errorf("apple down: %+v", c)
 	}
 }

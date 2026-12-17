@@ -8,6 +8,7 @@
   import { History, ClearHistory, RequeueHistory } from '../../lib/api';
   import { groupByDay, totalLine, requeue, createClear, type Entry as E } from '../../lib/history';
   import { openLink } from '../../lib/openLink';
+  import { pendingView } from '../../lib/palette';
   import { go } from '../../lib/route';
   import { toast } from '../../lib/toast';
   import { t } from '../../lib/i18n';
@@ -17,7 +18,11 @@
     hist = { status: 'loading', list: [] };
     try { hist = { status: 'ok', list: ((await History()) ?? []) as E[] }; } catch { hist = { status: 'error', list: [] }; }
   }
-  onMount(() => { void load(); });
+  onMount(() => {
+    void load();
+    // palette hand-over: "Clear history" asks here, with the same dialog as the button
+    return pendingView.subscribe((c) => { if (c === 'clear-history') { pendingView.set(null); clearing.ask(); } });
+  });
   const groups = $derived(groupByDay(hist.list));
 
   const again = (id: string) => requeue(id, { requeue: RequeueHistory, open: openLink, fail: (m) => toast(m, { tone: 'error' }) });

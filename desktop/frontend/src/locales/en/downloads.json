@@ -12,7 +12,12 @@
     "cancelled": "Preview cancelled. Showing what loaded before the cancel.",
     "failed": "Couldn't load those links. Check the connection and try again.",
     "ignored_one": "{count} line was not a link",
-    "ignored_other": "{count} lines were not links"
+    "ignored_other": "{count} lines were not links",
+    "artist_skipped_one": "Opened the first artist. {count} other line was not opened; it is still in the paste box.",
+    "artist_skipped_other": "Opened the first artist. {count} other lines were not opened; they are still in the paste box.",
+    "artist_found_one": "That paste has an artist link too.",
+    "artist_found_other": "That paste has {count} artist links too. Open them one at a time.",
+    "artist_open": "Open the artist"
   },
   "preview": {
     "kind": {

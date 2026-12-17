@@ -8,13 +8,15 @@
   import { toast } from '../../lib/toast';
   import { go } from '../../lib/route';
   import { CATALOG } from '../../lib/settingsCatalog';
-  import { buildCommands, optionsFor, paletteKey, move, runIndex, firstSel, pendingLink, flashSetting, pendingCmd, setSound, setSoundVol, getSound, getSoundVol, type Acts } from '../../lib/palette';
+  import { buildCommands, optionsFor, paletteKey, move, runIndex, firstSel, pendingLink, flashSetting, pendingCmd, pendingView, setSound, setSoundVol, getSound, getSoundVol, type Acts } from '../../lib/palette';
   import { setThemePref } from '../../lib/theme';
   import { setMotionPref } from '../../lib/motion';
   import { setFont } from '../../lib/fonts';
   import { setArtworkTheme } from '../../lib/artworkTheme';
   import { preview } from '../../lib/sfx';
   import { FORMATS, getSettings, saveSettings, signOut } from '../../lib/account';
+  import { RunAutoSync } from '../../lib/api';
+  import { syncAdded } from '../../lib/mylibrary';
 
   let { onclose, onsignout }: { onclose: () => void; onsignout?: () => void } = $props();
 
@@ -34,6 +36,12 @@
     signOut: () => (onsignout ? onsignout() : void signOut().finally(() => location.reload())),
     event: (cmd) => { pendingCmd.set(cmd); go('download'); },
     jump: (r) => { flashSetting.set(r.key); go('settings', r.area); },
+    view: (c) => { pendingView.set(c); go(c === 'clear-history' ? 'history' : 'mylibrary'); },
+    syncNow: () => void RunAutoSync().then((r) => {
+      if (r?.Skipped) { toast(t('palette.sync_skipped')); return; }
+      const n = syncAdded({ ...r, Scheduled: true }, ''); // the same count the scheduled toast uses
+      toast(n ? t('shell.autosync_added', { count: n }) : t('palette.sync_none'), n ? { action: { label: t('shell.autosync_view'), run: () => go('download') } } : undefined);
+    }, () => toast(t('palette.sync_failed'), { tone: 'error' })),
   };
   const cmds = buildCommands(acts, t, CATALOG, FORMATS);
   const opts = $derived(optionsFor(cmds, text, (link) => { pendingLink.set(link); go('download'); }, t));

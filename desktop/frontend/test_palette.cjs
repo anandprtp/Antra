@@ -15,7 +15,8 @@ const L = (k, v) => (flat[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (v && x in v 
 const calls = [];
 const A = { go: (...a) => calls.push(['go', ...a]), setTheme: (i) => calls.push(['theme', i]), setFont: (i) => calls.push(['font', i]), setMotion: (i) => calls.push(['motion', i]),
   setArtwork: (v) => calls.push(['art', v]), setSound: (i) => calls.push(['sound', i]), setVolume: (v) => calls.push(['vol', v]), setFormat: (i) => calls.push(['format', i]),
-  signOut: () => calls.push(['signout']), event: (c) => calls.push(['event', c]), jump: (r) => calls.push(['jump', r.key]) };
+  signOut: () => calls.push(['signout']), event: (c) => calls.push(['event', c]), jump: (r) => calls.push(['jump', r.key]),
+  view: (c) => calls.push(['view', c]), syncNow: () => calls.push(['syncnow']) };
 const ROWS = [
   { key: 'format', area: 'downloads', label: 'Format', kind: 'select' }, { key: 'prefer_explicit', area: 'downloads', label: 'Prefer explicit versions', kind: 'switch' },
   { key: 'library', area: 'library', label: 'Music folder', kind: 'path' }, { key: 'naming', area: 'naming', label: 'File naming template', kind: 'template' },
@@ -63,6 +64,10 @@ ok('format commands use the offered formats', run('format:mp3')[1] === 'mp3' && 
 ok('open log and export are events', run('log')[1] === 'open-log' && run('export')[1] === 'export');
 ok('sign out is offered signed in only', cmds.some((c) => c.key === 'signout') && !P.buildCommands(A, L, ROWS, FORMATS, false).some((c) => c.key === 'signout'));
 ok('navigation', run('go:settings')[1] === 'settings' && run('go:download')[1] === 'download' && run('go:start')[1] === 'start');
+ok('C7 routes in the palette (Task 13)', run('go:search')[1] === 'search' && run('go:discover')[1] === 'discover' && run('go:mylibrary')[1] === 'mylibrary' && run('go:local')[1] === 'local' && run('go:history')[1] === 'history');
+ok('Analyzer and Availability open their Tools tab', run('go:analyzer').join() === 'go,tools,analyzer' && run('go:availability').join() === 'go,tools,availability');
+ok('Connect, Sync now and Clear history', run('connect:spotify').join() === 'view,connect:spotify' && run('connect:apple').join() === 'view,connect:apple' && run('syncnow')[0] === 'syncnow' && run('history:clear').join() === 'view,clear-history');
+ok('the hand-overs reach My Library and History', /pendingView\.subscribe\(\(c\) => \{ if \(c === 'connect:spotify' \|\| c === 'connect:apple'\) \{ pendingView\.set\(null\);[^\n]*connectOpen = true/.test(fs.readFileSync(path.join(SRC, 'views/MyLibrary/MyLibrary.svelte'), 'utf8')) && /if \(c === 'clear-history'\) \{ pendingView\.set\(null\); clearing\.ask\(\);/.test(fs.readFileSync(path.join(SRC, 'views/History/History.svelte'), 'utf8')));
 ok('account and about open their settings areas', run('go:account')[2] === 'account' && run('go:about')[2] === 'about');
 ok('every command has words', cmds.every((c) => c.title && !/^palette\./.test(c.title) && !/^palette\./.test(c.group)));
 ok('keys are unique', new Set(cmds.map((c) => c.key)).size === cmds.length);

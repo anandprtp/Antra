@@ -7,6 +7,7 @@
   import { SERVICES, SECTIONS, LIKED_URL, APPLE_SONGS_URL, serviceName, setSync, trackedFor,
     type Service, type ConnState, type SpotifyLib, type AppleLib, type Tracked } from '../../lib/mylibrary';
   import { openLink } from '../../lib/openLink';
+  import { pendingView } from '../../lib/palette';
   import { toast } from '../../lib/toast';
   import { t } from '../../lib/i18n';
   import Segmented from '../../components/settings/Segmented.svelte';
@@ -95,7 +96,11 @@
   });
   const ready = $derived(!!(lib.sp || lib.ap));
 
-  onMount(() => { void loadStatus(); void loadTracked(); });
+  onMount(() => {
+    void loadStatus(); void loadTracked();
+    // palette hand-over: "Connect Spotify / Apple Music" opens the connect dialog on that service
+    return pendingView.subscribe((c) => { if (c === 'connect:spotify' || c === 'connect:apple') { pendingView.set(null); pick(c === 'connect:spotify' ? 'spotify' : 'apple'); connectOpen = true; } });
+  });
 </script>
 
 <div class="ml">
