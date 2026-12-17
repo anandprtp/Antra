@@ -42,14 +42,21 @@
       "single": "Singles and EPs",
       "compilation": "Compilations"
     },
-    "select_all": "Select all",
+    "select_all": "Select all releases",
     "select_group": "Select all {group}",
     "pick": "Select {title}",
     "picked_one": "{count} release selected",
     "picked_other": "{count} releases selected",
     "none_picked": "Pick releases to preview them together.",
     "preview": "Preview selected",
-    "clear": "Clear selection"
+    "clear": "Clear selection",
+    "cap": "Up to {max} releases at a time: {count} of {total} selected.",
+    "failed": "Could not load this artist's releases. Check your connection and try again.",
+    "group_lower": {
+      "album": "albums",
+      "single": "singles and EPs",
+      "compilation": "compilations"
+    }
   },
   "browse": "Browse Discover"
 }

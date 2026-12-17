@@ -6,7 +6,7 @@
   import Icon from '../../components/ui/Icon.svelte';
   import Cover from '../../components/cover/Cover.svelte';
   import { ArtistDiscography } from '../../lib/api';
-  import { parseArtistRoute, groupState, togglePicks, previewText, selectable, pickKey, type Group, type Row } from '../../lib/catalog';
+  import { parseArtistRoute, groupState, togglePicks, previewText, selectable, pickKey, capNote, MAX_PICK, type Group, type Row } from '../../lib/catalog';
   import { openLink } from '../../lib/openLink';
   import { goBack, canBack } from '../../lib/route';
   import { t } from '../../lib/i18n';
@@ -17,12 +17,13 @@
   const who = parseArtistRoute(id);
   let d = $state<Disco | null>(null), err = $state(who ? '' : t('search.artist.bad_link')), busy = $state(false);
   let picked = $state(new Set<string>());
+  let capped = $state(false); // a pick was refused at MAX_PICK: say so until the selection drops under it
 
   async function load() {
     if (!who) return;
     err = ''; busy = true;
     try { const r = await ArtistDiscography(who.service, who.id); if (r.Error) err = r.Error; else d = r; }
-    catch { err = t('search.artist.bad_link'); }
+    catch { err = t('search.artist.failed'); }
     busy = false;
   }
   onMount(load);
@@ -36,9 +37,18 @@
   const groupName = (k: string) => (['album', 'single', 'compilation'].includes(k) ? t(`search.artist.group.${k}`) : k);
   const art = $derived(d?.ArtURL?.startsWith('https://') ? d.ArtURL : '');
 
-  const setGroup = (g: Group, on: boolean) => (picked = togglePicks(picked, g.Releases ?? [], on));
-  const setAll = (on: boolean) => (picked = on ? togglePicks(picked, groups.flatMap((g) => g.Releases ?? []), true) : new Set());
-  const pick = (r: Row, on: boolean) => (picked = togglePicks(picked, [r], on));
+  const full = $derived(Math.min(total, MAX_PICK));
+  // every change goes through togglePicks, which stops at MAX_PICK; the box clicked is put back to the real state
+  function apply(rows: Row[], on: boolean, box: HTMLInputElement, shown: () => boolean) {
+    const r = togglePicks(picked, rows, on);
+    picked = r.picked;
+    capped = r.refused || (capped && picked.size >= MAX_PICK);
+    box.checked = shown();
+  }
+  const setGroup = (g: Group, box: HTMLInputElement) => apply(g.Releases ?? [], box.checked, box, () => groupState(g, picked) === 'all');
+  const setAll = (box: HTMLInputElement) => apply(box.checked ? groups.flatMap((g) => g.Releases ?? []) : [...picked].map((u) => ({ URL: u }) as Row), box.checked, box, () => picked.size > 0 && picked.size === full);
+  const clearAll = () => { picked = new Set(); capped = false; };
+  const pick = (r: Row, box: HTMLInputElement) => apply([r], box.checked, box, () => picked.has(pickKey(r)));
   const preview = () => { const s = previewText(groups, picked); if (s) openLink(s); };
   const checkable = (r: Row) => r.URL?.startsWith('https://');
 </script>
@@ -48,7 +58,7 @@
     <div class="msg" role="alert">
       <p class="t-16">{err}</p>
       <div class="acts">
-        {#if who}<button class="btn" onclick={load}><Icon name="retry" size={16} />{t('search.try_again')}</button>{/if}
+        {#if who}<button class="btn" disabled={busy} onclick={load}><Icon name="retry" size={16} />{t('search.try_again')}</button>{/if}
         {#if canBack()}<button class="btn quiet" onclick={goBack}><Icon name="chevron-left" size={16} />{t('search.artist.back')}</button>{/if}
       </div>
     </div>
@@ -73,12 +83,13 @@
     {:else}
       <div class="bar" role="toolbar" aria-label={t('search.artist.preview')}>
         <label class="ck t-14">
-          <input type="checkbox" checked={count > 0 && count === total} indeterminate={count > 0 && count < total} onchange={(e) => setAll(e.currentTarget.checked)} />
+          <input type="checkbox" checked={count > 0 && count === Math.min(total, MAX_PICK)} indeterminate={count > 0 && count < full} onchange={(e) => setAll(e.currentTarget)} />
           {t('search.artist.select_all')}
         </label>
         <p class="t-14 ink-2 num state" aria-live="polite">{count ? t('search.artist.picked', { count }) : t('search.artist.none_picked')}</p>
-        {#if count}<button class="btn quiet" onclick={() => setAll(false)}>{t('search.artist.clear')}</button>{/if}
-        <button class="btn primary" disabled={!count} onclick={preview}><Icon name="download" size={16} />{t('search.artist.preview')}</button>
+        {#if count}<button class="btn quiet" onclick={clearAll}>{t('search.artist.clear')}</button>{/if}
+        <button class="btn primary" disabled={!count} onclick={preview}>{t('search.artist.preview')}<Icon name="chevron-right" size={16} /></button>
+        {#if capped}<p class="cap t-14" role="status"><Icon name="info" size={16} />{capNote(count, total)}</p>{/if}
       </div>
 
       {#each groups as g (g.Kind)}
@@ -87,19 +98,18 @@
           <header class="gh">
             <h2 class="t-22" id="g-{g.Kind}">{groupName(g.Kind)} <span class="ink-3 num n">{g.Releases?.length}</span></h2>
             <label class="ck t-14 ink-2">
-              <input type="checkbox" checked={s === 'all'} indeterminate={s === 'some'} onchange={(e) => setGroup(g, e.currentTarget.checked)}
-                aria-label={t('search.artist.select_group', { group: groupName(g.Kind) })} />
-              {t('search.artist.select_all')}
+              <input type="checkbox" checked={s === 'all'} indeterminate={s === 'some'} onchange={(e) => setGroup(g, e.currentTarget)} />
+              {t('search.artist.select_group', { group: t(`search.artist.group_lower.${g.Kind}`) })}
             </label>
           </header>
-          <ul class="grid">
+          <ul class="grid" class:picking={count > 0}>
             {#each g.Releases ?? [] as r, i (r.ID + ':' + i)}
               {@const on = picked.has(pickKey(r))}
               <li>
                 <label class="tile" class:on class:off={!checkable(r)}>
                   <span class="cv">
                     <Cover src={r.ArtURL?.startsWith('https://') ? r.ArtURL : ''} radius="var(--r-cover-s)" alt="" />
-                    <input type="checkbox" checked={on} disabled={!checkable(r)} onchange={(e) => pick(r, e.currentTarget.checked)}
+                    <input type="checkbox" checked={on} disabled={!checkable(r)} onchange={(e) => pick(r, e.currentTarget)}
                       aria-label={t('search.artist.pick', { title: r.Year ? `${r.Title}, ${r.Year}` : r.Title })} />
                     <span class="mark" aria-hidden="true"><Icon name="check" size={14} /></span>
                   </span>
@@ -121,7 +131,9 @@
   .hb { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-bottom: 6px; }
   h1 { overflow-wrap: anywhere; padding-bottom: .06em; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .bar { position: sticky; top: -16px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 32px 0 0; padding: 12px 0;
-    background: var(--ground); }
+    background: var(--ground); box-shadow: 0 1px 0 var(--rule); /* the edge covers slide under */ }
+  .cap { flex-basis: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: var(--surface); color: var(--ink-2); max-width: 880px; }
+  .cap :global(.icon) { flex: none; color: var(--ink-3); }
   .state { flex: 1; min-width: 12ch; }
   .ck { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
   input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: pointer; }
@@ -137,7 +149,7 @@
   .cv input { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; opacity: 0; z-index: 1; }
   .mark { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
     background: var(--scrim); color: transparent; border: 1.5px solid rgb(255 255 255 / .75); opacity: 0; transition: opacity var(--t-1, 120ms), background-color var(--t-1, 120ms); }
-  .tile:hover .mark, .on .mark { opacity: 1; }
+  .tile:hover .mark, .on .mark, .picking .mark { opacity: 1; }
   .on .mark { background: var(--invert-bg); color: var(--invert-ink); border-color: var(--invert-bg); }
   .cv:has(input:focus-visible) .mark { opacity: 1; outline: 2px solid var(--light); outline-offset: 2px; }
   .cv::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 0 var(--invert-bg); transition: box-shadow var(--t-1, 120ms); }

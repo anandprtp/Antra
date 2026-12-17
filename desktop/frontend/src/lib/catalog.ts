@@ -83,14 +83,25 @@ export function groupState(g: Group, picked: Set<string>): 'all' | 'some' | 'non
   const rs = rel(g), n = rs.filter((r) => picked.has(pickKey(r))).length;
   return n === 0 ? 'none' : n === rs.length ? 'all' : 'some';
 }
-export function togglePicks(picked: Set<string>, rows: Row[], on: boolean): Set<string> {
+/** The Download screen takes at most links.MaxLinks (50) links at once, so the picker never holds more. */
+export const MAX_PICK = 50;
+/** Picks or unpicks rows; picking stops at MAX_PICK and says so (refused) when a row did not fit. */
+export function togglePicks(picked: Set<string>, rows: Row[], on: boolean): { picked: Set<string>; refused: boolean } {
   const next = new Set(picked);
-  for (const r of rows) if (https(r.URL)) { if (on) next.add(pickKey(r)); else next.delete(pickKey(r)); }
-  return next;
+  let refused = false;
+  for (const r of rows) {
+    if (!https(r.URL)) continue;
+    if (!on) next.delete(pickKey(r));
+    else if (next.has(pickKey(r))) continue;
+    else if (next.size >= MAX_PICK) refused = true;
+    else next.add(pickKey(r));
+  }
+  return { picked: next, refused };
 }
+export const capNote = (count: number, total: number) => t('search.artist.cap', { max: MAX_PICK, count, total });
 export const allReleases = (groups: Group[]) => groups.flatMap((g) => g.Releases ?? []);
 export const selectable = (groups: Group[]) => groups.reduce((n, g) => n + rel(g).length, 0);
 /** The picked links in page order, one per line: the Download screen previews them together (C4 multi-link). */
 export function previewText(groups: Group[], picked: Set<string>): string {
-  return groups.flatMap(rel).filter((r) => picked.has(pickKey(r))).map(pickKey).join('\n');
+  return groups.flatMap(rel).filter((r) => picked.has(pickKey(r))).map(pickKey).slice(0, MAX_PICK).join('\n');
 }

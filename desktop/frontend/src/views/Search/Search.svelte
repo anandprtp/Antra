@@ -100,7 +100,7 @@
                 <Cover src={r.ArtURL.startsWith('https://') ? r.ArtURL : ''} size={44} />
                 <span class="tx">
                   <bdi class="tt t-14" title={r.Title}>{r.Title}</bdi>
-                  <span class="t-12 ink-2 sa">{#if r.Explicit}<span class="e" title={t('search.explicit')}>E</span>{/if}<bdi>{r.Artist}</bdi></span>
+                  <span class="t-12 ink-2 sa">{#if r.Explicit}<span class="e t-12" title={t('search.explicit')}>E</span>{/if}<bdi>{r.Artist}</bdi></span>
                 </span>
                 <bdi class="al t-14 ink-2" title={r.Album}>{r.Album}</bdi>
                 <span class="t-12 ink-3 num yr">{r.Year}</span>
@@ -123,7 +123,7 @@
 
 <style>
   .search { padding: 8px 0 32px; max-width: 1120px; }
-  .field { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 10px 0 18px; border-radius: var(--r-input); background: var(--surface); color: var(--ink-3); max-width: 880px; }
+  .field { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 10px 0 18px; border-radius: var(--r-input); background: var(--surface); color: var(--ink-3); }
   .field:focus-within { color: var(--ink-2); }
   input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; color: var(--ink); font: inherit; font-weight: 500; }
   input::placeholder { color: var(--ink-3); font-weight: 400; }
@@ -139,7 +139,7 @@
   .intro { margin-top: 40px; max-width: 60ch; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
   .intro .btn { margin-top: 16px; }
   .msg { margin-top: 40px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 60ch; }
-  .note { margin-top: 24px; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: var(--surface); color: var(--ink-2); max-width: 880px; }
+  .note { margin-top: 24px; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: var(--surface); color: var(--ink-2); }
   .note :global(.icon) { flex: none; color: var(--ink-3); }
   .res { margin-top: 24px; }
   .songs { list-style: none; margin: 0; padding: 0; }
@@ -149,7 +149,7 @@
   .tx { display: flex; flex-direction: column; min-width: 0; }
   .tt, .sa, .al { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: isolate; }
   .tt { font-weight: 500; color: var(--ink); }
-  .e { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 6px; border-radius: 3px; background: var(--raised); color: var(--ink-2); font-size: 10px; font-weight: 600; vertical-align: 1px; }
+  .e { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border-radius: 3px; background: var(--raised); color: var(--ink-2); line-height: 16px; font-weight: 600; }
   .yr, time { text-align: right; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: 28px 20px; }
   .grid.artists { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); }

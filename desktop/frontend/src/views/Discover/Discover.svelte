@@ -71,7 +71,7 @@
     </div>
   </header>
   {#if updated}<p class="t-12 ink-3 num upd">{t('discover.updated', { when: updated })}</p>{/if}
-  {#if st.status === 'done' && st.message}<p class="note t-14" role="status"><Icon name="info" size={16} />{st.message}</p>{/if}
+  {#if st.status === 'done' && st.message}<p class="note t-14" role="status"><Icon name="info" size={16} /><span class="grow">{st.message}</span><button class="btn quiet" onclick={reload}><Icon name="retry" size={16} />{t('discover.try_again')}</button></p>{/if}
 
   {#if st.status === 'error'}
     <div class="msg" role="alert"><p class="t-16">{st.message}</p><button class="btn" onclick={reload}><Icon name="retry" size={16} />{t('discover.try_again')}</button></div>
@@ -79,7 +79,7 @@
     <div class="skel" aria-hidden="true">
       <span class="b h2"></span>
       <div class="podium">{#each { length: 3 } as _}<div><span class="b cover"></span><span class="b ln"></span></div>{/each}</div>
-      <div class="ranks">{#each { length: 8 } as _}<div class="sk-row"><span class="b sq"></span><span class="b ln"></span></div>{/each}</div>
+      <div class="ranks" style:--rows={4}>{#each { length: 8 } as _}<div class="sk-row"><span class="b sq"></span><span class="b ln"></span></div>{/each}</div>
     </div>
   {:else if res}
     {#if albums.length}
@@ -108,7 +108,7 @@
     {/if}
     {#if list(res.GenrePlaylists).length}
       <Shelf title={t('discover.genre_playlists', { genre: genreName || t('discover.genre') })}>
-        {#each list(res.GenrePlaylists) as p, i (p.ID + ':' + i)}<Card title={p.Title} sub={p.Artist} art={art(p)} size="l" onopen={() => open(p)} />{/each}
+        {#each list(res.GenrePlaylists) as p, i (p.ID + ':' + i)}<Card title={p.Title} sub={p.Artist} art={art(p)} size="m" onopen={() => open(p)} />{/each}
       </Shelf>
     {/if}
     {#if list(res.TopPlaylists).length}
@@ -135,7 +135,7 @@
   .albums h2 { margin-bottom: 16px; }
   .podium { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 3cqi, 40px); }
   .podium li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 8px; min-width: 0; }
-  .pr { color: var(--ink); line-height: .8; font-size: clamp(56px, 8cqi, 120px); letter-spacing: -0.06em; margin-bottom: 52px; }
+  .pr { color: var(--ink); line-height: .8; margin-bottom: 52px; }
   .ranks { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--rows, 1), auto); grid-auto-flow: column; column-gap: 32px; }
   .rrow { width: 100%; display: grid; grid-template-columns: 28px 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; height: 64px; padding: 0 12px 0 4px; border-radius: 10px; text-align: left; color: var(--ink-3); }
   .rrow:hover { background: var(--surface); color: var(--ink-2); }
@@ -145,6 +145,7 @@
   .rt { font-weight: 500; color: var(--ink); }
   .note { margin-top: 16px; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: var(--surface); color: var(--ink-2); max-width: 880px; }
   .note :global(.icon) { flex: none; color: var(--ink-3); }
+  .note .grow { flex: 1; }
   .msg { margin-top: 40px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 60ch; }
   .skel { margin-top: 32px; animation: late var(--t-1, 120ms) var(--ease-out, ease) 120ms both; }
   .skel .podium { margin-top: 16px; }
@@ -153,7 +154,7 @@
   .b.h2 { width: 140px; height: 22px; }
   .b.cover { aspect-ratio: 1; height: auto; border-radius: var(--r-cover-s); margin-bottom: 12px; }
   .b.ln { width: 60%; }
-  .sk-row { height: 64px; display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 14px; padding-left: 32px; }
+  .sk-row { height: 64px; display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 14px; padding-left: 32px; min-width: 0; }
   .b.sq { width: 48px; height: 48px; border-radius: var(--r-cover-s); }
   @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
   :global(:root[data-motion='still']) .skel { animation: none; }

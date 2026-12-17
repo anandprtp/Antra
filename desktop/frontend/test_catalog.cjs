@@ -130,8 +130,25 @@ const row = (Kind, ID, extra = {}) => ({ Kind, ID, Title: 'T' + ID, Artist: 'A',
     ok('group state all', C.groupState(groups[0], picked) === 'all');
     ok('empty group reads none', C.groupState({ Kind: 'album', Releases: [] }, picked) === 'none');
     const sel = C.togglePicks(new Set(), groups[0].Releases, true);
-    ok('toggle a group on', sel.size === 2);
-    ok('toggle a group off', C.togglePicks(sel, groups[0].Releases, false).size === 0);
+    ok('toggle a group on', sel.picked.size === 2 && !sel.refused);
+    ok('toggle a group off', C.togglePicks(sel.picked, groups[0].Releases, false).picked.size === 0);
+
+    // the cap: the Download screen takes at most links.MaxLinks (50) links, so the picker never holds more
+    ok('cap is 50 (links.MaxLinks)', C.MAX_PICK === 50);
+    const many = Array.from({ length: 120 }, (_, i) => row('album', 'm' + i));
+    const big = [{ Kind: 'album', Releases: many }];
+    const all = C.togglePicks(new Set(), many, true);
+    ok('select all takes the first 50', all.picked.size === 50 && all.refused && all.picked.has('https://x/m0') && all.picked.has('https://x/m49') && !all.picked.has('https://x/m50'), all.picked.size);
+    const one = C.togglePicks(all.picked, [many[80]], true);
+    ok('a tick past 50 is refused', one.refused && one.picked.size === 50 && !one.picked.has('https://x/m80'));
+    const back = C.togglePicks(all.picked, [many[0]], false);
+    ok('untick is never refused', !back.refused && back.picked.size === 49);
+    ok('a tick under the cap is fine', !C.togglePicks(back.picked, [many[80]], true).refused);
+    ok('re-ticking a picked release at the cap is not refused', !C.togglePicks(all.picked, [many[3]], true).refused);
+    const capMsg = C.capNote(all.picked.size, C.selectable(big));
+    ok('cap note says it plainly', capMsg === 'Up to 50 releases at a time: 50 of 120 selected.', capMsg);
+    ok('preview text never holds more than 50 links', C.previewText(big, all.picked).split('\n').length === 50);
+    ok('preview text capped even if handed more', C.previewText(big, new Set(many.map((r) => r.URL))).split('\n').length === 50);
     ok('allReleases flattens in order', C.allReleases(groups).map((r) => r.ID).join() === 'a1,a2,s1');
     const txt = C.previewText(groups, new Set(['https://x/a2', 'https://x/a1', 'http://bad']));
     ok('preview text: picked https links in page order, one per line', txt === 'https://x/a1\nhttps://x/a2', txt);
