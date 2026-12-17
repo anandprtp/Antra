@@ -1,3 +1,15 @@
 {
-  "title": "Discover"
+  "title": "Discover",
+  "failed": "Could not load Discover right now. Check your connection and try again.",
+  "source_label": "Charts from",
+  "region": "Region",
+  "genre": "Genre",
+  "all_genres": "All genres",
+  "top_albums": "Top albums",
+  "top_playlists": "Top playlists",
+  "genre_playlists": "{genre} playlists",
+  "updated": "Updated {when}",
+  "try_again": "Try again",
+  "scroll_back": "Scroll {title} back",
+  "scroll_on": "Scroll {title} on"
 }

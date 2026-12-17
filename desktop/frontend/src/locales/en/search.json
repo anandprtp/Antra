@@ -1,3 +1,55 @@
 {
-  "title": "Search"
+  "title": "Search",
+  "failed": "Search is not available right now. Check your connection and try again.",
+  "placeholder": "Songs, albums or artists",
+  "kind_label": "Search for",
+  "kind": {
+    "song": "Songs",
+    "album": "Albums",
+    "artist": "Artists"
+  },
+  "source_label": "Search in",
+  "source": {
+    "spotify": "Spotify",
+    "apple": "Apple Music"
+  },
+  "clear": "Clear",
+  "searching": "Searching",
+  "intro": "Find a song, album or artist on Spotify or Apple Music. Pick a result to preview it before you download it.",
+  "intro_artist": "Artists open their whole discography, so you can pick several releases at once.",
+  "nothing": "Nothing found for “{q}”. Try fewer words, or another catalogue.",
+  "try_again": "Try again",
+  "results_one": "{count} result",
+  "results_other": "{count} results",
+  "from": "from {source}",
+  "explicit": "Explicit",
+  "open": "Preview {title}",
+  "open_artist": "Open {title}",
+  "artist": {
+    "back": "Back",
+    "bad_link": "This artist link could not be read.",
+    "loading": "Loading the discography",
+    "empty": "No releases were found for this artist.",
+    "counts": "{albums} · {singles} · {comps}",
+    "albums_one": "{count} album",
+    "albums_other": "{count} albums",
+    "singles_one": "{count} single or EP",
+    "singles_other": "{count} singles and EPs",
+    "comps_one": "{count} compilation",
+    "comps_other": "{count} compilations",
+    "group": {
+      "album": "Albums",
+      "single": "Singles and EPs",
+      "compilation": "Compilations"
+    },
+    "select_all": "Select all",
+    "select_group": "Select all {group}",
+    "pick": "Select {title}",
+    "picked_one": "{count} release selected",
+    "picked_other": "{count} releases selected",
+    "none_picked": "Pick releases to preview them together.",
+    "preview": "Preview selected",
+    "clear": "Clear selection"
+  },
+  "browse": "Browse Discover"
 }
