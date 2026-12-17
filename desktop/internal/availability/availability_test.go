@@ -191,8 +191,8 @@ func TestDeezer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Track 13 has no data (error 800), so no country may claim the whole album.
-	if got := fmt.Sprint(stateOf(a)); got != fmt.Sprint(map[string]string{"US": "warn", "GB": "warn", "DE": "warn"}) {
+	// Track 13 has no data (error 800, a definite answer): left out of the intersection, as the Python did.
+	if got := fmt.Sprint(stateOf(a)); got != fmt.Sprint(map[string]string{"US": "ok", "GB": "ok", "DE": "warn"}) {
 		t.Fatalf("states %s", got)
 	}
 	if a.Title != "Discovery" || a.Artist != "Daft Punk" || a.UPC != "724384960650" || !strings.HasPrefix(a.ArtURL, "https://") {

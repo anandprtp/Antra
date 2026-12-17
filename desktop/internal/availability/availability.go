@@ -395,16 +395,22 @@ func (c Client) deezer(ctx context.Context, id string) (Availability, error) {
 	}
 	// Sequential, as the Python: Deezer allows about 50 requests per 5 s.
 	sets := make([]map[string]bool, len(ids))
+	unknown, skipped := 0, 0
 	for i, tid := range ids {
 		var tr struct {
 			dzErr
 			Countries []string `json:"available_countries"`
 		}
-		if err := c.dzGet(ctx, fmt.Sprintf("/track/%d", tid), &tr); err != nil || tr.Error != nil {
+		if err := c.dzGet(ctx, fmt.Sprintf("/track/%d", tid), &tr); err != nil {
 			if ctx.Err() != nil {
 				return Availability{}, ctx.Err()
 			}
-			continue // unknown: counted below, never silently left out
+			unknown++ // no answer (quota or 429 after retries, transport): the result is incomplete
+			continue
+		}
+		if tr.Error != nil {
+			skipped++ // a definite "no data" (e.g. 800): left out of the intersection, as the Python did
+			continue
 		}
 		s := map[string]bool{}
 		for _, cc := range tr.Countries {
@@ -429,7 +435,7 @@ func (c Client) deezer(ctx context.Context, id string) (Availability, error) {
 	state := map[string]string{}
 	for cc := range union {
 		state[cc] = "warn"
-		if count[cc] == n && n == len(ids) { // an unknown track never lets a country claim the whole album
+		if count[cc] == n && unknown == 0 { // an unanswered track never lets a country claim the whole album
 			state[cc] = "ok"
 		}
 	}
@@ -442,8 +448,11 @@ func (c Client) deezer(ctx context.Context, id string) (Availability, error) {
 			break
 		}
 	}
-	if n < len(ids) {
-		out.Notes = append(out.Notes, fmt.Sprintf("This answer is incomplete: %d of %d tracks could not be checked, so no country is shown as having the whole album.", len(ids)-n, len(ids)))
+	if skipped > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("%d of %d tracks have no country data on Deezer and were left out.", skipped, len(ids)))
+	}
+	if unknown > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("This answer is incomplete: Deezer did not answer for %d of %d tracks, so no country is shown as having the whole album.", unknown, len(ids)))
 	}
 	return out, nil
 }
