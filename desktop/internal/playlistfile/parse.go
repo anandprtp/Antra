@@ -53,7 +53,8 @@ var (
 type collector struct {
 	rows    []Row
 	skipped []Skipped
-	more    int // skipped rows past maxSkipped
+	more    int    // skipped rows past maxSkipped
+	title   string // the playlist's own name, when the format carries one
 }
 
 func (c *collector) skip(line int, reason string) {
@@ -143,8 +144,14 @@ func parseDuration(s string, headerMs bool) int {
 
 // Parse reads a playlist file. The format comes from the file name.
 func Parse(name string, data []byte) ([]Row, []Skipped, error) {
+	rows, skipped, _, err := ParseTitled(name, data)
+	return rows, skipped, err
+}
+
+// ParseTitled is Parse plus the playlist's own name (M3U8 #PLAYLIST, JSPF/XSPF title), "" when it has none.
+func ParseTitled(name string, data []byte) ([]Row, []Skipped, string, error) {
 	if len(data) > maxBytes {
-		return nil, nil, errors.New("playlist file is too large")
+		return nil, nil, "", errors.New("playlist file is too large")
 	}
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	c := &collector{}
@@ -164,12 +171,12 @@ func Parse(name string, data []byte) ([]Row, []Skipped, error) {
 		err = fmt.Errorf("unsupported playlist file type %q; use CSV, M3U8, XSPF or JSON", ext)
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	if c.more > 0 {
 		c.skipped = append(c.skipped, Skipped{0, fmt.Sprintf("and %d more skipped rows", c.more)})
 	}
-	return c.rows, c.skipped, nil
+	return c.rows, c.skipped, clean(c.title), nil
 }
 
 // ---- CSV
@@ -288,7 +295,9 @@ func parseM3U(text string, c *collector) {
 		switch {
 		case ln == "":
 		case ln[0] == '#':
-			if m := extinfRe.FindStringSubmatch(ln); m != nil {
+			if t, ok := strings.CutPrefix(ln, "#PLAYLIST:"); ok {
+				c.title = t
+			} else if m := extinfRe.FindStringSubmatch(ln); m != nil {
 				secs, _ := strconv.Atoi(m[1])
 				row := Row{Title: m[2]}
 				// "Artist - Title" is the EXTINF convention; split on the first " - " only.
@@ -334,6 +343,10 @@ func parseJSPF(data []byte, c *collector) error {
 	pl := top
 	if o, ok := top["playlist"].(map[string]any); ok { // JSPF nests an object; our export uses a title string
 		pl = o
+	}
+	c.title = str(top["playlist"])
+	if c.title == "" {
+		c.title = str(pl["title"])
 	}
 	list, _ := pl["track"].([]any)
 	if list == nil {
@@ -382,6 +395,7 @@ func parseJSPF(data []byte, c *collector) error {
 
 func parseXSPF(data []byte, c *collector) error {
 	var doc struct {
+		Title  string `xml:"title"`
 		Tracks []struct {
 			Title      string `xml:"title"`
 			Creator    string `xml:"creator"`
@@ -394,6 +408,7 @@ func parseXSPF(data []byte, c *collector) error {
 	if err := d.Decode(&doc); err != nil {
 		return fmt.Errorf("malformed XSPF/XML: %w", err)
 	}
+	c.title = doc.Title
 	for i, t := range doc.Tracks {
 		ms, _ := strconv.Atoi(strings.TrimSpace(t.Duration))
 		row := Row{Title: t.Title, Artist: t.Creator, Album: t.Album, ISRC: isrcFromIdentifier(t.Identifier), DurationMs: ms}
