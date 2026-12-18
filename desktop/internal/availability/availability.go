@@ -462,6 +462,9 @@ func countries(state map[string]string) []CountryState {
 	for cc, s := range state {
 		name := countryNames[cc]
 		if name == "" {
+			name = isoNames[cc]
+		}
+		if name == "" {
 			name = cc
 		}
 		out = append(out, CountryState{Code: cc, Name: name, State: s})
