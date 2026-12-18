@@ -47,6 +47,7 @@ func Find() (string, error) {
 type Info struct {
 	Codec                  string
 	Kbps, SampleRate, Bits int
+	Seconds                float64 // container duration; 0 = not reported
 }
 
 var (
@@ -55,6 +56,7 @@ var (
 	fmtRe     = regexp.MustCompile(`\b(?:s|u)(16|24|32)p?\b`)
 	streamKb  = regexp.MustCompile(`(\d+) kb/s`)
 	containKb = regexp.MustCompile(`Duration:.*bitrate: (\d+) kb/s`)
+	durRe     = regexp.MustCompile(`Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)`)
 )
 
 // Probe reads the first audio stream with `ffmpeg -i`.
@@ -81,6 +83,12 @@ func Probe(ctx context.Context, ff, in string) (Info, error) {
 		i.Kbps, _ = strconv.Atoi(k[1])
 	} else if k := containKb.FindStringSubmatch(txt); k != nil {
 		i.Kbps, _ = strconv.Atoi(k[1])
+	}
+	if d := durRe.FindStringSubmatch(txt); d != nil {
+		h, _ := strconv.Atoi(d[1])
+		m, _ := strconv.Atoi(d[2])
+		s, _ := strconv.ParseFloat(d[3], 64)
+		i.Seconds = float64(h*3600+m*60) + s
 	}
 	return i, nil
 }

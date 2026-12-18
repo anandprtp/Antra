@@ -110,6 +110,43 @@ func TestFLAC16UnknownBitsConverted(t *testing.T) {
 	}
 }
 
+// BUG-4: a 30 s preview of a 200 s track is refused (next source), a full-length file is not.
+func TestPreviewLengthRefused(t *testing.T) {
+	oldP, oldR := probeFF, runFF
+	secs := 30.0
+	probeFF = func(context.Context, string, string) (ffmpeg.Info, error) {
+		return ffmpeg.Info{Codec: "aac", Kbps: 266, SampleRate: 44100, Seconds: secs}, nil
+	}
+	runFF = func(_ context.Context, _ string, j ffmpeg.Job) error { return os.WriteFile(j.Out, []byte("x"), 0o644) }
+	defer func() { probeFF, runFF = oldP, oldR }()
+	part := filepath.Join(t.TempDir(), "t.m4a.part")
+	os.WriteFile(part, []byte("\x00\x00\x00 ftypM4A aac data here"), 0o644)
+	_, _, _, err := prepare(ctx, Config{Format: format.AAC, FFmpeg: "x"}, track, "apple", part)
+	var rf *refusal
+	if !errors.As(err, &rf) || !strings.Contains(rf.why, "preview or cut-off") {
+		t.Fatalf("30 s of 200 s not refused: %v", err)
+	}
+	secs = 199.5
+	_, label, _, err := prepare(ctx, Config{Format: format.AAC, FFmpeg: "x"}, track, "apple", part)
+	if err != nil || label != "AAC 256kbps" { // copied Apple AAC measures 266, labelled 256
+		t.Fatalf("full length: %q %v", label, err)
+	}
+	short := track
+	short.DurationMs = 15000 // short tracks are never judged
+	secs = 5
+	if _, _, _, err := prepare(ctx, Config{Format: format.AAC, FFmpeg: "x"}, short, "apple", part); err != nil {
+		t.Fatalf("short track refused: %v", err)
+	}
+}
+
+func TestNominalKbps(t *testing.T) {
+	for in, want := range map[int]int{266: 256, 256: 256, 320: 320, 310: 320, 130: 128, 200: 192, 240: 240, 0: 0} {
+		if got := nominalKbps(in); got != want {
+			t.Errorf("nominalKbps(%d) = %d, want %d", in, got, want)
+		}
+	}
+}
+
 // M1: a kept part survives steps that fail before they claim it.
 func TestUnclaimedFailureKeepsPart(t *testing.T) {
 	c, fk, p := setup(t)

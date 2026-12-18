@@ -172,6 +172,16 @@ func releaseEnd(ctx context.Context, p Library, tracks []meta.Track, results []*
 				mode = "ask"
 			}
 			playlistEnd(p, name, tracks, results, cfg.Prior, mode, s)
+		} else { // an auto-sync run of the tracks a playlist gained: add them to its .m3u (GH #103)
+			var paths []string
+			for _, r := range results {
+				if r != nil && r.Path != "" {
+					paths = append(paths, r.Path)
+				}
+			}
+			if err := p.AppendManifest(name, paths); err != nil {
+				s.Notes = append(s.Notes, "The playlist file (.m3u) could not be updated")
+			}
 		}
 		for _, l := range p.Leftovers(name) {
 			s.Notes = append(s.Notes, "Left over from an interrupted renumber, check it: "+filepath.Base(l))

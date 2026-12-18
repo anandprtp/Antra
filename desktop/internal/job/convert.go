@@ -2,6 +2,7 @@ package job
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -107,21 +108,43 @@ func only16(cfg Config, bits int) error {
 	return nil
 }
 
-func streamInfo(p string) (bits, rate int, err error) {
+func streamInfo(p string) (bits, rate int, secs float64, err error) {
 	fh, err := os.Open(p)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	defer fh.Close()
 	f, err := goflac.ParseMetadata(fh)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	si, err := f.GetStreamInfo()
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
-	return si.BitDepth, si.SampleRate, nil
+	if si.SampleRate > 0 {
+		secs = float64(si.SampleCount) / float64(si.SampleRate)
+	}
+	return si.BitDepth, si.SampleRate, secs, nil
+}
+
+// tooShort reports a file far shorter than the release says (a 30 s store preview or a cut-off
+// transfer, Known Issue BUG-4), so the source is refused and the next one tried. Unknown lengths
+// (0) and short tracks (< 45 s) are never refused.
+func tooShort(t meta.Track, secs float64) bool {
+	want := float64(t.DurationMs) / 1000
+	return want >= 45 && secs > 0 && secs < want*0.75 && want-secs > 10
+}
+
+// nominalKbps snaps a measured lossy bitrate to the encoder setting it came from (Apple's
+// 256k AAC measures ~266), so a copied file is labelled 256, not 266.
+func nominalKbps(k int) int {
+	for _, n := range []int{64, 96, 128, 160, 192, 224, 256, 320} {
+		if k >= n-n/20 && k <= n+n/20 {
+			return n
+		}
+	}
+	return k
 }
 
 // prepare turns a fetched part into the file to place: the part itself (raw FLAC for a FLAC
@@ -153,9 +176,12 @@ func prepareFile(ctx context.Context, cfg Config, t meta.Track, source, part str
 		return "", "", 0, 0, 0, refuse("too small, refused", nil)
 	}
 	if kind == media.FLAC && enc.probe == "flac" { // raw FLAC for a FLAC target: STREAMINFO, no FFmpeg
-		bits, rate, err := streamInfo(part)
+		bits, rate, secs, err := streamInfo(part)
 		if err != nil {
 			return "", "", 0, 0, 0, refuse("unreadable body", err)
+		}
+		if tooShort(t, secs) {
+			return "", "", 0, 0, 0, refuse(fmt.Sprintf("only %.0f s of a %d s track (preview or cut-off), refused", secs, t.DurationMs/1000), nil)
 		}
 		if err := only16(cfg, bits); err != nil {
 			return "", "", 0, 0, 0, err
@@ -173,6 +199,9 @@ func prepareFile(ctx context.Context, cfg Config, t meta.Track, source, part str
 	}
 	if err != nil {
 		return "", "", 0, 0, 0, refuse("unreadable body", err)
+	}
+	if tooShort(t, in.Seconds) {
+		return "", "", 0, 0, 0, refuse(fmt.Sprintf("only %.0f s of a %d s track (preview or cut-off), refused", in.Seconds, t.DurationMs/1000), nil)
 	}
 	srcLossless := in.Codec == "flac" || in.Codec == "alac"
 	j := ffmpeg.Job{In: part, Out: part + ".out", Codec: enc.codec, Muxer: enc.muxer, Tags: ffmpeg.TagsFor(t)}
@@ -207,7 +236,8 @@ func prepareFile(ctx context.Context, cfg Config, t meta.Track, source, part str
 		}
 		label = losslessLabel(name, bits, rate)
 	case in.Codec == enc.probe:
-		j.Codec, label, okbps = "copy", lossyLabel(f, in.Kbps), in.Kbps
+		k := nominalKbps(in.Kbps)
+		j.Codec, label, okbps = "copy", lossyLabel(f, k), k
 	case srcLossless:
 		j.Kbps, label, okbps = enc.kbps, lossyLabel(f, enc.kbps), enc.kbps
 	case source == "youtube" || source == "jiosaavn":

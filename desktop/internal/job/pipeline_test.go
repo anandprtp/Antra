@@ -73,6 +73,11 @@ func (p *recPlacer) WriteManifest(_ string, paths []string) error {
 	p.m3u = paths
 	return nil
 }
+func (p *recPlacer) AppendManifest(_ string, paths []string) error {
+	p.calls = append(p.calls, "append")
+	p.m3u = append(p.m3u, paths...)
+	return nil
+}
 func (p *recPlacer) Leftovers(string) []string { return nil }
 
 func pngBytes() []byte {
@@ -275,6 +280,9 @@ func TestPartialPlaylistDoesNotPruneOrRenumber(t *testing.T) {
 		if c == "orphans" || c == "prune" || c == "renumber" || c == "manifest" {
 			t.Fatalf("partial run called %s (%v)", c, p.calls)
 		}
+	}
+	if !contains(p.calls, "append") || len(p.m3u) != 2 { // GH #103: a sync run extends the .m3u
+		t.Fatalf("partial run did not extend the m3u: %v %v", p.calls, p.m3u)
 	}
 	p, s := playlistRun(t, true, "ask")
 	want := []string{"copy", "copy", "orphans", "renumber", "manifest"} // ask never asks the library to prune

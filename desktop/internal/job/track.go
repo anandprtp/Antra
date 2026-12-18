@@ -68,6 +68,7 @@ type Library interface {
 	Orphans(name string, keep []string) []string
 	Prune(paths []string) error
 	WriteManifest(name string, paths []string) error
+	AppendManifest(name string, paths []string) error
 	Leftovers(name string) []string
 }
 

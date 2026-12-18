@@ -92,7 +92,7 @@ func ffText(ff, p string) string {
 	return string(b)
 }
 
-var tagged = meta.Track{Title: "Tagged Song", Artist: "The Lanterns", Album: "Night", ISRC: "USUM72401994", DeezerID: "111", DurationMs: 200000}
+var tagged = meta.Track{Title: "Tagged Song", Artist: "The Lanterns", Album: "Night", ISRC: "USUM72401994", DeezerID: "111"} // no length: the fixtures are seconds long and the preview guard would refuse them
 
 func TestFLAC24TidalMP4Remuxed(t *testing.T) {
 	ff := needFF(t)
