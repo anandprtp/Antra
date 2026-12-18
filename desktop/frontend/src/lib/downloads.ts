@@ -254,6 +254,10 @@ export function nextSummary(jobs: Job[], opened: string, unseen: string[]): Job 
 }
 /** Unseen ids whose job still exists and has a summary. */
 export const pruneUnseen = (unseen: string[], jobs: Job[]) => unseen.filter((id) => jobs.some((j) => j.id === id && j.summary));
+/** Unseen ids left after a summary closes. Closing one that opened by itself marks every ended job seen (a queue of
+ *  albums was one dialog per album); each job card keeps its own Summary button. */
+export const afterClose = (unseen: string[], id: string | undefined, opened: boolean, jobs: Job[]) =>
+  opened ? pruneUnseen(unseen.filter((x) => x !== id), jobs) : [];
 
 /** Toast for a DeleteOrphans result. Go rejects a partial delete with "N file(s) could not be removed" and drops its count, so the
  *  deleted count is the set size minus N. Never shows the raw error. */

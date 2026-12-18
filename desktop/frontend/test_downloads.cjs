@@ -139,6 +139,9 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   ok('opened without summary falls back', D.nextSummary(jobsS, 's0', ['s1'])?.id === 's1');
   ok('nothing to show', D.nextSummary(jobsS, '', ['s0']) === null);
   ok('pruneUnseen keeps only summaries', D.pruneUnseen(['s0', 'zz', 's1'], jobsS).join() === 's1');
+  // closing a summary that opened by itself marks every ended job seen: 17 queued jobs were 16 dialogs in a row (QA 2026-12-19)
+  ok('closing an auto summary clears the rest', D.afterClose(['s1', 's2'], 's1', false, jobsS).length === 0);
+  ok('closing an opened summary keeps the rest', D.afterClose(['s1', 's2'], 's1', true, jobsS).join() === 's2');
   // orphan delete outcome: honest counts on partial failure, never the raw error
   ok('delete all ok', D.deleteOutcome(3, 3, null).text === 'Deleted 3 files.' && !D.deleteOutcome(3, 3, null).error);
   const part = D.deleteOutcome(5, 0, new Error('2 file(s) could not be removed'));
