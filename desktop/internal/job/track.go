@@ -78,6 +78,7 @@ type Config struct {
 	PreferExplicit, Strict, Allow16 bool
 	FFmpeg                          string
 	DisabledSources                 []string // gateway and direct sources the user turned off (C7-R13)
+	SourceOrder                     []string // custom mode: only these sources, in this order; empty = the format's ladder
 	Direct                          map[string]direct.Source
 	Files                           Files
 	Lyrics                          *lyrics.Fetcher                         // nil = no lyrics lookups
@@ -92,6 +93,22 @@ type Config struct {
 }
 
 const allOffNote = "every source for this format is turned off in Settings"
+
+// formatNote is the reason for a chosen source that has no step for the format.
+const formatNote = "format not offered"
+
+// chain is the steps to try and, in custom mode, a reason for each chosen source that cannot
+// give the format. Custom mode never adds a source the user did not choose.
+func (c Config) chain() (steps []format.Step, reasons []string) {
+	if len(c.SourceOrder) == 0 {
+		return format.Ladder(c.Format, c.ladderOptions()), nil
+	}
+	steps, missing := format.Custom(c.Format, format.Options{Allow16: c.Allow16}, c.SourceOrder)
+	for _, m := range missing {
+		reasons = append(reasons, m+": "+formatNote)
+	}
+	return steps, reasons
+}
 
 func (c Config) ladderOptions() format.Options {
 	o := format.Options{Allow16: c.Allow16}
@@ -222,7 +239,7 @@ func needsFFmpeg(f format.Format, s format.Step) bool {
 
 // gatewayID picks the id a gateway service streams by from the ids answer.
 func gatewayID(service string, ids freelane.IDs) string {
-	return map[string]string{"deezer": ids.Deezer, "tidal": ids.Tidal, "amazon": ids.ASIN, "apple": ids.Apple}[service]
+	return map[string]string{"deezer": ids.Deezer, "tidal": ids.Tidal, "amazon": ids.ASIN, "apple": ids.Apple, "qobuz": ids.Qobuz}[service]
 }
 
 // DownloadTrack walks the format's source ladder until one step gives a file it can place.
@@ -276,16 +293,19 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			}
 		}
 	}()
-	steps := format.Ladder(cfg.Format, cfg.ladderOptions())
+	steps, skipped := cfg.chain()
 	if len(steps) == 0 {
-		return Result{}, &NoSourceError{Reasons: []string{allOffNote}}
+		if len(skipped) == 0 {
+			skipped = []string{allOffNote}
+		}
+		return Result{Reasons: skipped}, &NoSourceError{Reasons: skipped}
 	}
 	withApple := false
 	for _, s := range steps {
 		withApple = withApple || s.NeedsApple
 	}
 	validISRC := isrcRe.MatchString(strings.ToUpper(strings.TrimSpace(t.ISRC)))
-	var reasons, debug []string
+	reasons, debug := skipped, []string(nil)
 	var daily *ErrDailyLimit
 	var ids freelane.IDs
 	var idsErr error

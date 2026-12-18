@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/anandprtp/Antra/desktop/internal/format"
 )
 
 // maxFile bounds what is read, so a hostile file cannot exhaust memory.
@@ -99,7 +101,7 @@ var renamed = map[string]string{
 	"download_path": "library", "output_format": "format", "replaygain_enabled": "replaygain", "verify_audio_enabled": "verify_audio",
 }
 
-var freeSources = []string{"deezer", "tidal", "amazon", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
+var freeSources = []string{"deezer", "tidal", "amazon", "qobuz", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
 
 func readJSON(path string, v any) error {
 	f, err := os.Open(path)
@@ -153,6 +155,13 @@ func (o *Old) fromConfig(cfg map[string]any) {
 			o.Settings[to] = v
 		}
 	}
+	// v2 output formats with a pinned depth (lossless-16/24, alac-16/24) and its aliases
+	if v, ok := o.Settings["format"].(string); ok {
+		if m, ok := map[string]string{"lossless-24": "flac24", "lossless-16": "flac16", "alac-24": "alac24", "alac-16": "alac16",
+			"lossless": "flac", "source": "flac", "m4a": "aac"}[strings.ToLower(v)]; ok {
+			o.Settings["format"] = m
+		}
+	}
 	// A nil template means "keep the default"; an empty one is a flat layout and is copied.
 	if v, ok := cfg["folder_structure_template"]; ok && v != nil {
 		o.Settings["folder_structure_template"] = v
@@ -171,6 +180,9 @@ func (o *Old) fromConfig(cfg map[string]any) {
 	}
 	if d := disabledFrom(cfg); d != nil {
 		o.Settings["disabled_sources"] = d
+	}
+	if order := orderFrom(cfg); order != nil {
+		o.Settings["source_mode"], o.Settings["source_order"] = "custom", order
 	}
 	o.SpDC = str(cfg, "spotify_sp_dc")
 	o.AppleUserToken = str(cfg, "apple_music_user_token")
@@ -219,7 +231,7 @@ func intp(v any) *int {
 // Nothing is disabled when the list is absent, empty or names no free source.
 func disabledFrom(cfg map[string]any) []string {
 	var on []string
-	for _, k := range []string{"sources_enabled", "download_sources"} {
+	for _, k := range []string{"sources_enabled"} { // v2's download_sources is the source order (orderFrom)
 		if l, ok := cfg[k].([]any); ok {
 			for _, v := range l {
 				if s, ok := v.(string); ok {
@@ -245,6 +257,38 @@ func disabledFrom(cfg map[string]any) []string {
 		}
 	}
 	return off
+}
+
+// orderFrom maps v2's chosen download sources (download_sources, else download_source; first =
+// tried first) to a custom source order. "auto", or nothing v3 offers (Soulseek), is nil:
+// the import then keeps auto mode rather than an empty chain.
+func orderFrom(cfg map[string]any) []string {
+	var raw []string
+	if l, ok := cfg["download_sources"].([]any); ok {
+		for _, v := range l {
+			if s, ok := v.(string); ok {
+				raw = append(raw, s)
+			}
+		}
+	}
+	if len(raw) == 0 {
+		raw = strings.Split(str(cfg, "download_source"), ",")
+	}
+	alias := map[string]string{"hifi": "tidal", "anandtidal": "tidal"}
+	var order []string
+	for _, s := range raw {
+		s = strings.ToLower(strings.TrimSpace(s))
+		if s == "auto" {
+			return nil
+		}
+		if a, ok := alias[s]; ok {
+			s = a
+		}
+		if slices.Contains(format.Sources, s) && !slices.Contains(order, s) {
+			order = append(order, s)
+		}
+	}
+	return order
 }
 
 // Port of antra_shared migrate_legacy_templates (_legacy_* helpers).
@@ -288,5 +332,5 @@ func SameKeys() []string {
 	for _, to := range renamed {
 		k = append(k, to)
 	}
-	return append(k, "folder_structure_template", "disabled_sources")
+	return append(k, "folder_structure_template", "disabled_sources", "source_mode", "source_order")
 }

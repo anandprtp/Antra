@@ -88,6 +88,8 @@ type Settings struct {
 	PostCommandTimeout   int    `json:"post_command_timeout"`
 
 	DisabledSources []string `json:"disabled_sources"` // ladder steps to skip (C7-R13)
+	SourceMode      string   `json:"source_mode"`      // "auto": the format's ladder; "custom": only source_order, in order
+	SourceOrder     []string `json:"source_order"`     // custom mode's sources, first tried first
 	AutoSyncEnabled bool     `json:"auto_sync_enabled"`
 	AutoSyncHour    int      `json:"auto_sync_hour"`
 	AutoSyncMinute  int      `json:"auto_sync_minute"`
@@ -96,7 +98,7 @@ type Settings struct {
 }
 
 // ladderSources are the ids disabled_sources may name.
-var ladderSources = []string{"deezer", "tidal", "amazon", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
+var ladderSources = []string{"deezer", "tidal", "amazon", "qobuz", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
 
 func defaultSettings() Settings {
 	d := naming.Defaults()
@@ -114,7 +116,7 @@ func defaultSettings() Settings {
 		JPEGImageQuality: 90, LocalArtworkFormat: "jpg", CoverImageTemplate: "cover", ArtistImageTemplate: "folder",
 		FetchLyrics: true, VerifyAudio: true, VerifyAudioThreshold: verify.DefaultThreshold,
 		PostCommandMode: "track", PostCommandTimeout: 30,
-		DisabledSources: []string{}, AutoSyncHour: 3, AutoSyncDays: 127, AppleStorefront: "us"}
+		DisabledSources: []string{}, SourceMode: "auto", SourceOrder: []string{}, AutoSyncHour: 3, AutoSyncDays: 127, AppleStorefront: "us"}
 }
 
 // UnmarshalJSON starts from the defaults: a missing key keeps its default, a wrongly typed
@@ -181,6 +183,7 @@ func (s *Settings) normalize() {
 		}
 	}
 	s.DisabledSources = srcs
+	s.normalizeSources()
 	s.AutoSyncHour = min(max(s.AutoSyncHour, 0), 23)
 	s.AutoSyncMinute = min(max(s.AutoSyncMinute, 0), 59)
 	s.AutoSyncDays = min(max(s.AutoSyncDays, 0), 127)
@@ -353,7 +356,7 @@ func (a *App) jobConfigFor(st Settings) (job.Config, string) {
 		Prune: st.PlaylistPruneOrphans,
 		Post: postcmd.Config{Enabled: st.PostCommandEnabled, Confirmed: st.PostCommandConfirmed, Template: st.PostCommand,
 			Mode: st.PostCommandMode, Timeout: time.Duration(st.PostCommandTimeout) * time.Second}}
-	cfg := job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff, DisabledSources: st.DisabledSources,
+	cfg := job.Config{Format: format.Parse(st.Format), Allow16: st.Allow16, PreferExplicit: st.PreferExplicit, Strict: st.StrictMatching, FFmpeg: ff, DisabledSources: st.DisabledSources, SourceOrder: st.customOrder(),
 		Direct: src, Files: files, Root: st.Library, HTTP: meta.Client()}
 	if st.FetchLyrics {
 		cfg.Lyrics = a.lyricsFetcher()

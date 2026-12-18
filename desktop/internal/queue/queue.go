@@ -87,6 +87,7 @@ type RowView struct {
 	Kind    string   `json:"kind"`
 	Err     string   `json:"err"`
 	Notes   []string `json:"notes"`
+	Tried   []string `json:"tried"` // a failed row: "<service>[:<quality>]: <why>" per source tried
 	Done    int64    `json:"done"`
 	Total   int64    `json:"total"`
 	Quality string   `json:"quality"`
@@ -100,6 +101,7 @@ type row struct {
 	Kind    string     `json:"kind,omitempty"`
 	Err     string     `json:"err,omitempty"`
 	Notes   []string   `json:"notes,omitempty"`
+	Tried   []string   `json:"tried,omitempty"`
 	Quality string     `json:"quality,omitempty"`
 	Source  string     `json:"source,omitempty"`
 	Path    string     `json:"path,omitempty"`
@@ -466,7 +468,7 @@ func (q *Queue) event(j *jobRec, e job.RowEvent) {
 		changed := st != r.State
 		r.State, r.done, r.total = st, e.Done, e.Total
 		if e.Kind != "" || st == "failed" {
-			r.Kind, r.Err = e.Kind, e.Err
+			r.Kind, r.Err, r.Tried = e.Kind, e.Err, e.Tried
 		}
 		if len(e.Notes) > 0 {
 			r.Notes = e.Notes
@@ -507,7 +509,7 @@ func (q *Queue) Snapshot() Snapshot {
 				continue
 			}
 			v.Rows = append(v.Rows, RowView{ID: rowKey(j, r), Title: r.Track.Title, Artist: r.Track.Artist, State: r.State,
-				Kind: r.Kind, Err: r.Err, Notes: r.Notes, Done: r.done, Total: r.total, Quality: r.Quality, Source: r.Source,
+				Kind: r.Kind, Err: r.Err, Notes: r.Notes, Tried: r.Tried, Done: r.done, Total: r.total, Quality: r.Quality, Source: r.Source,
 				File: base(r.Path)})
 		}
 		s.Jobs = append(s.Jobs, v)

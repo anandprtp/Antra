@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/anandprtp/Antra/desktop/internal/format"
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
 	"github.com/anandprtp/Antra/desktop/internal/fsutil"
 	"github.com/anandprtp/Antra/desktop/internal/library"
@@ -29,6 +28,7 @@ type RowEvent struct {
 	Err                string
 	Done, Total        int64
 	Notes              []string // problems after saving; the row still counts as done
+	Tried              []string // a failed row: what each source answered, "<service>[:<quality>]: <why>"
 }
 
 // Summary counts rows. DailyLimit counts every track the gateway refused for the daily cap,
@@ -54,8 +54,12 @@ func DownloadRelease(ctx context.Context, c *freelane.Client, p Library, tracks 
 	if cfg.memo == nil {
 		cfg.memo = &memo{}
 	}
-	if len(tracks) > 0 && len(format.Ladder(cfg.Format, cfg.ladderOptions())) == 0 {
-		s.Notes = append(s.Notes, "Every source for this format is turned off in Settings")
+	if steps, _ := cfg.chain(); len(tracks) > 0 && len(steps) == 0 {
+		if len(cfg.SourceOrder) > 0 {
+			s.Notes = append(s.Notes, "None of the sources you chose can give this format")
+		} else {
+			s.Notes = append(s.Notes, "Every source for this format is turned off in Settings")
+		}
 	}
 	var pl Placer
 	if p != nil {
@@ -120,7 +124,11 @@ func DownloadRelease(ctx context.Context, c *freelane.Client, p Library, tracks 
 				}
 			}
 			s.Failed++
-			ev(RowEvent{RowID: t.RowID, State: "failed", Kind: kind, Err: err.Error()})
+			tried := res.Reasons
+			if ns != nil {
+				tried = ns.Reasons
+			}
+			ev(RowEvent{RowID: t.RowID, State: "failed", Kind: kind, Err: err.Error(), Tried: tried})
 		}
 	}
 	return s

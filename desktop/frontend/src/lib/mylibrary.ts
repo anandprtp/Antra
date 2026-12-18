@@ -130,7 +130,7 @@ export const canSync = (p: { Algorithmic?: boolean }, tr?: Tracked) => !p.Algori
 
 /* ── Sources & sync settings ─────────────────────────────────────────────────────────────────────────────────── */
 export const SOURCE_LABELS: Record<string, string> = {
-  deezer: 'Deezer', tidal: 'TIDAL', amazon: 'Amazon Music', apple: 'Apple Music', youtube: 'YouTube Music',
+  deezer: 'Deezer', tidal: 'TIDAL', amazon: 'Amazon Music', qobuz: 'Qobuz', apple: 'Apple Music', youtube: 'YouTube Music',
   jiosaavn: 'JioSaavn', netease: 'NetEase Cloud Music', netease_flac: 'NetEase FLAC',
 };
 /** The source switches show "in use"; the stored list is what is skipped. The last source in use cannot be switched off. */
