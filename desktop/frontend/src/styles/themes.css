@@ -1,0 +1,79 @@
+/* Named themes (lib/theme.ts THEMES): each is a complete token set over ui.css, keyed on <html data-palette>. theme.ts
+   also sets data-theme to the theme's scheme, so every light/dark rule in ui.css and the components still follows it.
+   Loaded after ui.css: :root[data-palette=x] has the same specificity as :root[data-theme=light] and wins by order.
+   Custom colours (usertheme, :root:root:root) still win over these; the Artwork theme still moves the accent (inline
+   --light-*). [data-swatch=x] gives the same tokens to a preview tile in Settings > Appearance.
+   Every block is checked by test_themes.cjs: WCAG AA text 4.5:1 on every surface, 3:1 for controls and the focus ring.
+   Palette ideas from the owner's scrapbook: oat paper with plum/tang, cobalt/pink, burgundy/sage; teal/coral and
+   forest/blush grounds; a midnight navy and a plum-black. */
+
+/* ── light ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-palette='plum'], [data-swatch='plum'] {
+  color-scheme: light;
+  --ground: #f5eee2; --surface: #ece3d3; --raised: #e1d5c1; --hover: #e9dfcd; --rule: #e2d7c4; --control: #c9b9a2;
+  --ink: #2a1230; --ink-2: #533c58; --ink-3: #654f6b; --nav: #59425e;
+  --invert-bg: #5b2a5e; --invert-ink: #f5eee2;
+  --negative: #a8243a; --positive: #2a653a; --caution: #8f5200; --scrim: rgb(245 238 226 / .72);
+  --light-l: .76; --light-c: .17; --light-h: 52; --light-h2: 20;
+}
+:root[data-palette='cobalt'], [data-swatch='cobalt'] {
+  color-scheme: light;
+  --ground: #f3efe7; --surface: #e9e5dc; --raised: #dcd8ce; --hover: #e5e1d7; --rule: #e1ddd3; --control: #bcbcbd;
+  --ink: #10224a; --ink-2: #33456b; --ink-3: #4a5a7d; --nav: #3c4d72;
+  --invert-bg: #2a5caa; --invert-ink: #f8f5ee;
+  --negative: #b0213f; --positive: #23663f; --caution: #8a5400; --scrim: rgb(243 239 231 / .72);
+  --light-l: .64; --light-c: .22; --light-h: 2; --light-h2: 262;
+}
+:root[data-palette='bordeaux'], [data-swatch='bordeaux'] {
+  color-scheme: light;
+  --ground: #f4ede3; --surface: #ebe2d6; --raised: #dfd3c5; --hover: #e7ddd0; --rule: #e1d6c9; --control: #c6b6a8;
+  --ink: #3a1019; --ink-2: #5e3f45; --ink-3: #6e5056; --nav: #643f47;
+  --invert-bg: #6d1f2f; --invert-ink: #f4ede3;
+  --negative: #a51d2d; --positive: #3a6232; --caution: #8a5400; --scrim: rgb(244 237 227 / .72);
+  --light-l: .74; --light-c: .07; --light-h: 128; --light-h2: 20;
+}
+
+/* ── dark ────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+:root[data-palette='teal'], [data-swatch='teal'] {
+  color-scheme: dark;
+  --ground: #0c3239; --surface: #113d45; --raised: #1a4d56; --hover: #0f3840; --rule: #16444c; --control: #2d6670;
+  --ink: #f1e8d6; --ink-2: #cdd8d2; --ink-3: #a9c3c2; --nav: #bfd1ce;
+  --invert-bg: #f1e8d6; --invert-ink: #0c3239;
+  --negative: #ffa194; --positive: #92e3b5; --caution: #f2c45a; --scrim: rgb(6 30 35 / .66);
+  --light-l: .76; --light-c: .14; --light-h: 30; --light-h2: 190;
+}
+:root[data-palette='forest'], [data-swatch='forest'] {
+  color-scheme: dark;
+  --ground: #11301f; --surface: #163b28; --raised: #204b35; --hover: #143624; --rule: #1a4130; --control: #33664c;
+  --ink: #faf3e3; --ink-2: #d6e0d6; --ink-3: #b9cbbf; --nav: #c9d7cc;
+  --invert-bg: #f4c9c4; --invert-ink: #11301f;
+  --negative: #ffa49b; --positive: #a6e6b9; --caution: #f0c66e; --scrim: rgb(8 28 18 / .66);
+  --light-l: .86; --light-c: .065; --light-h: 22; --light-h2: 150;
+}
+:root[data-palette='midnight'], [data-swatch='midnight'] {
+  color-scheme: dark;
+  --ground: #0a1228; --surface: #0f1a35; --raised: #1a2747; --hover: #0d1730; --rule: #141f3d; --control: #2d3c62;
+  --ink: #eef0f7; --ink-2: #bec5d8; --ink-3: #9ca5bf; --nav: #b4bcd1;
+  --invert-bg: #eef0f7; --invert-ink: #0a1228;
+  --negative: #ff8f84; --positive: #74d8a4; --caution: #f2bb52; --scrim: rgb(4 8 20 / .66);
+  --light-l: .72; --light-c: .19; --light-h: 2; --light-h2: 262;
+}
+:root[data-palette='aubergine'], [data-swatch='aubergine'] {
+  color-scheme: dark;
+  --ground: #190c1c; --surface: #221226; --raised: #331d38; --hover: #1e1021; --rule: #28162d; --control: #4a2d50;
+  --ink: #f6ede1; --ink-2: #cfc1d1; --ink-3: #b09fb4; --nav: #c5b6c8;
+  --invert-bg: #f28c28; --invert-ink: #190c1c;
+  --negative: #ff8f9c; --positive: #8edcae; --caution: #f5c463; --scrim: rgb(14 6 16 / .66);
+  --light-l: .76; --light-c: .16; --light-h: 55; --light-h2: 0;
+}
+
+/* A tinted ground needs tints made from it: ui.css's near-black / near-white tints are for the neutral themes. */
+:root[data-palette], :root[data-palette] [data-light] {
+  --light-dim: color-mix(in oklab, var(--ground), var(--light) 30%);
+  --light-tint: color-mix(in oklab, var(--ground), var(--light) 7%);
+  --light-wash: color-mix(in oklab, var(--ground), var(--light) 14%);
+}
+
+/* The preview tile computes its own accent the way ui.css does for its scheme. */
+[data-swatch][data-scheme='dark'] { --light: oklch(var(--light-l) var(--light-c) var(--light-h)); }
+[data-swatch][data-scheme='light'] { --light: oklch(.46 var(--light-c) var(--light-h)); }

@@ -32,7 +32,7 @@
   --nav: #bbb;        /* inactive nav label */
   --invert-bg: #fff;  /* primary control = inversion */
   --invert-ink: #000;
-  --negative: #e5566f;
+  --negative: #ef6a80;
   --positive: #3fbf7f; /* status: working */
   --caution: #e0a43a;  /* status: slow */
   --scrim: rgb(0 0 0 / .62);
@@ -57,15 +57,15 @@
 :root[data-theme='light'] {
   color-scheme: light;
   --ground: #fff; --surface: #f4f4f4; --raised: #e6e6e6; --hover: #efefef; --rule: #ececec; --control: #c8c8c8;
-  --ink: #000; --ink-2: #4f4f4f; --ink-3: #6b6b6b; --nav: #5a5a5a;
-  --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --positive: #1f8a52; --caution: #a86b00; --scrim: rgb(255 255 255 / .7);
+  --ink: #000; --ink-2: #4f4f4f; --ink-3: #616161; --nav: #5a5a5a;
+  --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --positive: #18723f; --caution: #a86b00; --scrim: rgb(255 255 255 / .7);
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme='system'] {
     color-scheme: light;
     --ground: #fff; --surface: #f4f4f4; --raised: #e6e6e6; --hover: #efefef; --rule: #ececec; --control: #c8c8c8;
-    --ink: #000; --ink-2: #4f4f4f; --ink-3: #6b6b6b; --nav: #5a5a5a;
-    --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --positive: #1f8a52; --caution: #a86b00; --scrim: rgb(255 255 255 / .7);
+    --ink: #000; --ink-2: #4f4f4f; --ink-3: #616161; --nav: #5a5a5a;
+    --invert-bg: #000; --invert-ink: #fff; --negative: #c4242a; --positive: #18723f; --caution: #a86b00; --scrim: rgb(255 255 255 / .7);
   }
 }
 
@@ -111,6 +111,7 @@ input[type='checkbox'] { accent-color: var(--ink); } /* one checkbox look app-wi
 }
 .btn:hover { background: #333; }
 :root[data-theme='light'] .btn:hover { background: #dcdcdc; }
+:root[data-palette] .btn:hover { background: color-mix(in oklab, var(--raised), var(--ink) 8%); } /* a named theme's raised, not grey */
 .btn:active { transform: scale(.97); transition-duration: 60ms; } /* press lands fast, the release overshoots (--ease-press) */
 .btn.primary { background: var(--invert-bg); color: var(--invert-ink); }
 .btn.primary:hover { background: var(--invert-bg); opacity: .9; }
@@ -179,9 +180,11 @@ input[type='checkbox'] { accent-color: var(--ink); } /* one checkbox look app-wi
 /* Scrollbars: thin, quiet, only while hovering the scroller. */
 .scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .scroll:hover { scrollbar-color: #333 transparent; }
+:root[data-palette] .scroll:hover { scrollbar-color: var(--control) transparent; }
 .scroll::-webkit-scrollbar { width: 10px; }
 .scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
 .scroll:hover::-webkit-scrollbar-thumb { background-color: #333; }
+:root[data-palette] .scroll:hover::-webkit-scrollbar-thumb { background-color: var(--control); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
