@@ -20,7 +20,7 @@
   "close": "Close",
   "done_title": "Imported",
   "failed_title": "The import did not work",
-  "failed_body": "The old Antra settings could not be read. Nothing was changed in either app.",
+  "failed_body": "Some items could not be imported. The old app's files were not changed.",
   "got_settings_one": "{count} setting",
   "got_settings_other": "{count} settings",
   "got_history_one": "{count} history entry",

@@ -46,7 +46,7 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   ok('poll 5000 idle', D.pollDelay(S([])) === 5000 && D.POLL_IDLE_MS === 5000);
 
   // failure copy: every free kind has its own sentence; anything else is generic, never raw
-  const kinds = ['daily_limit', 'signed_out', 'no_ffmpeg', 'no_source', 'cancelled'];
+  const kinds = ['daily_limit', 'signed_out', 'no_ffmpeg', 'no_source', 'cancelled', 'needs_spotify', 'too_large'];
   const copies = kinds.map((k) => D.failCopy(k));
   ok('every kind has copy', copies.every((s) => typeof s === 'string' && s.length > 8 && /\.$/.test(s) && !s.includes('fail.')), copies);
   ok('kinds differ', new Set([...copies, D.failCopy('')]).size === kinds.length + 1, copies);

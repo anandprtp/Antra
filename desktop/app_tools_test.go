@@ -314,3 +314,38 @@ func TestAnalyzeBounded(t *testing.T) {
 	}
 	close(block)
 }
+
+// TestSaveAnalyzerPNGCollisionLoopEnds (M2): the " (N)" search stops on a stat error other than "not there"
+// and gives up after a bounded number of names, instead of spinning forever. (A stat error other than
+// "not there" cannot be produced portably here; the same return covers it.)
+func TestSaveAnalyzerPNGCollisionLoopEnds(t *testing.T) {
+	save := func(a *App, run, name string) (bool, error) {
+		type res struct {
+			ok  bool
+			err error
+		}
+		ch := make(chan res, 1)
+		go func() { ok, err := a.SaveAnalyzerPNGInFolder(run, name, onePixelPNG); ch <- res{ok, err} }()
+		select {
+		case r := <-ch:
+			return r.ok, r.err
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: the collision loop did not end", name)
+			return false, nil
+		}
+	}
+	dir := t.TempDir()
+	a := &App{}
+	a.tools().pickDir = func(string) (string, error) { return dir, nil }
+	run, _ := a.AnalyzerExportFolder()
+	touch(t, filepath.Join(dir, "a.png"))
+	for i := 2; i <= 1000; i++ {
+		touch(t, filepath.Join(dir, fmt.Sprintf("a (%d).png", i)))
+	}
+	if ok, err := save(a, run, "a.flac"); ok || err == nil {
+		t.Errorf("1000 taken names: saved anyway (%v %v)", ok, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a (1001).png")); err == nil {
+		t.Error("wrote past the bound")
+	}
+}

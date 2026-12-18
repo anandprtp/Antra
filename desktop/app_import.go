@@ -29,7 +29,7 @@ type ImportOffer struct {
 	Already     bool // imported.json exists: do not offer it again by itself
 }
 
-// ImportReport counts what was imported. Err is set (and nothing was written) when the old config is unusable.
+// ImportReport counts what was imported. Err is set when any step failed; the counts say what was still written.
 type ImportReport struct {
 	Settings, History, Tracked int
 	Accounts                   []string
@@ -98,7 +98,7 @@ func (a *App) ImportOld(overwriteSettings bool) (rep ImportReport) {
 	for _, c := range []struct{ name, label, v string }{
 		{"spotify_sp_dc", "spotify", old.SpDC}, {"apple_user_token", "apple", old.AppleUserToken}, {"apple_dev_token", "apple", old.AppleDevToken},
 	} {
-		if c.v == "" || (!overwriteSettings && sec.Has(c.name)) {
+		if c.v == "" || sec.Has(c.name) { // a connection made in this app is never replaced, even by "Bring everything over"
 			continue
 		}
 		if err := sec.Set(c.name, c.v); err != nil {
@@ -118,12 +118,21 @@ func (a *App) ImportOld(overwriteSettings bool) (rep ImportReport) {
 	}
 	rep.History, err2 = mergeFile(filepath.Join(st.dir, historyFile), old.History, []string{"date", "url"}, 500)
 	errs = append(errs, err1, err2)
+	if rep.History > 0 || rep.Tracked > 0 { // the open stores hold the old lists; reopen them from disk
+		c7Mu.Lock()
+		delete(histors, a)
+		delete(trackeds, a)
+		c7Mu.Unlock()
+	}
 	if err := errors.Join(errs...); err != nil {
 		rep.Err = err.Error()
-		return
+		if rep.Settings == 0 && len(rep.Accounts) == 0 && rep.History == 0 && rep.Tracked == 0 {
+			return
+		}
 	}
+	// written also after a partial failure, so the app does not offer (and overwrite) it again by itself
 	m, _ := json.Marshal(map[string]any{"at": time.Now().UTC().Format(time.RFC3339), "settings": rep.Settings, "history": rep.History, "tracked": rep.Tracked})
-	if err := writeNew(filepath.Join(st.dir, "imported.json"), m); err != nil {
+	if err := writeNew(filepath.Join(st.dir, "imported.json"), m); err != nil && rep.Err == "" {
 		rep.Err = err.Error()
 	}
 	return

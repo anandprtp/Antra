@@ -91,6 +91,9 @@ ok('pending = any unfinished job from the shared queue poll (no second poller)',
 ok('renders from the catalog', /CATALOG/.test(view));
 ok('Appearance area mounts Task 8\'s component', /<Appearance\b/.test(view));
 ok('preview comes from Go', /NamingPreview/.test(view) && !/preview\.ts/.test(view));
+// WCAG 2.5.3: a named switch's accessible name still contains its visible On/Off text
+const sw = read(path.join(__dirname, 'src/components/ui/Switch.svelte'));
+ok('switch name keeps the visible state', /aria-label=\{name \? `\$\{name\}, \$\{label\}` : undefined\}/.test(sw) && !/aria-label=\{name \|\| undefined\}/.test(sw));
 for (const f of fs.readdirSync(path.join(__dirname, 'src/views/Settings'))) ok(`${f}: no {@html}`, !read(path.join(__dirname, 'src/views/Settings', f)).includes('{@html'));
 
 console.log(fail ? `settings: ${fail} of ${n} FAILED` : `settings: ${n}/${n} ok`);
