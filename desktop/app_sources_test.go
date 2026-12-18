@@ -40,10 +40,10 @@ func TestCustomOrderOnlyInCustomMode(t *testing.T) {
 	if !reflect.DeepEqual(s.customOrder(), []string{"tidal"}) {
 		t.Fatal(s.customOrder())
 	}
-	if got := (&App{}).SourcesFor("flac", true); !reflect.DeepEqual(got, []string{"tidal", "amazon", "deezer", "netease"}) {
+	if got := (&App{}).SourcesFor("flac", true); !reflect.DeepEqual(got, []string{"tidal", "amazon", "deezer", "apple", "netease"}) {
 		t.Fatal(got)
 	}
-	if got := (&App{}).SourcesFor("flac24", false); !reflect.DeepEqual(got, []string{"tidal", "amazon"}) {
+	if got := (&App{}).SourcesFor("flac24", false); !reflect.DeepEqual(got, []string{"tidal", "amazon", "apple"}) {
 		t.Fatal(got)
 	}
 }

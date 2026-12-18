@@ -78,10 +78,10 @@ func TestCustomImpossibleFormatExplains(t *testing.T) {
 	c, fk, p := setup(t)
 	fk.Stream("deezer", "111", flac(5000), "audio/flac")
 	cfg := cfg16
-	cfg.SourceOrder = []string{"youtube", "apple"}
+	cfg.SourceOrder = []string{"youtube", "jiosaavn"}
 	_, err := DownloadTrack(ctx, c, p, track, cfg, nil)
 	var ns *NoSourceError
-	if !errors.As(err, &ns) || !reflect.DeepEqual(ns.Reasons, []string{"youtube: format not offered", "apple: format not offered"}) {
+	if !errors.As(err, &ns) || !reflect.DeepEqual(ns.Reasons, []string{"youtube: format not offered", "jiosaavn: format not offered"}) {
 		t.Fatalf("%v", err)
 	}
 	stub(t, func(context.Context, meta.Track, func(d, tot int64)) (Result, error) { return Result{}, err })

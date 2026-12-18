@@ -140,39 +140,90 @@ func ladder(f Format, o Options) []Step {
 }
 
 // Sources are the services and direct sources a custom source order may name, in the order
-// Settings lists them. Qobuz is not one: it is not a v3 download source.
+// Settings lists them. Qobuz is not one: the free gateway does not serve it (go_free FREE_MIRRORS).
 var Sources = []string{"tidal", "amazon", "deezer", "apple", "netease", "youtube", "jiosaavn"}
 
-// Offers says which of Sources have at least one step for f.
+// Offers says which of Sources can give f in a custom order.
 func Offers(f Format, o Options) []string {
-	all := ladder(f, o)
 	var out []string
 	for _, src := range Sources {
-		for _, s := range all {
-			if s.Service == src {
-				out = append(out, src)
-				break
-			}
+		if len(sourceSteps(f, o, src)) > 0 {
+			out = append(out, src)
 		}
 	}
 	return out
 }
 
-// Custom returns the steps of the chosen sources only, source by source in the user's order
-// (each source's own steps keep the ladder's order), and the chosen sources that have no step
-// for f. Disabled is ignored: the order itself is the user's choice.
+// Custom returns the steps of the chosen sources only, source by source in the user's order,
+// and the chosen sources that have no step for f. Disabled is ignored: the order itself is the
+// user's choice.
 func Custom(f Format, o Options, order []string) (steps []Step, missing []string) {
-	all := ladder(f, o)
 	for _, src := range order {
-		n := len(steps)
-		for _, s := range all {
-			if s.Service == src {
-				steps = append(steps, s)
-			}
-		}
-		if len(steps) == n {
+		s := sourceSteps(f, o, src)
+		if len(s) == 0 {
 			missing = append(missing, src)
 		}
+		steps = append(steps, s...)
 	}
 	return steps, missing
+}
+
+// sourceSteps is everything one source can give for f, best first, within what the free gateway
+// serves (deezer lossless|mp3, tidal hires|lossless|aac, amazon hires|lossless|opus, apple
+// lossless|aac). A lossy target from a lossless body is encoded; a lossless one is converted
+// without loss (FLAC <-> ALAC, 24 -> 16 bit). Lossy bodies are never re-encoded to another codec.
+func sourceSteps(f Format, o Options, src string) []Step {
+	apple := func(q string) Step { return Step{Kind: Gateway, Service: "apple", Quality: q, NeedsApple: true} }
+	switch src {
+	case "tidal", "amazon":
+		hires, cd := gw(src, "hires"), gw(src, "lossless")
+		switch f {
+		case FLAC, ALAC:
+			return []Step{hires, cd}
+		case FLAC24:
+			if o.Allow16 {
+				return []Step{hires, cd}
+			}
+			return []Step{hires}
+		case FLAC16, MP3:
+			return []Step{cd}
+		case AAC:
+			if src == "tidal" {
+				return []Step{gw(src, "aac"), cd}
+			}
+			return []Step{cd}
+		case Opus:
+			if src == "amazon" {
+				return []Step{gw(src, "opus"), cd}
+			}
+			return []Step{cd}
+		}
+	case "deezer":
+		switch {
+		case f == MP3:
+			return []Step{gw(src, "mp3"), gw(src, "lossless")}
+		case f == FLAC24 && !o.Allow16:
+			return nil
+		}
+		return []Step{gw(src, "lossless")}
+	case "apple":
+		if f == AAC {
+			return []Step{apple("aac"), apple("lossless")}
+		}
+		return []Step{apple("lossless")} // FLAC24 without 16-bit: a 16-bit body is refused with a reason
+	case "netease":
+		if f == FLAC24 && !o.Allow16 {
+			return nil
+		}
+		return []Step{direct(src)}
+	case "youtube":
+		if f == Opus || f == MP3 {
+			return []Step{direct(src)}
+		}
+	case "jiosaavn":
+		if f == MP3 {
+			return []Step{direct(src)}
+		}
+	}
+	return nil
 }
