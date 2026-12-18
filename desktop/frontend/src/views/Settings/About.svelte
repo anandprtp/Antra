@@ -60,8 +60,8 @@
 <style>
   .num { font-variant-numeric: tabular-nums; }
   dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; }
-  dd { margin: 0; }
+  dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .imp { align-self: flex-start; }
   summary { cursor: pointer; }
-  .lic { white-space: pre-wrap; max-height: 240px; overflow: auto; margin: 8px 0 0; }
+  .lic { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; margin: 8px 0 0; }
 </style>
