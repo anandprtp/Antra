@@ -20,7 +20,7 @@ const fullOld = `{
  "download_path": "LIB", "output_format": "alac", "replaygain_enabled": true, "verify_audio_enabled": false,
  "sidecar_cue": true, "sidecar_nfo": true, "sidecar_json": false,
  "folder_structure_template": "{album}/", "album_track_filename_template": "{track}. {title}",
- "sources_enabled": ["deezer","qobuz","amazon","netease"], "apple_storefront": "GB",
+ "sources_enabled": ["deezer","qobuz","amazon","netease"], "download_sources": ["amazon","qobuz","hifi"], "apple_storefront": "GB",
  "auto_sync_enabled": true, "auto_sync_hour": 5, "auto_sync_minute": 15, "auto_sync_days": 31,
  "prefer_explicit": false, "title_casing": "upper", "fetch_lyrics": false,
  "antra_api_key": "ak_FAKEKEYFAKEKEYFAKEKEY", "antra_device_token": "at_FAKEDEVICETOKEN",
@@ -92,6 +92,8 @@ func TestImportKeyMap(t *testing.T) {
 		"same name keys": !s.PreferExplicit && s.TitleCasing == "upper" && !s.FetchLyrics,
 		// qobuz is not a free source, so the complement is the free ids that were not enabled
 		"disabled": reflect.DeepEqual(s.DisabledSources, []string{"tidal", "apple", "youtube", "jiosaavn"}),
+		// v2's chosen sources become a custom order: hifi is TIDAL, Qobuz is not a v3 source
+		"source order": s.SourceMode == "custom" && reflect.DeepEqual(s.SourceOrder, []string{"amazon", "tidal"}),
 		// absent in the old file: keeps the free default
 		"defaults kept": s.SingleTrackFilenameTemplate == d.SingleTrackFilenameTemplate && s.LibraryMode == d.LibraryMode && s.WriteID3v1,
 	}

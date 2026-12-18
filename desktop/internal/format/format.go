@@ -138,3 +138,41 @@ func ladder(f Format, o Options) []Step {
 		direct("netease"),
 	}
 }
+
+// Sources are the services and direct sources a custom source order may name, in the order
+// Settings lists them. Qobuz is not one: it is not a v3 download source.
+var Sources = []string{"tidal", "amazon", "deezer", "apple", "netease", "youtube", "jiosaavn"}
+
+// Offers says which of Sources have at least one step for f.
+func Offers(f Format, o Options) []string {
+	all := ladder(f, o)
+	var out []string
+	for _, src := range Sources {
+		for _, s := range all {
+			if s.Service == src {
+				out = append(out, src)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// Custom returns the steps of the chosen sources only, source by source in the user's order
+// (each source's own steps keep the ladder's order), and the chosen sources that have no step
+// for f. Disabled is ignored: the order itself is the user's choice.
+func Custom(f Format, o Options, order []string) (steps []Step, missing []string) {
+	all := ladder(f, o)
+	for _, src := range order {
+		n := len(steps)
+		for _, s := range all {
+			if s.Service == src {
+				steps = append(steps, s)
+			}
+		}
+		if len(steps) == n {
+			missing = append(missing, src)
+		}
+	}
+	return steps, missing
+}
