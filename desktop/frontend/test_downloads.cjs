@@ -130,6 +130,10 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   ok('a cancelled job ends', w([J('b', 'stopped', [])]).length === 1);
   w([J('c', 'running', [])]); w([]);
   ok('a cleared job never ends late', w([J('c', 'done', [])]).length === 0);
+  // a job that started and finished between two polls (a playlist rerun that skips every track) still ends:
+  // its summary is where the orphan question is asked (QA 2026-12-19)
+  ok('a job first seen finished after startup ends', w([J('c', 'done', []), J('d', 'done', [])]).map((x) => x.id).join() === 'd');
+  ok('...once', w([J('d', 'done', [])]).length === 0);
 
   // which summary shows: the opened job, else the first unseen one that has a summary; summary-less ids never block
   const jobsS = [J('s0', 'stopped', []), J('s1', 'done', [], { summary: { Done: 1 } }), J('s2', 'done', [], { summary: { Done: 2 } })];
@@ -142,6 +146,9 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   // closing a summary that opened by itself marks every ended job seen: 17 queued jobs were 16 dialogs in a row (QA 2026-12-19)
   ok('closing an auto summary clears the rest', D.afterClose(['s1', 's2'], 's1', false, jobsS).length === 0);
   ok('closing an opened summary keeps the rest', D.afterClose(['s1', 's2'], 's1', true, jobsS).join() === 's2');
+  // ...except a job still waiting for an orphan decision: its summary is the only place that offers delete/dismiss
+  const jobsO = [...jobsS, J('s3', 'done', [], { summary: { Done: 0, Orphans: ['x.mp3'] }, orphan_set: 'o1' })];
+  ok('an orphan decision survives an auto close', D.afterClose(['s1', 's2', 's3'], 's1', false, jobsO).join() === 's3');
   // orphan delete outcome: honest counts on partial failure, never the raw error
   ok('delete all ok', D.deleteOutcome(3, 3, null).text === 'Deleted 3 files.' && !D.deleteOutcome(3, 3, null).error);
   const part = D.deleteOutcome(5, 0, new Error('2 file(s) could not be removed'));
