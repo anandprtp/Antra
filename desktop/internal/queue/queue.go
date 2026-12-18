@@ -64,18 +64,19 @@ type Counts struct {
 }
 
 type JobView struct {
-	ID        string       `json:"id"`
-	Name      string       `json:"name"`
-	Art       string       `json:"art"`
-	Kind      string       `json:"kind"` // track, album, playlist, podcast, ...
-	Link      string       `json:"link"`
-	Origin    string       `json:"origin"` // "" (the user) or e.g. "autosync"
-	State     string       `json:"state"`
-	Counts    Counts       `json:"counts"`
-	Rows      []RowView    `json:"rows"`
-	MoreRows  int          `json:"more_rows"`
-	Summary   *job.Summary `json:"summary"`
-	OrphanSet string       `json:"orphan_set"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Art       string         `json:"art"`
+	Kind      string         `json:"kind"` // track, album, playlist, podcast, ...
+	Link      string         `json:"link"`
+	Origin    string         `json:"origin"` // "" (the user) or e.g. "autosync"
+	State     string         `json:"state"`
+	Counts    Counts         `json:"counts"`
+	Rows      []RowView      `json:"rows"`
+	MoreRows  int            `json:"more_rows"`
+	Sources   map[string]int `json:"sources"` // saved rows per source, all rows (not only the ones sent)
+	Summary   *job.Summary   `json:"summary"`
+	OrphanSet string         `json:"orphan_set"`
 }
 
 type RowView struct {
@@ -428,7 +429,7 @@ func (q *Queue) loop() {
 		fin := Finished{JobID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, Link: j.Link, Origin: j.Origin,
 			Sources: map[string]int{}, Summary: sum}
 		for _, r := range j.Rows {
-			if r.Source != "" {
+			if r.Source != "" && r.State == "done" { // a cancelled or failed row saved nothing from its source
 				fin.Sources[r.Source]++
 			}
 			if r.State == "failed" && fin.FirstErr == "" {
@@ -481,12 +482,15 @@ func (q *Queue) Snapshot() Snapshot {
 	defer q.mu.Unlock()
 	s := Snapshot{Paused: q.f.Paused, Reason: q.f.Reason, ResetAt: q.f.ResetAt, Jobs: []JobView{}}
 	for _, j := range q.f.Jobs {
-		v := JobView{ID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, Link: j.Link, Origin: j.Origin, State: j.State, Summary: j.Summary, OrphanSet: j.OrphanSet, Rows: []RowView{}}
+		v := JobView{ID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, Link: j.Link, Origin: j.Origin, State: j.State, Summary: j.Summary, OrphanSet: j.OrphanSet, Rows: []RowView{}, Sources: map[string]int{}}
 		v.Counts.Total = len(j.Rows)
 		for i, r := range j.Rows {
 			switch r.State {
 			case "done":
 				v.Counts.Done++
+				if r.Source != "" {
+					v.Sources[r.Source]++
+				}
 			case "skipped":
 				v.Counts.Skipped++
 			case "failed":

@@ -6,6 +6,8 @@ const D = 'src/lib/downloads.ts', A = 'src/lib/applog.ts', X = 'src/lib/sfx.ts',
 const ST = 'src/views/Downloads/store.ts', TS = 'test_downloads_store.cjs';
 const T = 'test_downloads.cjs', TA = 'test_applog.cjs', TN = 'test_nohtml.cjs';
 const SAB = [
+  [T, D, "sources: j.sources && typeof j.sources === 'object' ? j.sources : {},", "sources: {},", 'job sources dropped'],
+  [T, 'src/components/downloads/Group.svelte', '{#if src}<p class="t-12 src num">{src}</p>{/if}', '', 'card hides the per-service line'],
   [T, D, "j.state === 'running' || (j.state === 'queued' && !s.paused)", "j.state === 'running' || j.state === 'queued'", 'a paused queue polls at 500 ms'],
   [T, D, '(working(s) ? POLL_ACTIVE_MS : POLL_IDLE_MS)', 'POLL_ACTIVE_MS', 'idle queue polls at 500 ms'],
   [T, D, 'export const POLL_IDLE_MS = 5000;', 'export const POLL_IDLE_MS = 1000;', 'idle poll too fast'],

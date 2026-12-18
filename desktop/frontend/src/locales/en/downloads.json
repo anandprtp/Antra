@@ -132,6 +132,7 @@
     "saved": "Saved",
     "skipped": "Already in your library",
     "failed": "Couldn't be saved",
+    "sources": "Downloaded from {list}",
     "daily_one": "{count} track hit today's free limit.",
     "daily_other": "{count} tracks hit today's free limit.",
     "reset": "The limit resets at {time} (your local time).",

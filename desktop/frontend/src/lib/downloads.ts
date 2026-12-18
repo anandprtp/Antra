@@ -12,7 +12,7 @@ export interface Summary { Done: number; Skipped: number; Failed: number; DailyL
   Reset?: string | null; Notes: string[] | null; Orphans: string[] | null; Pruned: string[] | null }
 export type JobState = 'queued' | 'running' | 'done' | 'stopped';
 export interface Job { id: string; name: string; art: string; kind: string; state: JobState; counts: Counts; rows: Row[]; more_rows: number;
-  summary: Summary | null; orphan_set: string }
+  summary: Summary | null; orphan_set: string; sources: Record<string, number> }
 export interface Snapshot { paused: boolean; reason: string; reset_at: string | null; jobs: Job[] }
 
 export const POLL_ACTIVE_MS = 500;
@@ -32,6 +32,7 @@ export function snapshotOf(s: any): Snapshot {
       id: j.id, name: String(j.name ?? ''), art: String(j.art ?? ''), kind: String(j.kind ?? ''), state: j.state, more_rows: num(j.more_rows),
       counts: { done: num(j.counts?.done), skipped: num(j.counts?.skipped), failed: num(j.counts?.failed), total: num(j.counts?.total) },
       rows: arr<any>(j.rows), summary: j.summary && typeof j.summary === 'object' ? j.summary : null, orphan_set: String(j.orphan_set ?? ''),
+      sources: j.sources && typeof j.sources === 'object' ? j.sources : {},
     })),
   };
 }
@@ -69,9 +70,20 @@ export function rowState(r: Row, jobState = ''): string {
 }
 
 export const SOURCE_NAME: Record<string, string> = { deezer: 'Deezer', tidal: 'TIDAL', amazon: 'Amazon Music', qobuz: 'Qobuz', apple: 'Apple Music',
-  youtube: 'YouTube Music', jiosaavn: 'JioSaavn', netease: 'NetEase', spotify: 'Spotify', soundcloud: 'SoundCloud' };
+  youtube: 'YouTube Music', jiosaavn: 'JioSaavn', netease: 'NetEase', netease_flac: 'NetEase', spotify: 'Spotify', soundcloud: 'SoundCloud', podcast: 'Podcast feed' };
 /** A service id as a name, or '' for an unknown id (never shown raw). */
 export const serviceName = (id: string): string => (Object.hasOwn(SOURCE_NAME, id) ? SOURCE_NAME[id] : '');
+/** "Deezer 7 · TIDAL 2": the service that served each saved track, largest first. Old ids like tidal_mirror fold in. */
+export function sourcesLine(src: Record<string, number> | null | undefined): string {
+  const m = new Map<string, number>();
+  for (const [id, c] of Object.entries(src || {})) {
+    if (!(typeof c === 'number' && c > 0)) continue;
+    const base = id.replace(/_mirror$/, '');
+    const name = serviceName(base) || id;
+    m.set(name, (m.get(name) || 0) + c);
+  }
+  return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v}`).join(' · ');
+}
 /** The row's second line: why it failed (kind copy only), or the artist plus what served it and any after-save notes. */
 export function rowSub(r: Row): string {
   if (r.state === 'failed') return failCopy(r.kind);
