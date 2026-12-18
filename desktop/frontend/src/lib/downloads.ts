@@ -235,12 +235,16 @@ export function summaryLines(s: Summary | null) {
 /** Jobs that finished since the last snapshot; only jobs seen unfinished count, once (a restored done job says nothing). */
 export function endWatcher() {
   const open = new Set<string>();
+  let seen: Set<string> | null = null; // every id met since the first poll; null until then (restored jobs are not new)
   return (jobs: Job[]): Job[] => {
     const ended: Job[] = [];
     for (const j of jobs) {
+      // a job that began and finished between two polls (every track skipped) is never seen running: it still ends
+      const fresh = seen !== null && !seen.has(j.id);
       if (!finished(j)) open.add(j.id);
-      else if (open.delete(j.id)) ended.push(j);
+      else if (open.delete(j.id) || fresh) ended.push(j);
     }
+    seen = new Set([...(seen ?? []), ...jobs.map((j) => j.id)]);
     const ids = new Set(jobs.map((j) => j.id));
     for (const id of [...open]) if (!ids.has(id)) open.delete(id); // cancelled and cleared
     return ended;
@@ -254,6 +258,13 @@ export function nextSummary(jobs: Job[], opened: string, unseen: string[]): Job 
 }
 /** Unseen ids whose job still exists and has a summary. */
 export const pruneUnseen = (unseen: string[], jobs: Job[]) => unseen.filter((id) => jobs.some((j) => j.id === id && j.summary));
+/** Unseen ids left after a summary closes. Closing one that opened by itself marks every ended job seen (a queue of
+ *  albums was one dialog per album), except jobs still waiting for an orphan decision: only their summary offers it.
+ *  Each job card keeps its own Summary button. */
+export const afterClose = (unseen: string[], id: string | undefined, opened: boolean, jobs: Job[]) => {
+  const left = pruneUnseen(unseen.filter((x) => x !== id), jobs);
+  return opened ? left : left.filter((x) => jobs.some((j) => j.id === x && j.orphan_set && j.summary?.Orphans?.length));
+};
 
 /** Toast for a DeleteOrphans result. Go rejects a partial delete with "N file(s) could not be removed" and drops its count, so the
  *  deleted count is the set size minus N. Never shows the raw error. */

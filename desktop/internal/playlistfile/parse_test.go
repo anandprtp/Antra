@@ -200,3 +200,19 @@ func TestSkippedListIsCapped(t *testing.T) {
 		t.Fatalf("len=%d last=%+v", len(sk), sk[len(sk)-1])
 	}
 }
+
+// The playlist's own name (v2 used it for the folder); the file name is only the fallback (QA 2026-12-19).
+func TestPlaylistTitleFromFile(t *testing.T) {
+	for _, c := range []struct{ name, data, want string }{
+		{"a.m3u8", "#EXTM3U\n#PLAYLIST: Road Trip \n#EXTINF:200,Band - Song\nx.mp3\n", "Road Trip"},
+		{"a.jspf", `{"playlist":{"title":"Night Drive","track":[{"title":"Song","creator":"Band"}]}}`, "Night Drive"},
+		{"a.json", `{"playlist":"Our Export","tracks":[{"title":"Song","artist":"Band"}]}`, "Our Export"},
+		{"a.xspf", `<playlist xmlns="http://xspf.org/ns/0/"><title>Gym</title><trackList><track><title>Song</title><creator>Band</creator></track></trackList></playlist>`, "Gym"},
+		{"a.csv", "Track Name,Artist Name(s)\nSong,Band\n", ""},
+	} {
+		rows, _, title, err := ParseTitled(c.name, []byte(c.data))
+		if err != nil || len(rows) != 1 || title != c.want {
+			t.Errorf("%s: rows=%d title=%q err=%v, want %q", c.name, len(rows), title, err, c.want)
+		}
+	}
+}

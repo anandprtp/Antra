@@ -101,11 +101,6 @@
   .win button { width: 46px; height: 100%; display: grid; place-items: center; color: var(--ink-2); }
   .win button:hover { background: var(--hover); color: var(--ink); }
   .win .close:hover { background: #c42b1c; color: #fff; }
-  @media (max-width: 1100px) {
-    .brand { width: auto; } .name, .fold-ic { display: none; }
-    .strip:not(.mac):has(.fold) { padding-left: 10px; }
-    .strip:not(.mac) .brand.fold { width: 44px; margin-right: 2px; padding: 0; justify-content: center; }
-  }
   :global(:root[data-rail]) :is(.name, .fold-ic) { display: none; } /* folded sidebar (lib/rail): the mark alone above the icons */
   :global(:root[data-rail]) .strip:not(.mac):has(.fold) { padding-left: 10px; }
   :global(:root[data-rail]) .strip:not(.mac) .brand.fold { width: 44px; margin-right: 2px; padding: 0; justify-content: center; }

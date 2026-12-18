@@ -41,11 +41,5 @@
   },
   "loading": "Loading",
   "signout": "Sign out",
-  "signout_failed": "You are signed out on this computer, but the server could not be reached, so this device may still count toward your device limit.",
-  "gateway": {
-    "ok": "Download service is working",
-    "slow": "Download service is slow right now",
-    "down": "Download service is not answering",
-    "unknown": "Download service status not known yet"
-  }
+  "signout_failed": "You are signed out on this computer, but the server could not be reached, so this device may still count toward your device limit."
 }

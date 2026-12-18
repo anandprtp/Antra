@@ -236,6 +236,17 @@ func existsFile(p string) bool { _, err := os.Stat(fsutil.Long(p)); return err =
 
 func stem(p string) string { return strings.TrimSuffix(p, filepath.Ext(p)) }
 
+// mainArtist is the artist an artist folder is about: the album artist, else the first artist (v2 order).
+func mainArtist(t meta.Track) string {
+	if a := strings.TrimSpace(t.AlbumArtist); a != "" {
+		return a
+	}
+	if len(t.Artists) > 0 {
+		return strings.TrimSpace(t.Artists[0])
+	}
+	return strings.TrimSpace(t.Artist)
+}
+
 // finish runs everything after placing a new file. It never fails the track:
 // every problem is a note. retag=true is tag_only: tags only, nothing else.
 func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label string, retag bool) (notes []string, m *loudness.Measure, g *tag.Gain) {
@@ -276,9 +287,15 @@ func finish(ctx context.Context, cfg Config, t meta.Track, path, source, label s
 			notes = append(notes, n)
 		}
 	}
-	if f.ArtistImage && t.ArtistImageURL != "" && !(t.PlaylistName != "" && f.PlaylistMode != "library") {
-		if n := artistImageFile(ctx, cfg, t.ArtistImageURL, path); n != "" {
-			notes = append(notes, n)
+	if f.ArtistImage && !(t.PlaylistName != "" && f.PlaylistMode != "library") {
+		u := t.ArtistImageURL
+		if u == "" && cfg.ArtistPicture != nil { // only Deezer metadata carries one; v2 searched by name for every link
+			u = cfg.ArtistPicture(ctx, mainArtist(t))
+		}
+		if u != "" {
+			if n := artistImageFile(ctx, cfg, u, path); n != "" {
+				notes = append(notes, n)
+			}
 		}
 	}
 	if !embeds(path) && (lyr.Synced != "" || lyr.Plain != "") {

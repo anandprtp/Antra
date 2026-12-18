@@ -83,6 +83,7 @@ type Config struct {
 	Files                           Files
 	Lyrics                          *lyrics.Fetcher                         // nil = no lyrics lookups
 	Enrich                          func(context.Context, *meta.Track) bool // fills missing album facts; nil = none
+	ArtistPicture                   func(context.Context, string) string    // artist name -> picture URL when the track has none; nil = none
 	HTTP                            *http.Client                            // covers and fingerprint previews; nil = meta.Client()
 	Root                            string                                  // library root, for the post command
 	Complete                        bool                                    // the run covers the whole release (playlist prune/renumber)

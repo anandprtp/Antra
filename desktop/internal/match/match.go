@@ -113,6 +113,9 @@ func StripCollab(title string) string {
 	return strings.TrimSpace(collabRe.ReplaceAllString(title, ""))
 }
 
+// SameName is the artist-name check v2 used before taking an artist picture: similarity of at least 0.85.
+func SameName(want, got string) bool { return stringSimilarity(want, got) >= 0.85 }
+
 // stringSimilarity is string_similarity (difflib ratio after normalize).
 func stringSimilarity(a, b string) float64 {
 	a, b = normalize(a), normalize(b)

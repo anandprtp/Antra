@@ -24,8 +24,10 @@ func TestALACLadders(t *testing.T) {
 		o    Options
 		want []string
 	}{
-		{ALAC24, Options{}, []string{"apple:lossless", "tidal:hires", "amazon:hires", "qobuz:hires"}},
-		{ALAC24, Options{Allow16: true}, []string{"apple:lossless", "tidal:hires", "amazon:hires", "qobuz:hires", "deezer:lossless", "tidal:lossless", "amazon:lossless", "qobuz:lossless", "netease:"}},
+		// the 24-bit FLAC sources come before Apple: with the 16-bit fallback on, a 16-bit Apple body
+		// would otherwise be kept while a 24-bit one was still available (QA 2026-12-19)
+		{ALAC24, Options{}, []string{"tidal:hires", "amazon:hires", "qobuz:hires", "apple:lossless"}},
+		{ALAC24, Options{Allow16: true}, []string{"tidal:hires", "amazon:hires", "qobuz:hires", "apple:lossless", "deezer:lossless", "tidal:lossless", "amazon:lossless", "qobuz:lossless", "netease:"}},
 		{ALAC16, Options{}, []string{"apple:lossless", "deezer:lossless", "tidal:lossless", "amazon:lossless", "qobuz:lossless", "netease:"}},
 	}
 	for _, c := range cases {

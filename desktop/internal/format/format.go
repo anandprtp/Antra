@@ -125,8 +125,9 @@ func ladder(f Format, o Options) []Step {
 		return steps
 	case ALAC, ALAC16:
 		return append([]Step{{Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}}, flac16Steps...)
-	case ALAC24: // Apple's ALAC first, then the 24-bit FLAC sources (converted without loss)
-		steps := []Step{{Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}, gw("tidal", "hires"), gw("amazon", "hires"), gw("qobuz", "hires")}
+	case ALAC24: // the 24-bit FLAC sources (converted without loss) before Apple, whose ALAC may be 16-bit:
+		// with the 16-bit fallback on, Apple first kept a 16-bit body while a 24-bit one was available
+		steps := []Step{gw("tidal", "hires"), gw("amazon", "hires"), gw("qobuz", "hires"), {Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}}
 		if o.Allow16 {
 			steps = append(steps, flac16Steps...)
 		}

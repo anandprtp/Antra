@@ -271,7 +271,7 @@ func (a *App) previewFile(p string) (PreviewResult, error) {
 		return PreviewResult{}, fmt.Errorf("that file is larger than %d MiB", maxPlaylistB>>20)
 	}
 	name := filepath.Base(p)
-	rows, skipped, err := playlistfile.Parse(name, data)
+	rows, skipped, title, err := playlistfile.ParseTitled(name, data)
 	var res PreviewResult
 	for _, s := range skipped {
 		res.Junk = append(res.Junk, fmt.Sprintf("line %d: %s", s.Line, s.Reason))
@@ -287,6 +287,9 @@ func (a *App) previewFile(p string) (PreviewResult, error) {
 	ctx, end := a.beginPreview()
 	defer end()
 	rel := playlistfile.ToRelease(ctx, a.deezer(), name, rows, a.progressSum(1)(0))
+	if title != "" { // the playlist's own name, as v2 used; the file name stays the fallback
+		rel.Title = title
+	}
 	res.Cancelled = ctx.Err() != nil
 	res.Releases = a.store([]meta.Release{rel})
 	return res, nil

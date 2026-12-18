@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const R = (p) => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const files = { app: 'src/App.svelte', dl: 'src/views/Downloads/Downloads.svelte', set: 'src/views/Settings/Settings.svelte',
-  dot: 'src/components/shell/GatewayDot.svelte', main: 'src/main.ts', win: 'src/lib/api/window.ts', start: 'src/views/Start/Start.svelte',
+  main: 'src/main.ts', win: 'src/lib/api/window.ts', start: 'src/views/Start/Start.svelte',
   group: 'src/components/downloads/Group.svelte' };
 
 function walk(d, out = []) {
@@ -41,16 +41,13 @@ function checks(src) {
   ok('no_library banner offers the folder picker (I3)', /b\.reason === 'no_library'\}<button[^\n]*chooseFolder/.test(src.dl));
   ok('cover light follows the running or newest finished job', /startArtworkTheme\(\(\) => \{[\s\S]*?state === 'running'[\s\S]*?find\(finished\)/.test(src.app));
   ok('sidebar counts unfinished jobs', /<Sidebar downloads=\{waiting\}/.test(src.app) && /!finished\(j\)\)\.length/.test(src.app));
-  ok('gateway dot in the title strip only in the app', /\{#snippet status\(\)\}\{#if inApp\}<GatewayDot \/>/.test(src.app));
-  ok('gateway asked at most every 30 s and only while visible', /visibilityState !== 'visible' \|\| Date\.now\(\) - last < 29_000/.test(src.dot) && /GatewayStatus\(\)/.test(src.dot));
+  ok('no gateway dot in the title strip (owner 2026-12-19: remove it)', !/GatewayDot/.test(src.app) && !/\{#snippet status\(\)\}/.test(src.app));
   ok('Downloads takes the palette link and commands', /pendingLink\.subscribe\(\(l\) => \{ if \(l\) \{ pendingLink\.set\(null\); text = l; preview\(\);/.test(src.dl) && /pendingCmd\.subscribe/.test(src.dl) && /logOpen = true/.test(src.dl));
   ok('Settings takes the palette flash', /flashSetting\.subscribe/.test(src.set) && /const k = flashKey \?\? where\.key/.test(src.set));
   ok('fonts applied at start', /initFont\(\)/.test(src.main));
   ok('frameless window draws its buttons', /export const FRAMELESS = true/.test(src.win));
   ok('nothing listens to download:* events', !all.some(([, s]) => /EventsOn\(['"]download:/.test(s)));
   ok('cover light stopped on teardown', /return \(\) => \{[^}]*stopArtworkTheme\(\)/.test(src.app));
-  ok('gateway dot uses theme colours', !/#[0-9a-f]{3,6}/i.test(src.dot) && /var\(--positive\)/.test(src.dot) && /var\(--caution\)/.test(src.dot));
-  ok('gateway guard below the timer period', /last < 29_000/.test(src.dot) && /setInterval\(ask, 30_000\)/.test(src.dot));
   ok('a step change focuses the new heading', /shownStep !== step\) void tick\(\)\.then\(\(\) => document\.getElementById\('fr-step'\)\?\.focus\(\)\)/.test(src.start) && (src.start.match(/id="fr-step" class="t-20" tabindex="-1"/g) || []).length === 2);
   ok('an all-skipped job reads already in library', /job\.counts\.done === 0 && job\.counts\.skipped > 0 \? t\('downloads\.job\.in_library'\)/.test(src.group));
   return c;
@@ -67,14 +64,11 @@ const sab = [
   ['dl', 'const c = queueErrorCopy(e)', 'const c = { text: "x", folder: false }'],
   ['app', 'downloads.start();', ''],
   ['app', "find((j) => j.state === 'running')", 'find(() => false)'],
-  ['dot', "visibilityState !== 'visible' || ", ''],
   ['dl', 'pendingLink.set(null); text = l; preview();', 'pendingLink.set(null);'],
   ['set', 'flashKey ?? where.key', 'where.key'],
   ['main', 'initFont()', ''], // no newline in the anchor: checkouts may be CRLF
   ['app', '{#if paletteOpen && inApp}', '{#if paletteOpen}'],
   ['app', 'offEnd(); stopArtworkTheme();', 'offEnd();'],
-  ['dot', 'var(--positive)', '#3fbf7f'],
-  ['dot', 'last < 29_000', 'last < 30_000'],
   ['start', "shownStep !== step) void tick()", "shownStep !== step && false) void tick()"],
   ['group', "? t('downloads.job.in_library')", "? t('downloads.job.saved')"],
   ['set', 'void load(); return', 'void load(); downloads.start(); return'],

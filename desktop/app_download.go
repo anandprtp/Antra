@@ -20,6 +20,7 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/job"
 	"github.com/anandprtp/Antra/desktop/internal/library"
 	"github.com/anandprtp/Antra/desktop/internal/lyrics"
+	"github.com/anandprtp/Antra/desktop/internal/match"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 	"github.com/anandprtp/Antra/desktop/internal/naming"
 	"github.com/anandprtp/Antra/desktop/internal/postcmd"
@@ -366,6 +367,26 @@ func (a *App) jobConfigFor(st Settings) (job.Config, string) {
 	cfg.Enrich = func(ctx context.Context, t *meta.Track) bool { // Deezer first, then iTunes, as the old enricher
 		d := dz.FillAlbumFacts(ctx, t)
 		return meta.FillFromITunes(ctx, nil, t) || d
+	}
+	if st.SaveArtistImage {
+		var mu sync.Mutex
+		seen := map[string]string{} // one lookup per artist per job, misses included
+		cfg.ArtistPicture = func(ctx context.Context, name string) string {
+			key := strings.ToLower(name)
+			mu.Lock()
+			u, ok := seen[key]
+			mu.Unlock()
+			if ok {
+				return u
+			}
+			u, err := meta.DeezerArtistPicture(ctx, cfg.HTTP, name, match.SameName)
+			if err == nil || ctx.Err() == nil {
+				mu.Lock()
+				seen[key] = u
+				mu.Unlock()
+			}
+			return u
+		}
 	}
 	return cfg, ff
 }

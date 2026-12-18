@@ -12,7 +12,7 @@
   import LogPanel from '../../components/downloads/LogPanel.svelte';
   import SummaryDialog from '../../components/downloads/SummaryDialog.svelte';
   import { downloads, unseen } from './store';
-  import { banner, finished, linkErrorCopy, artistPaste, createPace, createRates, nextSummary, pruneUnseen, deleteOutcome, queueErrorCopy } from '../../lib/downloads';
+  import { banner, finished, linkErrorCopy, artistPaste, createPace, createRates, nextSummary, afterClose, deleteOutcome, queueErrorCopy } from '../../lib/downloads';
   import { pickLibrary, previewLinks, pickPlaylistFile, cancelPreview, onPreviewProgress, downloadSelection, type PreviewResult, type ReleaseView } from '../../lib/account';
   import { stopPreview } from '../../lib/player.svelte';
   import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans } from '../../lib/api';
@@ -136,9 +136,9 @@
     if (last) opened = last.id; else toast(t('downloads.palette_nothing'));
   }
   function closeSummary() {
-    const id = summaryJob?.id;
+    const id = summaryJob?.id, wasOpened = !!opened;
     opened = '';
-    unseen.update((l) => pruneUnseen(l.filter((x) => x !== id), $queue.jobs));
+    unseen.update((l) => afterClose(l, id, wasOpened, $queue.jobs));
   }
 </script>
 
