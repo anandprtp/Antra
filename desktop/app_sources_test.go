@@ -13,9 +13,9 @@ func TestSourceModeNormalize(t *testing.T) {
 		order []string
 	}{
 		{`{}`, "auto", []string{}},
-		{`{"source_mode":"custom","source_order":["Amazon","tidal","amazon","qobuz","netease_flac"]}`, "custom", []string{"amazon", "tidal"}},
+		{`{"source_mode":"custom","source_order":["Amazon","tidal","amazon","qobuz","netease_flac"]}`, "custom", []string{"amazon", "tidal", "qobuz"}},
 		{`{"source_mode":"custom","source_order":[]}`, "auto", []string{}},                // empty chain guard
-		{`{"source_mode":"custom","source_order":["qobuz"]}`, "auto", []string{}},         // nothing known left
+		{`{"source_mode":"custom","source_order":["soulseek"]}`, "auto", []string{}},      // nothing known left
 		{`{"source_mode":"weird","source_order":["deezer"]}`, "auto", []string{"deezer"}}, // the order is kept for later
 		{`{"source_mode":"custom","source_order":"deezer"}`, "auto", []string{}},          // wrong type
 	}
@@ -40,10 +40,10 @@ func TestCustomOrderOnlyInCustomMode(t *testing.T) {
 	if !reflect.DeepEqual(s.customOrder(), []string{"tidal"}) {
 		t.Fatal(s.customOrder())
 	}
-	if got := (&App{}).SourcesFor("flac", true); !reflect.DeepEqual(got, []string{"tidal", "amazon", "deezer", "apple", "netease"}) {
+	if got := (&App{}).SourcesFor("flac", true); !reflect.DeepEqual(got, []string{"tidal", "qobuz", "amazon", "deezer", "apple", "netease"}) {
 		t.Fatal(got)
 	}
-	if got := (&App{}).SourcesFor("flac24", false); !reflect.DeepEqual(got, []string{"tidal", "amazon", "apple"}) {
+	if got := (&App{}).SourcesFor("flac24", false); !reflect.DeepEqual(got, []string{"tidal", "qobuz", "amazon", "apple"}) {
 		t.Fatal(got)
 	}
 }

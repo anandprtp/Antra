@@ -231,7 +231,7 @@ func needsFFmpeg(f format.Format, s format.Step) bool {
 
 // gatewayID picks the id a gateway service streams by from the ids answer.
 func gatewayID(service string, ids freelane.IDs) string {
-	return map[string]string{"deezer": ids.Deezer, "tidal": ids.Tidal, "amazon": ids.ASIN, "apple": ids.Apple}[service]
+	return map[string]string{"deezer": ids.Deezer, "tidal": ids.Tidal, "amazon": ids.ASIN, "apple": ids.Apple, "qobuz": ids.Qobuz}[service]
 }
 
 // DownloadTrack walks the format's source ladder until one step gives a file it can place.

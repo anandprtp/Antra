@@ -10,10 +10,11 @@ func TestOrderFrom(t *testing.T) {
 		cfg  map[string]any
 		want []string
 	}{
-		{map[string]any{"download_sources": []any{"amazon", "hifi", "qobuz"}}, []string{"amazon", "tidal"}},
+		{map[string]any{"download_sources": []any{"amazon", "hifi", "qobuz"}}, []string{"amazon", "tidal", "qobuz"}},
 		{map[string]any{"download_sources": []any{"Deezer", "tidal", "anandtidal"}}, []string{"deezer", "tidal"}},
 		{map[string]any{"download_sources": []any{"auto"}}, nil},
-		{map[string]any{"download_sources": []any{"qobuz", "soulseek"}}, nil}, // nothing v3 offers: auto, never an empty chain
+		{map[string]any{"download_sources": []any{"qobuz", "soulseek"}}, []string{"qobuz"}},
+		{map[string]any{"download_sources": []any{"soulseek"}}, nil}, // nothing v3 offers: auto, never an empty chain
 		{map[string]any{"download_sources": []any{}, "download_source": "apple"}, []string{"apple"}},
 		{map[string]any{"download_source": "custom"}, nil},
 		{map[string]any{}, nil},

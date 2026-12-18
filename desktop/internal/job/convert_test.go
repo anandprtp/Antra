@@ -226,8 +226,8 @@ func TestDailyLimitMP3UsesJioSaavn(t *testing.T) {
 	js.body = gen(t, ff, sine, "-c:a", "libmp3lame", "-b:a", "320k", "-f", "mp3")
 	cfg := Config{Format: format.MP3, FFmpeg: ff, Direct: map[string]direct.Source{"jiosaavn": js}}
 	r, err := DownloadTrack(ctx, c, lib, tagged, cfg, nil)
-	if err != nil || r.Source != "jiosaavn" || r.Reasons[0] != "deezer:mp3: daily limit reached" ||
-		r.Reasons[2] != "deezer:lossless: skipped (daily limit)" || fk.Hits["/go/v1/free/ids"] != 0 {
+	if err != nil || r.Source != "jiosaavn" || r.Reasons[0] != "deezer:mp3: daily limit reached" || r.Reasons[1] != "qobuz:mp3: skipped (daily limit)" ||
+		r.Reasons[3] != "deezer:lossless: skipped (daily limit)" || fk.Hits["/go/v1/free/ids"] != 0 {
 		t.Fatalf("%+v %v", r, err)
 	}
 }
@@ -360,7 +360,7 @@ func TestReasonsListEveryStep(t *testing.T) {
 	fk.IDsBody = map[string]any{"tidal": "222"}
 	_, err := DownloadTrack(ctx, c, p, track, cfg16, nil)
 	var ns *NoSourceError
-	want := []string{"deezer:lossless: not available", "tidal:lossless: not available", "amazon:lossless: needs FFmpeg (not found)", "netease: not configured"}
+	want := []string{"deezer:lossless: not available", "tidal:lossless: not available", "amazon:lossless: needs FFmpeg (not found)", "qobuz:lossless: not available", "netease: not configured"}
 	if !errors.As(err, &ns) || strings.Join(ns.Reasons, "|") != strings.Join(want, "|") {
 		t.Fatalf("%v", err)
 	}

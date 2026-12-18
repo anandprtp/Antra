@@ -215,7 +215,7 @@ func TestStreamArgsRefusedBeforeAnyRequest(t *testing.T) {
 	c, fk, _ := activated(t)
 	hits := len(fk.Hits)
 	for _, a := range [][3]string{
-		{"qobuz", "1", ""}, {"deezer", "1", "hires"}, {"deezer", "../x", ""}, {"deezer", "", ""},
+		{"soulseek", "1", ""}, {"qobuz", "1", "aac"}, {"qobuz", "B0X", ""}, {"deezer", "1", "hires"}, {"deezer", "../x", ""}, {"deezer", "", ""},
 		{"amazon", "123", ""}, {"tidal", "1", "mp3"}, {"deezer", "1a", ""},
 	} {
 		if _, err := c.OpenStream(ctx, a[0], a[1], a[2], 0); !errors.Is(err, ErrBadPath) {

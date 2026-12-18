@@ -57,10 +57,10 @@ for (const a of ALIASES) ok(`alias ${a} is still in the Go source`, naming.inclu
 const fmt = read(path.join(D, 'internal/format/format.go')).match(/const \(([\s\S]*?)\)/)[1];
 allowed.format = [...fmt.matchAll(/Format = "([^"]+)"/g)].map((m) => m[1]);
 allowed.disabled_tags = [...read(path.join(D, 'internal/tag/tag.go')).match(/var Toggles = \[\]string\{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-// source_order offers exactly Go's format.Sources, in its order (Qobuz is not a v3 source)
+// source_order offers exactly Go's format.Sources, in its order
 const goSources = [...read(path.join(D, 'internal/format/format.go')).match(/var Sources = \[\]string\{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 const so = rows.find((r) => r.key === 'source_order');
-ok('source_order values are format.Sources in order', so && JSON.stringify(so.values) === JSON.stringify(goSources) && !goSources.includes('qobuz'), { row: so && so.values, go: goSources });
+ok('source_order values are format.Sources in order', so && JSON.stringify(so.values) === JSON.stringify(goSources), { row: so && so.values, go: goSources });
 ok('found the choice lists', Object.keys(allowed).length >= 16, Object.keys(allowed));
 for (const [key, vals] of Object.entries(allowed)) {
   const r = goRows.find((x) => x.key === key);

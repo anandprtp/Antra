@@ -33,7 +33,7 @@ func (e *BadRangeError) Error() string        { return fmt.Sprintf("%v (size %d)
 func (e *BadRangeError) Is(target error) bool { return target == ErrBadRange }
 
 // IDs are the per-source ids of one track; empty means the source does not have it.
-type IDs struct{ Deezer, Tidal, ASIN, Apple string }
+type IDs struct{ Deezer, Tidal, ASIN, Apple, Qobuz string }
 
 // qualities and id shapes the free gateway accepts per service (go_free.FREE_MIRRORS, _ID_RE).
 var (
@@ -42,6 +42,7 @@ var (
 		"tidal":  {"", "lossless", "hires", "aac"},
 		"amazon": {"", "hires", "lossless", "opus"},
 		"apple":  {"", "lossless", "aac"},
+		"qobuz":  {"", "hires", "lossless", "mp3"},
 	}
 	numID  = regexp.MustCompile(`^[0-9]{1,20}$`)
 	asinID = regexp.MustCompile(`^[A-Z0-9]{10}$`)
@@ -82,7 +83,7 @@ func (c *Client) IDs(ctx context.Context, t meta.Track, withApple bool) (IDs, er
 		return IDs{}, statusErr(resp)
 	}
 	defer resp.Body.Close()
-	var v struct{ Deezer, Tidal, ASIN, Apple *string }
+	var v struct{ Deezer, Tidal, ASIN, Apple, Qobuz *string }
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&v); err != nil {
 		return IDs{}, err
 	}
@@ -92,7 +93,7 @@ func (c *Client) IDs(ctx context.Context, t meta.Track, withApple bool) (IDs, er
 		}
 		return *p
 	}
-	return IDs{s(v.Deezer), s(v.Tidal), s(v.ASIN), s(v.Apple)}, nil
+	return IDs{s(v.Deezer), s(v.Tidal), s(v.ASIN), s(v.Apple), s(v.Qobuz)}, nil
 }
 
 // Lyrics asks the gateway for Apple/Deezer lyrics. A track without a valid ISRC gets empty

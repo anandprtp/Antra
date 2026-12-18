@@ -24,9 +24,9 @@ func TestALACLadders(t *testing.T) {
 		o    Options
 		want []string
 	}{
-		{ALAC24, Options{}, []string{"apple:lossless", "tidal:hires", "amazon:hires"}},
-		{ALAC24, Options{Allow16: true}, []string{"apple:lossless", "tidal:hires", "amazon:hires", "deezer:lossless", "tidal:lossless", "amazon:lossless", "netease:"}},
-		{ALAC16, Options{}, []string{"apple:lossless", "deezer:lossless", "tidal:lossless", "amazon:lossless", "netease:"}},
+		{ALAC24, Options{}, []string{"apple:lossless", "tidal:hires", "amazon:hires", "qobuz:hires"}},
+		{ALAC24, Options{Allow16: true}, []string{"apple:lossless", "tidal:hires", "amazon:hires", "qobuz:hires", "deezer:lossless", "tidal:lossless", "amazon:lossless", "qobuz:lossless", "netease:"}},
+		{ALAC16, Options{}, []string{"apple:lossless", "deezer:lossless", "tidal:lossless", "amazon:lossless", "qobuz:lossless", "netease:"}},
 	}
 	for _, c := range cases {
 		if got := labels(Ladder(c.f, c.o)); !reflect.DeepEqual(got, c.want) {
@@ -34,7 +34,7 @@ func TestALACLadders(t *testing.T) {
 		}
 	}
 	// a custom order: ALAC at a pinned depth takes what FLAC at that depth takes, Apple included
-	for src, want := range map[string][]string{"apple": {"apple:lossless"}, "tidal": {"tidal:hires"}, "amazon": {"amazon:hires"}, "deezer": {}} {
+	for src, want := range map[string][]string{"apple": {"apple:lossless"}, "tidal": {"tidal:hires"}, "amazon": {"amazon:hires"}, "qobuz": {"qobuz:hires"}, "deezer": {}} {
 		if got := labels(sourceSteps(ALAC24, Options{}, src)); !reflect.DeepEqual(got, want) {
 			t.Errorf("alac24 %s: got %v want %v", src, got, want)
 		}

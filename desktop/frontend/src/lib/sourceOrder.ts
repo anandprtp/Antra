@@ -2,8 +2,8 @@
 // Custom (only the chosen sources, first tried first). Go keeps the rules (app_sources.go normalizeSources, format.Custom);
 // this is the list editing. Pure: no window.go.
 
-/** Go's format.Sources, in the order Settings lists them. Qobuz is not a v3 download source. */
-export const CUSTOM_SOURCES = ['tidal', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'];
+/** Go's format.Sources, in the order Settings lists them. */
+export const CUSTOM_SOURCES = ['tidal', 'qobuz', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'];
 
 /** Only known sources, once each, in order (what Go keeps). */
 export function cleanOrder(order: unknown): string[] {

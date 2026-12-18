@@ -411,7 +411,7 @@ func TestDisabledSourcesSkipsTidal(t *testing.T) {
 func TestAllSourcesDisabledNote(t *testing.T) {
 	c, _, p := setup(t)
 	cfg := cfg16
-	cfg.DisabledSources = []string{"deezer", "tidal", "amazon", "netease"}
+	cfg.DisabledSources = []string{"deezer", "tidal", "amazon", "qobuz", "netease"}
 	_, err := DownloadTrack(ctx, c, p, track, cfg, nil)
 	var ns *NoSourceError
 	if !errors.As(err, &ns) || len(ns.Reasons) != 1 || !strings.Contains(ns.Reasons[0], "turned off") {

@@ -5,7 +5,7 @@ const md5 = (p) => crypto.createHash('md5').update(fs.readFileSync(p)).digest('h
 const SO = 'src/lib/sourceOrder.ts', D = 'src/lib/downloads.ts', C = 'src/components/settings/SourceOrder.svelte';
 const SS = 'src/views/Settings/SourcesSync.svelte', TR = 'src/components/downloads/TrackRows.svelte', T = 'test_sourceorder.cjs';
 const SAB = [
-  [SO, "'tidal', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'];", "'tidal', 'amazon', 'qobuz', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'];", 'Qobuz offered'],
+  [SO, "'tidal', 'qobuz', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'];", "'tidal', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'];", 'Qobuz dropped'],
   [SO, "if (CUSTOM_SOURCES.includes(id) && !out.includes(id)) out.push(id);", "out.push(id);", 'unknown or repeated sources kept'],
   [SO, "if (i < 0 || j < 0 || j >= o.length) return o;", "if (i < 0) return o;", 'moves past the ends'],
   [SO, "[o[i], o[j]] = [o[j], o[i]];", "", 'move does nothing'],

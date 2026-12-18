@@ -121,8 +121,8 @@ export const CATALOG: SettingRow[] = [
   { key: 'artist_image_template', area: 'tags', label: 'Artist image name', kind: 'text' },
   // Sources & sync (C7 Task 1 keys)
   { key: 'source_mode', area: 'sources', label: 'Download from', kind: 'segmented', values: ['auto', 'custom'], help: 'Auto picks the order for each format. Custom uses only the sources you choose, in your order.' },
-  { key: 'source_order', area: 'sources', label: 'Source priority', kind: 'multiselect', values: ['tidal', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'], help: 'Custom: the sources to try, first tried first.' },
-  { key: 'disabled_sources', area: 'sources', label: 'Sources to skip', kind: 'multiselect', values: ['deezer', 'tidal', 'amazon', 'apple', 'youtube', 'jiosaavn', 'netease', 'netease_flac'], help: 'Tick a source to leave it out of the search for each track.' },
+  { key: 'source_order', area: 'sources', label: 'Source priority', kind: 'multiselect', values: ['tidal', 'qobuz', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'], help: 'Custom: the sources to try, first tried first.' },
+  { key: 'disabled_sources', area: 'sources', label: 'Sources to skip', kind: 'multiselect', values: ['deezer', 'tidal', 'amazon', 'qobuz', 'apple', 'youtube', 'jiosaavn', 'netease', 'netease_flac'], help: 'Tick a source to leave it out of the search for each track.' },
   { key: 'auto_sync_enabled', area: 'sources', label: 'Check tracked playlists', kind: 'switch', help: 'While Antra is open, download what a tracked playlist gained.' },
   { key: 'auto_sync_hour', area: 'sources', label: 'Check at (hour)', kind: 'time', help: '0 to 23.' },
   { key: 'auto_sync_minute', area: 'sources', label: 'Check at (minute)', kind: 'time', help: '0 to 59.' },

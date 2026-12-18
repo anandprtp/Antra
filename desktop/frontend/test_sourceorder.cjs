@@ -22,8 +22,8 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // the list Go keeps
 const goSources = [...fs.readFileSync(path.join(__dirname, '../internal/format/format.go'), 'utf8').match(/var Sources = \[\]string\{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 ok('CUSTOM_SOURCES is Go format.Sources', eq(S.CUSTOM_SOURCES, goSources), { ts: S.CUSTOM_SOURCES, go: goSources });
-ok('no Qobuz', !S.CUSTOM_SOURCES.includes('qobuz'));
-ok('cleanOrder: known, once, in order', eq(S.cleanOrder(['amazon', 'qobuz', 'tidal', 'amazon', 7]), ['amazon', 'tidal']));
+ok('Qobuz offered (free gateway serves it since 2026-12-19)', S.CUSTOM_SOURCES.includes('qobuz'));
+ok('cleanOrder: known, once, in order', eq(S.cleanOrder(['amazon', 'soulseek', 'tidal', 'amazon', 7]), ['amazon', 'tidal']));
 ok('cleanOrder: junk is empty', eq(S.cleanOrder('tidal'), []) && eq(S.cleanOrder(null), []));
 
 // reorder
@@ -38,7 +38,7 @@ ok('moving an unchosen source changes nothing', eq(S.moveSource(o, 'apple', 1), 
 // choose / drop
 ok('add goes last', eq(S.chooseSource(o, 'apple', true), ['amazon', 'tidal', 'deezer', 'apple']));
 ok('add twice is once', eq(S.chooseSource(o, 'tidal', true), o));
-ok('unknown source never added', eq(S.chooseSource(o, 'qobuz', true), o));
+ok('unknown source never added', eq(S.chooseSource(o, 'soulseek', true), o));
 ok('drop', eq(S.chooseSource(o, 'tidal', false), ['amazon', 'deezer']));
 ok('the last source stays', eq(S.chooseSource(['amazon'], 'amazon', false), ['amazon']));
 

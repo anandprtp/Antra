@@ -127,7 +127,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   ok('switching it on removes it', JSON.stringify(M.toggleSource(ALL, ['tidal', 'amazon'], 'tidal', true)) === '["amazon"]');
   ok('the last source cannot go off', JSON.stringify(M.toggleSource(ALL, ['tidal', 'amazon'], 'deezer', false)) === '["tidal","amazon"]');
   const goSrc = [...R('../app_download.go').match(/var ladderSources = \[\]string\{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  ok('every Go ladder source has a label, none extra', goSrc.length === 8 && Object.keys(M.SOURCE_LABELS).sort().join() === goSrc.slice().sort().join(), goSrc);
+  ok('every Go ladder source has a label, none extra', goSrc.length === 9 && Object.keys(M.SOURCE_LABELS).sort().join() === goSrc.slice().sort().join(), goSrc);
   ok('the catalog lists exactly the Go ladder sources', /key: 'disabled_sources'[^\n]*values: \[([^\]]*)\]/.exec(R('src/lib/settingsCatalog.ts'))[1].replace(/['\s]/g, '') === goSrc.join(','));
   const ss = R('src/views/Settings/SourcesSync.svelte') + R('src/components/settings/SourceOrder.svelte'), sv = R('src/views/Settings/Settings.svelte');
   ok('Sources & sync renders its own controls (no generic text field)', /cur\.id === 'sources' && prefs\}<SourcesSync/.test(sv) && /type="time"/.test(ss) && /aria-pressed=\{hasDay\(/.test(ss) && /toggleSource\(/.test(ss) && /storefronts\(/.test(ss) && !/<Field/.test(ss));

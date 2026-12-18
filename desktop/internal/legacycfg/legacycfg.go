@@ -101,7 +101,7 @@ var renamed = map[string]string{
 	"download_path": "library", "output_format": "format", "replaygain_enabled": "replaygain", "verify_audio_enabled": "verify_audio",
 }
 
-var freeSources = []string{"deezer", "tidal", "amazon", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
+var freeSources = []string{"deezer", "tidal", "amazon", "qobuz", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
 
 func readJSON(path string, v any) error {
 	f, err := os.Open(path)
@@ -260,7 +260,7 @@ func disabledFrom(cfg map[string]any) []string {
 }
 
 // orderFrom maps v2's chosen download sources (download_sources, else download_source; first =
-// tried first) to a custom source order. "auto", or nothing v3 offers (Qobuz, Soulseek), is nil:
+// tried first) to a custom source order. "auto", or nothing v3 offers (Soulseek), is nil:
 // the import then keeps auto mode rather than an empty chain.
 func orderFrom(cfg map[string]any) []string {
 	var raw []string

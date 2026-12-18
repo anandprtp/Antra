@@ -98,7 +98,7 @@ type Settings struct {
 }
 
 // ladderSources are the ids disabled_sources may name.
-var ladderSources = []string{"deezer", "tidal", "amazon", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
+var ladderSources = []string{"deezer", "tidal", "amazon", "qobuz", "apple", "youtube", "jiosaavn", "netease", "netease_flac"}
 
 func defaultSettings() Settings {
 	d := naming.Defaults()

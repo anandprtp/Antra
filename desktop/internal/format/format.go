@@ -94,6 +94,7 @@ var flac16Steps = []Step{
 	gw("deezer", "lossless"),
 	gw("tidal", "lossless"),
 	gw("amazon", "lossless"),
+	gw("qobuz", "lossless"),
 	direct("netease"),
 }
 
@@ -117,7 +118,7 @@ func ladder(f Format, o Options) []Step {
 	case FLAC16:
 		return append([]Step(nil), flac16Steps...)
 	case FLAC24:
-		steps := []Step{gw("tidal", "hires"), gw("amazon", "hires")}
+		steps := []Step{gw("tidal", "hires"), gw("amazon", "hires"), gw("qobuz", "hires")}
 		if o.Allow16 {
 			steps = append(steps, flac16Steps...)
 		}
@@ -125,7 +126,7 @@ func ladder(f Format, o Options) []Step {
 	case ALAC, ALAC16:
 		return append([]Step{{Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}}, flac16Steps...)
 	case ALAC24: // Apple's ALAC first, then the 24-bit FLAC sources (converted without loss)
-		steps := []Step{{Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}, gw("tidal", "hires"), gw("amazon", "hires")}
+		steps := []Step{{Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}, gw("tidal", "hires"), gw("amazon", "hires"), gw("qobuz", "hires")}
 		if o.Allow16 {
 			steps = append(steps, flac16Steps...)
 		}
@@ -139,10 +140,12 @@ func ladder(f Format, o Options) []Step {
 	case MP3:
 		return []Step{
 			gw("deezer", "mp3"),
+			gw("qobuz", "mp3"),
 			direct("netease"),
 			gw("deezer", "lossless"),
 			gw("tidal", "lossless"),
 			gw("amazon", "lossless"),
+			gw("qobuz", "lossless"),
 			direct("youtube"),
 			direct("jiosaavn"),
 		}
@@ -151,16 +154,18 @@ func ladder(f Format, o Options) []Step {
 	return []Step{
 		gw("tidal", "hires"),
 		gw("amazon", "hires"),
+		gw("qobuz", "hires"),
 		gw("deezer", "lossless"),
 		gw("tidal", "lossless"),
 		gw("amazon", "lossless"),
+		gw("qobuz", "lossless"),
 		direct("netease"),
 	}
 }
 
 // Sources are the services and direct sources a custom source order may name, in the order
-// Settings lists them. Qobuz is not one: the free gateway does not serve it (go_free FREE_MIRRORS).
-var Sources = []string{"tidal", "amazon", "deezer", "apple", "netease", "youtube", "jiosaavn"}
+// Settings lists them.
+var Sources = []string{"tidal", "qobuz", "amazon", "deezer", "apple", "netease", "youtube", "jiosaavn"}
 
 // Offers says which of Sources can give f in a custom order.
 func Offers(f Format, o Options) []string {
@@ -188,8 +193,8 @@ func Custom(f Format, o Options, order []string) (steps []Step, missing []string
 }
 
 // sourceSteps is everything one source can give for f, best first, within what the free gateway
-// serves (deezer lossless|mp3, tidal hires|lossless|aac, amazon hires|lossless|opus, apple
-// lossless|aac). A lossy target from a lossless body is encoded; a lossless one is converted
+// serves (deezer lossless|mp3, tidal hires|lossless|aac, amazon hires|lossless|opus, qobuz
+// hires|lossless|mp3, apple lossless|aac). A lossy target from a lossless body is encoded; a lossless one is converted
 // without loss (FLAC <-> ALAC, 24 -> 16 bit). Lossy bodies are never re-encoded to another codec.
 func sourceSteps(f Format, o Options, src string) []Step {
 	switch f { // ALAC at a pinned depth takes what FLAC at that depth takes
@@ -200,7 +205,7 @@ func sourceSteps(f Format, o Options, src string) []Step {
 	}
 	apple := func(q string) Step { return Step{Kind: Gateway, Service: "apple", Quality: q, NeedsApple: true} }
 	switch src {
-	case "tidal", "amazon":
+	case "tidal", "amazon", "qobuz":
 		hires, cd := gw(src, "hires"), gw(src, "lossless")
 		switch f {
 		case FLAC, ALAC:
@@ -210,7 +215,12 @@ func sourceSteps(f Format, o Options, src string) []Step {
 				return []Step{hires, cd}
 			}
 			return []Step{hires}
-		case FLAC16, MP3:
+		case FLAC16:
+			return []Step{cd}
+		case MP3:
+			if src == "qobuz" { // Qobuz has MP3 320 itself
+				return []Step{gw(src, "mp3"), cd}
+			}
 			return []Step{cd}
 		case AAC:
 			if src == "tidal" {

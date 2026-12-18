@@ -108,3 +108,30 @@ func TestCustomMixedFormatReasons(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// Qobuz alone: the id comes from /ids ("qobuz"), the stream from /stream/qobuz (16-bit here).
+func TestCustomQobuzOnly(t *testing.T) {
+	c, fk, p := setup(t)
+	fk.IDsBody = map[string]any{"deezer": "111", "tidal": "222", "asin": nil, "qobuz": "77469835"}
+	fk.Stream("deezer", "111", flac(5000), "audio/flac")
+	fk.Stream("qobuz", "77469835", flac(5000), "audio/flac")
+	cfg := cfg16
+	cfg.SourceOrder = []string{"qobuz"}
+	r, err := DownloadTrack(ctx, c, p, track, cfg, nil)
+	if err != nil || r.Source != "qobuz" || fk.Hits["/go/v1/free/stream/deezer/111"] != 0 || fk.Hits["/go/v1/free/stream/qobuz/77469835"] == 0 {
+		t.Fatalf("%+v %v %v", r, err, fk.Hits)
+	}
+}
+
+// Auto FLAC 16-bit reaches Qobuz after Deezer, TIDAL and Amazon have nothing.
+func TestAutoReachesQobuz(t *testing.T) {
+	c, fk, p := setup(t)
+	tr := track
+	tr.DeezerID = ""
+	fk.IDsBody = map[string]any{"deezer": nil, "tidal": nil, "asin": nil, "qobuz": "77469835"}
+	fk.Stream("qobuz", "77469835", flac(5000), "audio/flac")
+	r, err := DownloadTrack(ctx, c, p, tr, cfg16, nil)
+	if err != nil || r.Source != "qobuz" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}

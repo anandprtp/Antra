@@ -46,21 +46,23 @@ func TestCustomImpossibleFormat(t *testing.T) {
 }
 
 func TestCustomIgnoresDisabledAndUnknown(t *testing.T) {
-	steps, missing := Custom(MP3, Options{Disabled: map[string]bool{"youtube": true}}, []string{"youtube", "qobuz"})
-	if !reflect.DeepEqual(labels(steps), []string{"youtube:"}) || !reflect.DeepEqual(missing, []string{"qobuz"}) {
+	steps, missing := Custom(MP3, Options{Disabled: map[string]bool{"youtube": true}}, []string{"youtube", "soulseek"})
+	if !reflect.DeepEqual(labels(steps), []string{"youtube:"}) || !reflect.DeepEqual(missing, []string{"soulseek"}) {
 		t.Fatalf("steps %v missing %v", labels(steps), missing)
 	}
 }
 
 // The owner's source matrix (2026-12-19), within what the free gateway serves: Deezer 16-bit and
-// MP3; TIDAL 24/16-bit and AAC; Amazon 24/16-bit and Opus; Apple ALAC (FLAC by lossless
-// conversion) and AAC. Every other target is made from the source's lossless file.
+// MP3; TIDAL 24/16-bit and AAC; Qobuz 24/16-bit and MP3; Amazon 24/16-bit and Opus; Apple ALAC
+// (FLAC by lossless conversion) and AAC. Every other target is made from the source's lossless file.
 func TestSourceMatrix(t *testing.T) {
 	m := map[string]map[Format][]string{
 		"tidal": {FLAC: {"tidal:hires", "tidal:lossless"}, FLAC24: {"tidal:hires"}, FLAC16: {"tidal:lossless"},
 			ALAC: {"tidal:hires", "tidal:lossless"}, AAC: {"tidal:aac", "tidal:lossless"}, Opus: {"tidal:lossless"}, MP3: {"tidal:lossless"}},
 		"amazon": {FLAC: {"amazon:hires", "amazon:lossless"}, FLAC24: {"amazon:hires"}, FLAC16: {"amazon:lossless"},
 			ALAC: {"amazon:hires", "amazon:lossless"}, AAC: {"amazon:lossless"}, Opus: {"amazon:opus", "amazon:lossless"}, MP3: {"amazon:lossless"}},
+		"qobuz": {FLAC: {"qobuz:hires", "qobuz:lossless"}, FLAC24: {"qobuz:hires"}, FLAC16: {"qobuz:lossless"},
+			ALAC: {"qobuz:hires", "qobuz:lossless"}, AAC: {"qobuz:lossless"}, Opus: {"qobuz:lossless"}, MP3: {"qobuz:mp3", "qobuz:lossless"}},
 		"deezer": {FLAC: {"deezer:lossless"}, FLAC24: {}, FLAC16: {"deezer:lossless"}, ALAC: {"deezer:lossless"},
 			AAC: {"deezer:lossless"}, Opus: {"deezer:lossless"}, MP3: {"deezer:mp3", "deezer:lossless"}},
 		"apple": {FLAC: {"apple:lossless"}, FLAC24: {"apple:lossless"}, FLAC16: {"apple:lossless"}, ALAC: {"apple:lossless"},
@@ -89,15 +91,15 @@ func TestSourceMatrix(t *testing.T) {
 	if got := labels(sourceSteps(FLAC24, Options{Allow16: true}, "tidal")); !reflect.DeepEqual(got, []string{"tidal:hires", "tidal:lossless"}) {
 		t.Errorf("flac24+16 tidal: %v", got)
 	}
-	if len(sourceSteps(FLAC, Options{}, "qobuz")) != 0 {
-		t.Fatal("qobuz is not served by the free gateway")
+	if len(sourceSteps(FLAC, Options{}, "soulseek")) != 0 {
+		t.Fatal("an unknown source has steps")
 	}
 }
 
 // Every gateway step asks for a quality the free gateway accepts (freelane freeQualities).
 func TestCustomStepsUseGatewayQualities(t *testing.T) {
 	ok := map[string][]string{"deezer": {"lossless", "mp3"}, "tidal": {"lossless", "hires", "aac"},
-		"amazon": {"hires", "lossless", "opus"}, "apple": {"lossless", "aac"}}
+		"amazon": {"hires", "lossless", "opus"}, "apple": {"lossless", "aac"}, "qobuz": {"hires", "lossless", "mp3"}}
 	for _, f := range []Format{FLAC, FLAC24, FLAC16, ALAC, AAC, Opus, MP3} {
 		for _, src := range Sources {
 			for _, s := range sourceSteps(f, Options{Allow16: true}, src) {
@@ -120,20 +122,15 @@ func contains(l []string, v string) bool {
 
 func TestOffers(t *testing.T) {
 	cases := map[Format][]string{
-		FLAC:   {"tidal", "amazon", "deezer", "apple", "netease"},
-		FLAC24: {"tidal", "amazon", "apple"},
-		ALAC:   {"tidal", "amazon", "deezer", "apple", "netease"},
-		MP3:    {"tidal", "amazon", "deezer", "apple", "netease", "youtube", "jiosaavn"},
-		Opus:   {"tidal", "amazon", "deezer", "apple", "netease", "youtube"},
+		FLAC:   {"tidal", "qobuz", "amazon", "deezer", "apple", "netease"},
+		FLAC24: {"tidal", "qobuz", "amazon", "apple"},
+		ALAC:   {"tidal", "qobuz", "amazon", "deezer", "apple", "netease"},
+		MP3:    {"tidal", "qobuz", "amazon", "deezer", "apple", "netease", "youtube", "jiosaavn"},
+		Opus:   {"tidal", "qobuz", "amazon", "deezer", "apple", "netease", "youtube"},
 	}
 	for f, want := range cases {
 		if got := Offers(f, Options{}); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %v want %v", f, got, want)
-		}
-	}
-	for _, s := range Sources {
-		if s == "qobuz" {
-			t.Fatal("qobuz is not a v3 source")
 		}
 	}
 }

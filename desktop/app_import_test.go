@@ -90,10 +90,10 @@ func TestImportKeyMap(t *testing.T) {
 		"storefront":     s.AppleStorefront == "gb",
 		"auto sync":      s.AutoSyncEnabled && s.AutoSyncHour == 5 && s.AutoSyncMinute == 15 && s.AutoSyncDays == 31,
 		"same name keys": !s.PreferExplicit && s.TitleCasing == "upper" && !s.FetchLyrics,
-		// qobuz is not a free source, so the complement is the free ids that were not enabled
+		// the complement is the free ids that were not enabled
 		"disabled": reflect.DeepEqual(s.DisabledSources, []string{"tidal", "apple", "youtube", "jiosaavn"}),
-		// v2's chosen sources become a custom order: hifi is TIDAL, Qobuz is not a v3 source
-		"source order": s.SourceMode == "custom" && reflect.DeepEqual(s.SourceOrder, []string{"amazon", "tidal"}),
+		// v2's chosen sources become a custom order, in order: hifi is TIDAL
+		"source order": s.SourceMode == "custom" && reflect.DeepEqual(s.SourceOrder, []string{"amazon", "qobuz", "tidal"}),
 		// absent in the old file: keeps the free default
 		"defaults kept": s.SingleTrackFilenameTemplate == d.SingleTrackFilenameTemplate && s.LibraryMode == d.LibraryMode && s.WriteID3v1,
 	}
