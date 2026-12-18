@@ -10,6 +10,8 @@ const RULES = [
   ['mock import', /from\s*['"][^'"]*\/mock\b|import\(\s*['"][^'"]*\/mock\b/],
 ];
 const PATREON = /patreon\.com\//i;
+// the community links (Star on GitHub, Telegram, Discord) live only in lib/links.ts too, like Patreon
+const COMMUNITY = /(?<![\w.-])t\.me\/|discord\.(?:gg|com)\/|github\.com\/anandprtp\/Antra(?![\w-])/i;
 // a storage key literal: any 'antra.' / 'antra-' string, or a literal handed straight to localStorage
 const KEY_LIT = /['"`](antra[.-][\w.-]*)['"`]/g;
 const LS_LIT = /localStorage\.(?:get|set|remove)Item\(\s*['"`]([^'"`]+)['"`]/g;
@@ -32,6 +34,7 @@ for (const f of walk(root)) {
     const at = `${rel}:${i + 1}`;
     for (const [what, re] of RULES) if (re.test(ln)) hits.push(`${at} ${what}`);
     if (PATREON.test(ln) && rel !== 'lib/links.ts') hits.push(`${at} patreon link outside lib/links.ts`);
+    if (COMMUNITY.test(ln) && rel !== 'lib/links.ts') hits.push(`${at} community link outside lib/links.ts`);
     for (const re of [KEY_LIT, LS_LIT]) for (const m of ln.matchAll(re)) {
       const k = m[1];
       if (!k.startsWith('antra.free.')) hits.push(`${at} storage key "${k}" not antra.free.*`);
