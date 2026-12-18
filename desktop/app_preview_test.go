@@ -52,8 +52,48 @@ func TestPreviewUnsupported(t *testing.T) {
 			t.Fatalf("%+v", e)
 		}
 	}
-	if m := res.Errors[2].Message; m != "TIDAL links are not available in the free app yet. Paste the same release from another service." {
+	if m := res.Errors[2].Message; !strings.Contains(m, "not found") { // TIDAL now loads through the gateway; album 1 is not there
 		t.Fatal(m)
+	}
+}
+
+// TIDAL links load through the gateway's /tidal route (no TIDAL token in the free app) and download like any other.
+func TestPreviewTidalThroughGateway(t *testing.T) {
+	r := newRig(t)
+	yes := true
+	r.fk.Lock()
+	r.fk.TidalBody = map[string]any{
+		"album/108024310": map[string]any{"title": "Tidal Album", "artist": "Main", "date": "2019-04-05", "total_tracks": 2,
+			"artwork_url": "https://resources.tidal.com/images/ab/cd/640x640.jpg",
+			"tracks": []any{
+				map[string]any{"id": "1", "title": "One", "artists": []string{"Main", "Guest"}, "album": "Tidal Album",
+					"album_id": "108024310", "album_artist": "Main", "isrc": "USUM72401994", "track_number": 1,
+					"disc_number": 1, "duration_ms": 200000, "explicit": yes, "date": "2019-04-05"},
+				map[string]any{"id": "2", "title": "Two", "artists": []string{"Main"}, "track_number": 2, "duration_ms": 1000}}},
+		"playlist/36ea71a8-445e-41a4-82ab-6628c581535d": map[string]any{"title": "Mix", "tracks": []any{
+			map[string]any{"id": "5", "title": "P", "artists": []string{"X"}, "isrc": "USUM72401995"}}},
+	}
+	r.fk.Unlock()
+	res, err := r.a.PreviewLinks("https://tidal.com/browse/album/108024310\nhttps://listen.tidal.com/playlist/36ea71a8-445e-41a4-82ab-6628c581535d\nhttps://tidal.com/browse/track/77")
+	if err != nil || len(res.Releases) != 2 || len(res.Errors) != 1 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	al, pl := res.Releases[0], res.Releases[1]
+	if al.Service != "tidal" || al.Title != "Tidal Album" || al.Artist != "Main" || len(al.Tracks) != 2 || !al.Tracks[0].HasISRC ||
+		al.Tracks[0].Title != "One" || al.Tracks[0].Artist != "Main, Guest" && al.Tracks[0].Artist != "Main" {
+		t.Fatalf("album %+v", al)
+	}
+	if pl.Title != "Mix" || len(pl.Tracks) != 1 {
+		t.Fatalf("playlist %+v", pl)
+	}
+	if !strings.Contains(res.Errors[0].Message, "not found") {
+		t.Fatalf("missing track: %q", res.Errors[0].Message)
+	}
+	r.fk.Lock()
+	calls := r.fk.Calls["/go/v1/free/tidal/album/108024310"]
+	r.fk.Unlock()
+	if calls != 1 {
+		t.Fatalf("signed gateway calls %d", calls)
 	}
 }
 

@@ -199,3 +199,31 @@ func (c *Client) OpenStream(ctx context.Context, service, id, quality string, fr
 	}
 	return st, nil
 }
+
+var tidalMetaID = map[string]*regexp.Regexp{
+	"track":    numID,
+	"album":    numID,
+	"playlist": regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`),
+}
+
+// TidalMeta fetches a TIDAL track, album or playlist through the gateway (the free app has no TIDAL
+// token of its own). It returns the gateway's JSON; meta.TidalLane parses it. A 404 reads "not found".
+func (c *Client) TidalMeta(ctx context.Context, kind, id string) ([]byte, error) {
+	re := tidalMetaID[kind]
+	if re == nil || !re.MatchString(id) {
+		return nil, fmt.Errorf("free lane: bad TIDAL %s id", kind)
+	}
+	resp, err := c.Do(ctx, "GET", "/go/v1/free/tidal/"+kind+"/"+id, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		resp.Body.Close()
+		return nil, errors.New("tidal: not found on TIDAL")
+	}
+	if resp.StatusCode != 200 {
+		return nil, statusErr(resp)
+	}
+	defer resp.Body.Close()
+	return io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+}

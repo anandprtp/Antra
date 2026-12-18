@@ -65,6 +65,7 @@ type Server struct {
 	BreakAfter  int               // close the next stream connection after N body bytes (once)
 	IgnoreRange bool              // answer 200 with the whole body to a Range request
 	NotFound    map[string]bool   // service -> 404
+	TidalBody   map[string]any    // "<kind>/<id>" -> answer of /tidal/<kind>/<id> (missing = 404)
 
 	devices map[string]*device
 	tokens  map[string]token
@@ -318,6 +319,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(w, 200, s.LyricsBody)
+	case strings.HasPrefix(path, "/go/v1/free/tidal/"):
+		b, ok := s.TidalBody[strings.TrimPrefix(path, "/go/v1/free/tidal/")]
+		if !ok {
+			errReply(w, 404, "not_found", 0)
+			return
+		}
+		reply(w, 200, b)
 	case strings.HasPrefix(path, "/go/v1/free/stream/"):
 		s.stream(w, r, strings.TrimPrefix(path, "/go/v1/free/stream/"), release)
 	default:
