@@ -6,11 +6,14 @@ const D = 'src/lib/downloads.ts', A = 'src/lib/applog.ts', X = 'src/lib/sfx.ts',
 const ST = 'src/views/Downloads/store.ts', TS = 'test_downloads_store.cjs';
 const T = 'test_downloads.cjs', TA = 'test_applog.cjs', TN = 'test_nohtml.cjs';
 const SAB = [
+  [T, 'src/views/Downloads/Downloads.svelte', "!opened && $paletteShown ? null : nextSummary", "nextSummary", 'summary opens over the palette'],
+  [T, D, "sources: j.sources && typeof j.sources === 'object' ? j.sources : {},", "sources: {},", 'job sources dropped'],
+  [T, 'src/components/downloads/Group.svelte', '{#if src}<p class="t-12 src num">{src}</p>{/if}', '', 'card hides the per-service line'],
   [T, D, "j.state === 'running' || (j.state === 'queued' && !s.paused)", "j.state === 'running' || j.state === 'queued'", 'a paused queue polls at 500 ms'],
   [T, D, '(working(s) ? POLL_ACTIVE_MS : POLL_IDLE_MS)', 'POLL_ACTIVE_MS', 'idle queue polls at 500 ms'],
   [T, D, 'export const POLL_IDLE_MS = 5000;', 'export const POLL_IDLE_MS = 1000;', 'idle poll too fast'],
   [T, D, "kind && (FAIL_KINDS as readonly string[]).includes(kind)", 'kind', 'unknown kinds read as copy keys'],
-  [T, D, "if (r.state === 'failed') return failCopy(r.kind);", "if (r.state === 'failed') return r.err;", 'raw error shown on a failed row'],
+  [T, D, "return why.length ? why.join(' · ') : failCopy(r.kind); }", "return r.err; }", 'raw error shown on a failed row'],
   [T, D, "Object.hasOwn(SOURCE_NAME, r.source) ? SOURCE_NAME[r.source] : ''", 'r.source', 'raw source names shown'],
   [T, D, "case 'restored': return { reason: 'restored', text: t('downloads.banner.restored'), action: 'resume', warn: false };", '', 'restored reads as a plain pause'],
   [T, D, "return { reason: 'unreadable', text: t('downloads.banner.unreadable'), warn: true };", "return { reason: 'unreadable', text: t('downloads.banner.unreadable'), action: 'resume', warn: true };", 'unreadable offers resume'],

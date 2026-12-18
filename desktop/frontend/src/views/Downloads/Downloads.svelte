@@ -17,7 +17,7 @@
   import { stopPreview } from '../../lib/player.svelte';
   import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans } from '../../lib/api';
   import { toast } from '../../lib/toast';
-  import { pendingLink, pendingCmd } from '../../lib/palette';
+  import { pendingLink, pendingCmd, paletteShown } from '../../lib/palette';
   import { go } from '../../lib/route';
   import { t } from '../../lib/i18n';
 
@@ -128,7 +128,8 @@
 
   // ── summary: opens by itself for a job that just ended, or from the job's Summary button ──
   let opened = $state('');
-  const summaryJob = $derived(nextSummary($queue.jobs, opened, $unseen));
+  // a summary that opens by itself waits while the palette is up (it would cover it and take its typing)
+  const summaryJob = $derived(!opened && $paletteShown ? null : nextSummary($queue.jobs, opened, $unseen));
   function runCmd(c: 'open-log' | 'export') {
     if (c === 'open-log') { logOpen = true; return; }
     const last = [...$queue.jobs].reverse().find((j) => j.summary); // export lives in the newest summary

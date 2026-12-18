@@ -219,6 +219,54 @@ func (l *Library) WriteManifest(name string, paths []string) error {
 	}
 	var b strings.Builder
 	b.WriteString("#EXTM3U\n")
+	for _, rel := range l.manifestLines(paths) {
+		b.WriteString(rel + "\n")
+	}
+	return fsutil.WriteAtomic(l.manifestPath(name), []byte(b.String()))
+}
+
+// AppendManifest adds paths missing from an existing <root>/<name>.m3u, at the end (an auto-sync
+// run downloads only what the playlist gained, GH #103). No .m3u yet: nothing to extend.
+func (l *Library) AppendManifest(name string, paths []string) error {
+	if !l.org || strings.TrimSpace(name) == "" {
+		return errors.New("library: no playlist name")
+	}
+	m := l.manifestPath(name)
+	old, err := os.ReadFile(fsutil.Long(m))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	txt := strings.ReplaceAll(string(old), "\r\n", "\n")
+	have := map[string]bool{}
+	for _, ln := range strings.Split(txt, "\n") {
+		have[ln] = true
+	}
+	var add strings.Builder
+	for _, rel := range l.manifestLines(paths) {
+		if !have[rel] {
+			have[rel] = true
+			add.WriteString(rel + "\n")
+		}
+	}
+	if add.Len() == 0 {
+		return nil
+	}
+	if txt != "" && !strings.HasSuffix(txt, "\n") {
+		txt += "\n"
+	}
+	return fsutil.WriteAtomic(m, []byte(txt+add.String()))
+}
+
+func (l *Library) manifestPath(name string) string {
+	return filepath.Join(l.root, naming.SanitizeSegment(name, l.o.Naming.IllegalCharacterReplacement, 80)+".m3u")
+}
+
+// manifestLines turns paths into root-relative, forward-slash lines; paths outside the library are skipped.
+func (l *Library) manifestLines(paths []string) []string {
+	var out []string
 	for _, p := range paths {
 		if p == "" {
 			continue
@@ -227,8 +275,7 @@ func (l *Library) WriteManifest(name string, paths []string) error {
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			continue // outside the library: not ours to list
 		}
-		b.WriteString(filepath.ToSlash(rel) + "\n")
+		out = append(out, filepath.ToSlash(rel))
 	}
-	m := filepath.Join(l.root, naming.SanitizeSegment(name, l.o.Naming.IllegalCharacterReplacement, 80)+".m3u")
-	return fsutil.WriteAtomic(m, []byte(b.String()))
+	return out
 }

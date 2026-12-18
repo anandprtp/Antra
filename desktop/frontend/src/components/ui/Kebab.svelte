@@ -81,6 +81,7 @@
   .it { width: 100%; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: 8px; text-align: left; color: var(--ink); }
   .it:hover:not(:disabled), .it:focus-visible { background: var(--hover); outline: none; }
   :global(:root:not([data-theme='light'])) .it:hover:not(:disabled), :global(:root:not([data-theme='light'])) .it:focus-visible { background: #383838; }
+  :global(:root[data-palette]) .it:hover:not(:disabled), :global(:root[data-palette]) .it:focus-visible { background: color-mix(in oklab, var(--raised), var(--ink) 10%); }
   .it:disabled { color: var(--ink-3); cursor: default; }
   .l { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .back { color: var(--ink-2); }

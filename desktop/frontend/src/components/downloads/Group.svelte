@@ -6,7 +6,7 @@
   import Kebab, { type MenuItem } from '../ui/Kebab.svelte';
   import Develop from './Develop.svelte';
   import TrackRows from './TrackRows.svelte';
-  import { jobCounts, jobProgress, finished, etaText, EXPORT_FORMATS, type Job } from '../../lib/downloads';
+  import { jobCounts, jobProgress, finished, etaText, sourcesLine, EXPORT_FORMATS, type Job } from '../../lib/downloads';
   import { lightFor, localLight } from '../../lib/light';
   import { t } from '../../lib/i18n';
 
@@ -23,6 +23,7 @@
   let anchor = $state<HTMLElement | null>(null);
   const compact = $derived(job.state === 'queued' && c.saved === 0);
   const art = $derived(job.art.startsWith('https://') ? job.art : '');
+  const src = $derived(sourcesLine(job.sources)); // "Amazon Music 2 · Deezer 1": what served the saved tracks
 
   const line = $derived.by(() => {
     if (job.state === 'stopped') return t('downloads.job.stopped');
@@ -55,6 +56,7 @@
       <h3 class="t-22" id="g-{job.id}" title={job.name}><bdi>{job.name}</bdi></h3>
       {#if !compact}<p class="count num" aria-hidden="true"><span class="n">{c.saved}</span><span class="of t-16"> / {c.total}</span></p>{/if}
       <p class="t-14 line" class:bad={over && c.failed > 0} class:live={!!c.running && !paused}><bdi>{line}</bdi></p>
+      {#if src}<p class="t-12 src num">{src}</p>{/if}
       <div class="acts">
         {#if job.rows.length}<button class="btn quiet tog" aria-expanded={open} aria-controls="r-{job.id}" onclick={() => (open = !open)}>
           {open ? t('downloads.job.hide') : t('downloads.job.show', { count: c.total })}<Icon name="chevron-down" size={16} class={open ? 'up' : ''} />
@@ -88,6 +90,7 @@
   .line { margin-top: 10px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .line.live::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--light); margin-right: 8px; vertical-align: 2px; }
   .line.bad { color: var(--negative); }
+  .src { margin-top: 4px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .acts { display: flex; align-items: center; gap: 2px; margin: 6px 0 -6px -10px; flex-wrap: wrap; }
   .tog :global(.icon) { transition: transform var(--t-2, 200ms) var(--ease-out, ease); }
   .tog :global(.up) { transform: rotate(180deg); }

@@ -74,6 +74,7 @@ func editMP3(path string, v1 bool, edit func(t *id3v2.Tag)) error {
 		}
 		toV23(t)
 		edit(t)
+		specUserFrames(t)
 		if _, err := t.WriteTo(w); err != nil {
 			return err
 		}
@@ -160,7 +161,7 @@ func setID3Date(t *id3v2.Tag, d string, yearOnly bool) {
 func setTXXX(t *id3v2.Tag, desc, val string) {
 	delTXXX(t, map[string]bool{strings.ToUpper(desc): true})
 	if val != "" {
-		t.AddUserDefinedTextFrame(id3v2.UserDefinedTextFrame{Encoding: u16, Description: desc, Value: val})
+		t.AddFrame("TXXX", id3v2.UnknownFrame{Body: txxxBody(desc, val)})
 	}
 }
 
@@ -171,8 +172,66 @@ func delTXXX(t *id3v2.Tag, upper map[string]bool) {
 		if u, ok := fr.(id3v2.UserDefinedTextFrame); ok && upper[strings.ToUpper(u.Description)] {
 			continue
 		}
+		if u, ok := fr.(id3v2.UnknownFrame); ok && upper[strings.ToUpper(bodyDesc(u.Body))] {
+			continue
+		}
 		t.AddFrame("TXXX", fr)
 	}
+}
+
+// id3v2 v2.1.4 appends a stray 0 byte to big-endian UTF-16 text that does not end in 0, which in
+// TXXX and USLT lands between the description and the value: every other reader then sees junk at
+// the start of the value (QA: "\ufe00\xffGBDUW0000059"). These two frames are written by hand.
+
+// txxxBody: UTF-16 with BOM, description, terminator, value.
+func txxxBody(desc, val string) []byte {
+	b := append([]byte{1}, utf16BOM(desc)...)
+	v := utf16BOM(val)
+	return append(b, v[:len(v)-2]...)
+}
+
+// specUserFrames re-writes every TXXX and USLT the library would write (kept from the file or added
+// elsewhere) in the correct layout, so re-tagging also heals files written before the fix.
+func specUserFrames(t *id3v2.Tag) {
+	tx := t.GetFrames("TXXX")
+	t.DeleteFrames("TXXX")
+	for _, fr := range tx {
+		if u, ok := fr.(id3v2.UserDefinedTextFrame); ok {
+			fr = id3v2.UnknownFrame{Body: txxxBody(u.Description, u.Value)}
+		}
+		t.AddFrame("TXXX", fr)
+	}
+	ly := t.GetFrames("USLT")
+	t.DeleteFrames("USLT")
+	for _, fr := range ly {
+		if u, ok := fr.(id3v2.UnsynchronisedLyricsFrame); ok {
+			fr = id3v2.UnknownFrame{Body: usltBody(u.Lyrics)}
+		}
+		t.AddFrame("USLT", fr)
+	}
+}
+
+// usltBody: UTF-16 with BOM, "eng", empty description, lyrics.
+func usltBody(text string) []byte {
+	b := append([]byte{1, 'e', 'n', 'g'}, utf16BOM("")...)
+	v := utf16BOM(text)
+	return append(b, v[:len(v)-2]...)
+}
+
+// bodyDesc reads the description of a TXXX body written by txxxBody.
+func bodyDesc(b []byte) string {
+	if len(b) < 3 || b[0] != 1 {
+		return ""
+	}
+	var u []uint16
+	for i := 3; i+1 < len(b); i += 2 {
+		c := uint16(b[i]) | uint16(b[i+1])<<8
+		if c == 0 {
+			break
+		}
+		u = append(u, c)
+	}
+	return string(utf16.Decode(u))
 }
 
 func getTXXX(t *id3v2.Tag, desc string) string {
@@ -226,7 +285,7 @@ func writeMP3(path string, f Fields, o Options) error {
 		plain, synced := lyricTexts(f, o)
 		if plain != "" {
 			t.DeleteFrames("USLT")
-			t.AddUnsynchronisedLyricsFrame(id3v2.UnsynchronisedLyricsFrame{Encoding: u16, Language: "eng", Lyrics: plain})
+			t.AddFrame("USLT", id3v2.UnknownFrame{Body: usltBody(plain)})
 		}
 		if lines := lrcToSYLT(synced); len(lines) > 0 {
 			t.DeleteFrames("SYLT")

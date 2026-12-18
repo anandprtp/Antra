@@ -27,6 +27,10 @@ const CASES = [
   ['the sync days turned into text', sub("key: 'auto_sync_days', area: 'sources', label: 'Check on', kind: 'days'", "key: 'auto_sync_days', area: 'sources', label: 'Check on', kind: 'text'"), go],
   ['a sync row moved out of Sources & sync', sub("key: 'auto_sync_enabled', area: 'sources'", "key: 'auto_sync_enabled', area: 'download'"), go],
   ['the storefront row goes missing', sub(/\n  \{ key: 'apple_storefront'[^\n]*/.exec(cat)[0], ''), go],
+  ['the download-from choice loses Custom', sub("kind: 'segmented', values: ['auto', 'custom']", "kind: 'segmented', values: ['auto', 'any']"), go],
+  ['the source priority drops Qobuz', sub("values: ['tidal', 'qobuz', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn']", "values: ['tidal', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn']"), go],
+  ['the source priority out of Go order', sub("values: ['tidal', 'qobuz', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn']", "values: ['qobuz', 'tidal', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn']"), go],
+  ['the source priority row goes missing', sub(/\n  \{ key: 'source_order'[^\n]*/.exec(cat)[0], ''), go],
   ['a new Go field without a row', cat, goSub('PostCommandTimeout   int    `json:"post_command_timeout"`', 'PostCommandTimeout   int    `json:"post_command_timeout"`\n\tNewThing bool `json:"new_thing"`')],
 ];
 let fail = 0;

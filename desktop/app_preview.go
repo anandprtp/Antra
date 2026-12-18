@@ -64,9 +64,19 @@ func (a *App) loaderFor(s links.Service) meta.Loader {
 		a.loaders = map[links.Service]meta.Loader{
 			links.Deezer: meta.Deezer{}, links.Spotify: &meta.Spotify{}, links.Apple: &meta.Apple{},
 			links.Qobuz: meta.Qobuz{}, links.Amazon: meta.Amazon{}, links.SoundCloud: meta.SoundCloud{}, links.YouTubeMusic: meta.YTMusic{},
+			links.Tidal: meta.TidalLane{Fetch: a.tidalMeta}, // through the gateway: no TIDAL token in the free app (C4 ruling)
 		}
 	}
 	return a.loaders[s]
+}
+
+// tidalMeta is the TIDAL loader's fetch: the signed-in free lane's /go/v1/free/tidal route.
+func (a *App) tidalMeta(ctx context.Context, kind, id string) ([]byte, error) {
+	acc, err := a.acct()
+	if err != nil {
+		return nil, err
+	}
+	return acc.lane.TidalMeta(ctx, kind, id)
 }
 
 // loaderForLink picks the loader by kind first: artist links belong to Search (C7-R15),
@@ -164,9 +174,6 @@ func (a *App) loadLink(ctx context.Context, l links.Link, b *enrich.Budget, prog
 			return meta.Release{}, errors.New(l.Note)
 		}
 		return meta.Release{}, errors.New("this link is not supported")
-	}
-	if l.Service == links.Tidal { // no public token in the free app (C4 ruling)
-		return meta.Release{}, errors.New("TIDAL links are not available in the free app yet. Paste the same release from another service.")
 	}
 	if l.Kind == links.Show || l.Kind == links.Episode { // podcasts (Task 7): own loader, no ISRC enrich
 		return podcast.Load(ctx, l, podcastDepsFor(a))

@@ -10,6 +10,7 @@ func TestLadders(t *testing.T) {
 		gw("deezer", "lossless"),
 		gw("tidal", "lossless"),
 		gw("amazon", "lossless"),
+		gw("qobuz", "lossless"),
 		{Kind: Direct, Service: "netease"},
 	}
 	cases := []struct {
@@ -19,9 +20,11 @@ func TestLadders(t *testing.T) {
 		{FLAC, []Step{
 			gw("tidal", "hires"),
 			gw("amazon", "hires"),
+			gw("qobuz", "hires"),
 			gw("deezer", "lossless"),
 			gw("tidal", "lossless"),
 			gw("amazon", "lossless"),
+			gw("qobuz", "lossless"),
 			{Kind: Direct, Service: "netease"},
 		}},
 		{FLAC16, flac16},
@@ -33,10 +36,12 @@ func TestLadders(t *testing.T) {
 		{Opus, append(append([]Step{gw("amazon", "opus")}, flac16...), Step{Kind: Direct, Service: "youtube"})},
 		{MP3, []Step{
 			gw("deezer", "mp3"),
+			gw("qobuz", "mp3"),
 			{Kind: Direct, Service: "netease"},
 			gw("deezer", "lossless"),
 			gw("tidal", "lossless"),
 			gw("amazon", "lossless"),
+			gw("qobuz", "lossless"),
 			{Kind: Direct, Service: "youtube"},
 			{Kind: Direct, Service: "jiosaavn"},
 		}},
@@ -50,9 +55,9 @@ func TestLadders(t *testing.T) {
 }
 
 func TestFLAC24Ladder(t *testing.T) {
-	hires := []Step{gw("tidal", "hires"), gw("amazon", "hires")}
+	hires := []Step{gw("tidal", "hires"), gw("amazon", "hires"), gw("qobuz", "hires")}
 	if got := Ladder(FLAC24, Options{Allow16: false}); !reflect.DeepEqual(got, hires) {
-		t.Errorf("flac24 without Allow16 = %+v, want the two hires steps", got)
+		t.Errorf("flac24 without Allow16 = %+v, want the three hires steps", got)
 	}
 	want := append(append([]Step{}, hires...), Ladder(FLAC16, Options{})...)
 	if got := Ladder(FLAC24, Options{Allow16: true}); !reflect.DeepEqual(got, want) {
@@ -125,7 +130,7 @@ func TestDisabledSources(t *testing.T) {
 			t.Errorf("%s: empty set changed the ladder", f)
 		}
 	}
-	all := map[string]bool{"deezer": true, "tidal": true, "amazon": true, "apple": true, "netease": true, "youtube": true, "jiosaavn": true}
+	all := map[string]bool{"deezer": true, "tidal": true, "amazon": true, "apple": true, "netease": true, "youtube": true, "jiosaavn": true, "qobuz": true}
 	if got := Ladder(MP3, Options{Disabled: all}); len(got) != 0 {
 		t.Errorf("everything disabled: %+v", got)
 	}

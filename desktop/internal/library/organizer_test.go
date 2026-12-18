@@ -410,6 +410,23 @@ func TestLibraryModePlaylist(t *testing.T) {
 	if string(b) != "#EXTM3U\nA/2004 - Alb/03 - Song.flac\n" {
 		t.Fatalf("m3u %q", b)
 	}
+	// GH #103: an auto-sync run appends what the playlist gained, keeps the rest, adds nothing twice
+	tk2 := trk("New", "B", "Alb2", "USABC0000002", 1)
+	tk2.PlaylistName, tk2.PlaylistPosition, tk2.Kind = "Mix", 6, "playlist"
+	final2, _, _ := download(t, l, tk2)
+	if err := l.AppendManifest("Mix", []string{final2, final}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(filepath.Join(root, "Mix.m3u"))
+	if got, want := string(b), "#EXTM3U\nA/2004 - Alb/03 - Song.flac\n"+strings.TrimPrefix(filepath.ToSlash(final2), filepath.ToSlash(root)+"/")+"\n"; got != want {
+		t.Fatalf("appended m3u %q, want %q", got, want)
+	}
+	if err := l.AppendManifest("Nope", []string{final2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "Nope.m3u")); !os.IsNotExist(err) {
+		t.Fatalf("append created a manifest that never existed: %v", err)
+	}
 }
 
 func TestStateCompatPython(t *testing.T) {

@@ -5,14 +5,14 @@ import { writable, get } from 'svelte/store';
 import { t } from './i18n';
 
 export type RowState = 'queued' | 'running' | 'done' | 'skipped' | 'failed';
-export interface Row { id: string; title: string; artist: string; state: RowState; kind: string; err: string; notes: string[] | null;
+export interface Row { id: string; title: string; artist: string; state: RowState; kind: string; err: string; notes: string[] | null; tried?: string[] | null;
   done: number; total: number; quality: string; source: string; file: string }
 export interface Counts { done: number; skipped: number; failed: number; total: number }
 export interface Summary { Done: number; Skipped: number; Failed: number; DailyLimit: number; Cancelled: boolean; SignedOut: boolean;
   Reset?: string | null; Notes: string[] | null; Orphans: string[] | null; Pruned: string[] | null }
 export type JobState = 'queued' | 'running' | 'done' | 'stopped';
 export interface Job { id: string; name: string; art: string; kind: string; state: JobState; counts: Counts; rows: Row[]; more_rows: number;
-  summary: Summary | null; orphan_set: string }
+  summary: Summary | null; orphan_set: string; sources: Record<string, number> }
 export interface Snapshot { paused: boolean; reason: string; reset_at: string | null; jobs: Job[] }
 
 export const POLL_ACTIVE_MS = 500;
@@ -32,6 +32,7 @@ export function snapshotOf(s: any): Snapshot {
       id: j.id, name: String(j.name ?? ''), art: String(j.art ?? ''), kind: String(j.kind ?? ''), state: j.state, more_rows: num(j.more_rows),
       counts: { done: num(j.counts?.done), skipped: num(j.counts?.skipped), failed: num(j.counts?.failed), total: num(j.counts?.total) },
       rows: arr<any>(j.rows), summary: j.summary && typeof j.summary === 'object' ? j.summary : null, orphan_set: String(j.orphan_set ?? ''),
+      sources: j.sources && typeof j.sources === 'object' ? j.sources : {},
     })),
   };
 }
@@ -69,12 +70,45 @@ export function rowState(r: Row, jobState = ''): string {
 }
 
 export const SOURCE_NAME: Record<string, string> = { deezer: 'Deezer', tidal: 'TIDAL', amazon: 'Amazon Music', qobuz: 'Qobuz', apple: 'Apple Music',
-  youtube: 'YouTube Music', jiosaavn: 'JioSaavn', netease: 'NetEase', spotify: 'Spotify', soundcloud: 'SoundCloud' };
+  youtube: 'YouTube Music', jiosaavn: 'JioSaavn', netease: 'NetEase', netease_flac: 'NetEase', spotify: 'Spotify', soundcloud: 'SoundCloud', podcast: 'Podcast feed' };
 /** A service id as a name, or '' for an unknown id (never shown raw). */
 export const serviceName = (id: string): string => (Object.hasOwn(SOURCE_NAME, id) ? SOURCE_NAME[id] : '');
-/** The row's second line: why it failed (kind copy only), or the artist plus what served it and any after-save notes. */
+/** "Deezer 7 · TIDAL 2": the service that served each saved track, largest first. Old ids like tidal_mirror fold in. */
+export function sourcesLine(src: Record<string, number> | null | undefined): string {
+  const m = new Map<string, number>();
+  for (const [id, c] of Object.entries(src || {})) {
+    if (!(typeof c === 'number' && c > 0)) continue;
+    const base = id.replace(/_mirror$/, '');
+    const name = serviceName(base) || id;
+    m.set(name, (m.get(name) || 0) + c);
+  }
+  return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v}`).join(' · ');
+}
+// Go's per-source answers ("amazon:lossless: not available") as copy keys; the raw text itself is never shown.
+const WHY_RULES: [RegExp, string][] = [
+  [/^not available$/, 'not_available'], [/^format not offered$/, 'format'], [/^no ISRC$/, 'no_isrc'], [/^no match$/, 'no_match'],
+  [/FFmpeg/, 'needs_ffmpeg'], [/daily limit/, 'daily_limit'], [/temporarily unavailable|timed out|rate limited/, 'busy'],
+  [/wrong song/, 'wrong_song'], [/preview or cut-off/, 'preview'], [/only 16-bit|bit depth/, 'quality'],
+  [/refused|unreadable|not audio/, 'bad_file'],
+];
+/** "Amazon Music: not available for this track", one line per source (a source's steps that answered alike once).
+ *  An unknown service is left out; an unknown answer reads as the generic "didn't work". */
+export function triedCopy(tried: string[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const line of arr<string>(tried)) {
+    const m = /^([a-z_]+)(?::[a-z0-9_]*)?: (.*)$/.exec(String(line));
+    const source = m ? serviceName(m[1]) : '';
+    if (!m || !source) continue;
+    const hit = WHY_RULES.find(([re]) => re.test(m[2]));
+    const s = t(`downloads.why.${hit ? hit[1] : 'failed'}`, { source });
+    if (!out.includes(s)) out.push(s);
+  }
+  return out;
+}
+/** The row's second line: why it failed (what each source answered when that is known, else the kind's copy), or the
+ *  artist plus what served it and any after-save notes. */
 export function rowSub(r: Row): string {
-  if (r.state === 'failed') return failCopy(r.kind);
+  if (r.state === 'failed') { const why = r.kind === 'no_source' ? triedCopy(r.tried) : []; return why.length ? why.join(' · ') : failCopy(r.kind); }
   const parts = [r.artist];
   if (r.state === 'done') parts.push(r.quality, Object.hasOwn(SOURCE_NAME, r.source) ? SOURCE_NAME[r.source] : '');
   const s = parts.filter(Boolean).join(' · ');

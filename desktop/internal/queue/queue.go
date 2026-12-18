@@ -64,18 +64,19 @@ type Counts struct {
 }
 
 type JobView struct {
-	ID        string       `json:"id"`
-	Name      string       `json:"name"`
-	Art       string       `json:"art"`
-	Kind      string       `json:"kind"` // track, album, playlist, podcast, ...
-	Link      string       `json:"link"`
-	Origin    string       `json:"origin"` // "" (the user) or e.g. "autosync"
-	State     string       `json:"state"`
-	Counts    Counts       `json:"counts"`
-	Rows      []RowView    `json:"rows"`
-	MoreRows  int          `json:"more_rows"`
-	Summary   *job.Summary `json:"summary"`
-	OrphanSet string       `json:"orphan_set"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Art       string         `json:"art"`
+	Kind      string         `json:"kind"` // track, album, playlist, podcast, ...
+	Link      string         `json:"link"`
+	Origin    string         `json:"origin"` // "" (the user) or e.g. "autosync"
+	State     string         `json:"state"`
+	Counts    Counts         `json:"counts"`
+	Rows      []RowView      `json:"rows"`
+	MoreRows  int            `json:"more_rows"`
+	Sources   map[string]int `json:"sources"` // saved rows per source, all rows (not only the ones sent)
+	Summary   *job.Summary   `json:"summary"`
+	OrphanSet string         `json:"orphan_set"`
 }
 
 type RowView struct {
@@ -86,6 +87,7 @@ type RowView struct {
 	Kind    string   `json:"kind"`
 	Err     string   `json:"err"`
 	Notes   []string `json:"notes"`
+	Tried   []string `json:"tried"` // a failed row: "<service>[:<quality>]: <why>" per source tried
 	Done    int64    `json:"done"`
 	Total   int64    `json:"total"`
 	Quality string   `json:"quality"`
@@ -99,9 +101,11 @@ type row struct {
 	Kind    string     `json:"kind,omitempty"`
 	Err     string     `json:"err,omitempty"`
 	Notes   []string   `json:"notes,omitempty"`
+	Tried   []string   `json:"tried,omitempty"`
 	Quality string     `json:"quality,omitempty"`
 	Source  string     `json:"source,omitempty"`
 	Path    string     `json:"path,omitempty"`
+	Part    string     `json:"part,omitempty"` // a cancelled row's kept .part: deleted when the row is dismissed or cleared
 	done    int64      // byte progress: not a state change, never saved
 	total   int64
 }
@@ -142,7 +146,7 @@ type NewJob struct {
 type Finished struct {
 	JobID, Name, Art, Kind, Link, Origin string
 	Sources                              map[string]int // row Source -> count
-	FirstErr                             string         // the first failed row's error, in release order
+	FirstErr                             string         // the first failed row's failure kind (its error text when it has none), in release order
 	Summary                              job.Summary
 }
 
@@ -428,11 +432,16 @@ func (q *Queue) loop() {
 		fin := Finished{JobID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, Link: j.Link, Origin: j.Origin,
 			Sources: map[string]int{}, Summary: sum}
 		for _, r := range j.Rows {
-			if r.Source != "" {
+			if r.Source != "" && r.State == "done" { // a cancelled or failed row saved nothing from its source
 				fin.Sources[r.Source]++
 			}
 			if r.State == "failed" && fin.FirstErr == "" {
-				fin.FirstErr = r.Err
+				// the failure KIND ("no_source"), which History turns into a sentence; its raw text
+				// would only ever show as "Something went wrong" (BUG-AMZ-MSG-1)
+				fin.FirstErr = r.Kind
+				if fin.FirstErr == "" {
+					fin.FirstErr = r.Err
+				}
 			}
 		}
 		q.mu.Unlock()
@@ -459,13 +468,13 @@ func (q *Queue) event(j *jobRec, e job.RowEvent) {
 		changed := st != r.State
 		r.State, r.done, r.total = st, e.Done, e.Total
 		if e.Kind != "" || st == "failed" {
-			r.Kind, r.Err = e.Kind, e.Err
+			r.Kind, r.Err, r.Tried = e.Kind, e.Err, e.Tried
 		}
 		if len(e.Notes) > 0 {
 			r.Notes = e.Notes
 		}
 		if e.Result != nil {
-			r.Quality, r.Source, r.Path = e.Result.Format, e.Result.Source, e.Result.Path
+			r.Quality, r.Source, r.Path, r.Part = e.Result.Format, e.Result.Source, e.Result.Path, e.Result.Part
 			changed = true
 		}
 		if changed { // byte progress is not saved
@@ -481,12 +490,15 @@ func (q *Queue) Snapshot() Snapshot {
 	defer q.mu.Unlock()
 	s := Snapshot{Paused: q.f.Paused, Reason: q.f.Reason, ResetAt: q.f.ResetAt, Jobs: []JobView{}}
 	for _, j := range q.f.Jobs {
-		v := JobView{ID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, Link: j.Link, Origin: j.Origin, State: j.State, Summary: j.Summary, OrphanSet: j.OrphanSet, Rows: []RowView{}}
+		v := JobView{ID: j.ID, Name: j.Name, Art: j.Art, Kind: j.Kind, Link: j.Link, Origin: j.Origin, State: j.State, Summary: j.Summary, OrphanSet: j.OrphanSet, Rows: []RowView{}, Sources: map[string]int{}}
 		v.Counts.Total = len(j.Rows)
 		for i, r := range j.Rows {
 			switch r.State {
 			case "done":
 				v.Counts.Done++
+				if r.Source != "" {
+					v.Sources[r.Source]++
+				}
 			case "skipped":
 				v.Counts.Skipped++
 			case "failed":
@@ -497,7 +509,7 @@ func (q *Queue) Snapshot() Snapshot {
 				continue
 			}
 			v.Rows = append(v.Rows, RowView{ID: rowKey(j, r), Title: r.Track.Title, Artist: r.Track.Artist, State: r.State,
-				Kind: r.Kind, Err: r.Err, Notes: r.Notes, Done: r.done, Total: r.total, Quality: r.Quality, Source: r.Source,
+				Kind: r.Kind, Err: r.Err, Notes: r.Notes, Tried: r.Tried, Done: r.done, Total: r.total, Quality: r.Quality, Source: r.Source,
 				File: base(r.Path)})
 		}
 		s.Jobs = append(s.Jobs, v)
@@ -594,6 +606,12 @@ func (q *Queue) ClearFinished() {
 	for _, j := range q.f.Jobs {
 		if j.State == "queued" || j.State == "running" {
 			keep = append(keep, j)
+			continue
+		}
+		for _, r := range j.Rows { // a cleared job is never resumed: its kept parts go too
+			if r.State != "done" && r.Part != "" {
+				job.RemovePart(r.Part)
+			}
 		}
 	}
 	q.f.Jobs = keep
@@ -607,6 +625,9 @@ func (q *Queue) Dismiss(rowID string) error {
 	j, i := q.findLocked(rowID)
 	if j == nil || j.Rows[i].State != "failed" {
 		return errors.New("that row is not a failed download")
+	}
+	if p := j.Rows[i].Part; p != "" {
+		job.RemovePart(p)
 	}
 	j.Rows = append(j.Rows[:i], j.Rows[i+1:]...)
 	j.Lost = true

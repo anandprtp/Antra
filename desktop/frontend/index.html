@@ -6,6 +6,15 @@
     <title>Antra</title>
     <!-- Preload only the Latin subset (Latin-ext loads on demand via unicode-range). -->
     <link rel="preload" href="/fonts/Geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- The saved theme before the first paint (lib/theme.ts applies it again, and owns the logic): no dark flash. -->
+    <script>
+      try {
+        var p = localStorage.getItem('antra.free.theme'), s = localStorage.getItem('antra.free.theme.scheme'), d = document.documentElement;
+        if (p === 'light') d.dataset.theme = 'light';
+        else if (p === 'system') d.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        else if (p && /^[a-z]+$/.test(p) && p !== 'dark' && (s === 'light' || s === 'dark')) { d.dataset.theme = s; d.dataset.palette = p; }
+      } catch (e) { /* no storage: dark */ }
+    </script>
   </head>
   <body>
     <div id="app"></div>

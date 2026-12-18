@@ -112,6 +112,13 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   // snapshot normalising: nulls become arrays, junk becomes empty
   const sn = D.snapshotOf({ paused: true, reason: 'user', jobs: [{ id: 'a', rows: null, counts: null }] });
   ok('snapshot normalised', sn.paused && sn.jobs[0].rows.length === 0 && sn.jobs[0].counts.total === 0);
+  const sj = D.snapshotOf({ jobs: [{ id: 'a', sources: { amazon: 2, deezer_mirror: 1, tidal: 0 } }, { id: 'b' }] }).jobs;
+  ok('job sources kept and named', sj[0].sources.amazon === 2 && D.sourcesLine(sj[0].sources) === 'Amazon Music 2 · Deezer 1' && D.sourcesLine(sj[1].sources) === '');
+  const grp = fs.readFileSync(path.join(__dirname, 'src/components/downloads/Group.svelte'), 'utf8');
+  const sd = fs.readFileSync(path.join(__dirname, 'src/components/downloads/SummaryDialog.svelte'), 'utf8');
+  ok('card and summary show the per-service line', /sourcesLine\(job\.sources\)/.test(grp) && /\{#if src\}/.test(grp) && /sourcesLine\(job\?\.sources\)/.test(sd) && /downloads\.summary\.sources/.test(sd));
+  const dlv0 = fs.readFileSync(path.join(__dirname, 'src/views/Downloads/Downloads.svelte'), 'utf8');
+  ok('auto summary waits while the palette is up', /!opened && \$paletteShown \? null : nextSummary/.test(dlv0) && /paletteShown\.set\(paletteOpen && inApp\)/.test(fs.readFileSync(path.join(__dirname, 'src/App.svelte'), 'utf8')));
   ok('junk snapshot', D.snapshotOf(null).jobs.length === 0 && D.snapshotOf({ jobs: 'x' }).jobs.length === 0);
 
   // job-end watcher: only jobs seen unfinished count, once

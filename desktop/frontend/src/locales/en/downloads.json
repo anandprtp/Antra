@@ -116,6 +116,20 @@
     "too_large": "This episode is larger than 2 GB, too big to save.",
     "unknown": "Something went wrong."
   },
+  "why": {
+    "not_available": "{source}: not available for this track",
+    "format": "{source}: does not offer the format you chose",
+    "no_isrc": "{source}: cannot be matched (the track has no ISRC)",
+    "no_match": "{source}: no matching track",
+    "needs_ffmpeg": "{source}: needs FFmpeg",
+    "daily_limit": "{source}: today's free limit is reached",
+    "busy": "{source}: busy, try again later",
+    "wrong_song": "{source}: sent a different song",
+    "preview": "{source}: only had a preview",
+    "quality": "{source}: only had a lower quality",
+    "bad_file": "{source}: sent a file that could not be used",
+    "failed": "{source}: did not work"
+  },
   "eta": {
     "minute": "Under a minute left",
     "min": "About {n} min left",
@@ -132,6 +146,7 @@
     "saved": "Saved",
     "skipped": "Already in your library",
     "failed": "Couldn't be saved",
+    "sources": "Downloaded from {list}",
     "daily_one": "{count} track hit today's free limit.",
     "daily_other": "{count} tracks hit today's free limit.",
     "reset": "The limit resets at {time} (your local time).",

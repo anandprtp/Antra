@@ -121,6 +121,7 @@ func newRig(t *testing.T) *rig {
 			return meta.Release{Service: links.Spotify, Kind: l.Kind, Title: "Sp " + l.ID, Tracks: []meta.Track{tr("S", "111")}}, nil
 		}),
 		links.Qobuz: fakeLoader(func(links.Link) (meta.Release, error) { return meta.Release{}, errors.New("qobuz: down") }),
+		links.Tidal: meta.TidalLane{Fetch: r.a.tidalMeta}, // the real loader, against the fake gateway
 	}
 	for _, id := range []string{"111", "112", "113"} {
 		fk.Stream("deezer", id, flacBody(), "audio/flac")

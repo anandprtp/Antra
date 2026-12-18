@@ -68,6 +68,7 @@ type Library interface {
 	Orphans(name string, keep []string) []string
 	Prune(paths []string) error
 	WriteManifest(name string, paths []string) error
+	AppendManifest(name string, paths []string) error
 	Leftovers(name string) []string
 }
 
@@ -77,20 +78,37 @@ type Config struct {
 	PreferExplicit, Strict, Allow16 bool
 	FFmpeg                          string
 	DisabledSources                 []string // gateway and direct sources the user turned off (C7-R13)
+	SourceOrder                     []string // custom mode: only these sources, in this order; empty = the format's ladder
 	Direct                          map[string]direct.Source
 	Files                           Files
-	Lyrics                          *lyrics.Fetcher // nil = no lyrics lookups
+	Lyrics                          *lyrics.Fetcher                         // nil = no lyrics lookups
 	Enrich                          func(context.Context, *meta.Track) bool // fills missing album facts; nil = none
-	HTTP                            *http.Client    // covers and fingerprint previews; nil = meta.Client()
-	Root                            string          // library root, for the post command
-	Complete                        bool            // the run covers the whole release (playlist prune/renumber)
-	Prior                           []Prior         // rows of this release saved by an earlier run (resume, retry)
-	PriorFailed                     int             // rows of this release that failed in an earlier run
-	NoAutoPrune                     bool            // the job lost rows (Dismiss): orphans are only reported
+	HTTP                            *http.Client                            // covers and fingerprint previews; nil = meta.Client()
+	Root                            string                                  // library root, for the post command
+	Complete                        bool                                    // the run covers the whole release (playlist prune/renumber)
+	Prior                           []Prior                                 // rows of this release saved by an earlier run (resume, retry)
+	PriorFailed                     int                                     // rows of this release that failed in an earlier run
+	NoAutoPrune                     bool                                    // the job lost rows (Dismiss): orphans are only reported
 	memo                            *memo
 }
 
 const allOffNote = "every source for this format is turned off in Settings"
+
+// formatNote is the reason for a chosen source that has no step for the format.
+const formatNote = "format not offered"
+
+// chain is the steps to try and, in custom mode, a reason for each chosen source that cannot
+// give the format. Custom mode never adds a source the user did not choose.
+func (c Config) chain() (steps []format.Step, reasons []string) {
+	if len(c.SourceOrder) == 0 {
+		return format.Ladder(c.Format, c.ladderOptions()), nil
+	}
+	steps, missing := format.Custom(c.Format, format.Options{Allow16: c.Allow16}, c.SourceOrder)
+	for _, m := range missing {
+		reasons = append(reasons, m+": "+formatNote)
+	}
+	return steps, reasons
+}
 
 func (c Config) ladderOptions() format.Options {
 	o := format.Options{Allow16: c.Allow16}
@@ -120,6 +138,7 @@ type Result struct {
 	Reasons      []string // short, user-facing, one per step: "<service>[:<quality>]: <why>"
 	Notes        []string // what went wrong after saving (tags, cover, lyrics, ReplayGain, post command)
 	Debug        []string // raw errors
+	Part         string   // a failed track's partial download, kept so a retry resumes it; "" = none
 
 	loud *loudness.Measure // for album gain
 	gain *tag.Gain
@@ -193,6 +212,13 @@ func claim(part, key string) {
 	os.WriteFile(part+".src", []byte(key), 0o600)
 }
 
+// RemovePart deletes a kept partial download and its side files (the queue, when its row is given up).
+func RemovePart(part string) {
+	if strings.HasSuffix(part, ".part") {
+		rmPart(part)
+	}
+}
+
 // rmPart removes a part and everything that hangs off it (marker, conversion output).
 func rmPart(part string) {
 	for _, p := range []string{part, part + ".src", part + ".out", part + ".out.tmp"} {
@@ -213,7 +239,7 @@ func needsFFmpeg(f format.Format, s format.Step) bool {
 
 // gatewayID picks the id a gateway service streams by from the ids answer.
 func gatewayID(service string, ids freelane.IDs) string {
-	return map[string]string{"deezer": ids.Deezer, "tidal": ids.Tidal, "amazon": ids.ASIN, "apple": ids.Apple}[service]
+	return map[string]string{"deezer": ids.Deezer, "tidal": ids.Tidal, "amazon": ids.ASIN, "apple": ids.Apple, "qobuz": ids.Qobuz}[service]
 }
 
 // DownloadTrack walks the format's source ladder until one step gives a file it can place.
@@ -262,19 +288,24 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		if err != nil {
 			if _, serr := os.Stat(part); os.IsNotExist(serr) {
 				p.Tidy(t)
+			} else if serr == nil {
+				res.Part = part // the queue deletes it when the row is dismissed or cleared
 			}
 		}
 	}()
-	steps := format.Ladder(cfg.Format, cfg.ladderOptions())
+	steps, skipped := cfg.chain()
 	if len(steps) == 0 {
-		return Result{}, &NoSourceError{Reasons: []string{allOffNote}}
+		if len(skipped) == 0 {
+			skipped = []string{allOffNote}
+		}
+		return Result{Reasons: skipped}, &NoSourceError{Reasons: skipped}
 	}
 	withApple := false
 	for _, s := range steps {
 		withApple = withApple || s.NeedsApple
 	}
 	validISRC := isrcRe.MatchString(strings.ToUpper(strings.TrimSpace(t.ISRC)))
-	var reasons, debug []string
+	reasons, debug := skipped, []string(nil)
 	var daily *ErrDailyLimit
 	var ids freelane.IDs
 	var idsErr error

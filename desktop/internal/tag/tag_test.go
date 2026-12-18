@@ -500,6 +500,47 @@ func TestJPEGFlattensOnWhite(t *testing.T) {
 	}
 }
 
+// QA (v3-sources): TXXX and USLT values started with junk in every reader but our own, because the
+// id3 library wrote a stray 0 byte after a UTF-16 description. Checked on the raw bytes: after the
+// description's 00 00 terminator the value's BOM must follow at once.
+func TestMP3UserFramesSpecLayout(t *testing.T) {
+	p := copyFixture(t, "t.mp3")
+	if err := Write(p, Fields{Title: "x", ISRC: "GBDUW0000059", UPC: "724384960650", Lyrics: "Work it",
+		Provenance: map[string]string{"ANTRA_SOURCE": "deezer"}}, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	want := map[string]bool{"BARCODE": false, "ANTRA_SOURCE": false}
+	for i := bytes.Index(b, []byte("TXXX")); i >= 0 && i+10 < len(b); {
+		size := int(binary.BigEndian.Uint32(b[i+4 : i+8]))
+		body := b[i+10 : i+10+size]
+		d := bodyDesc(body)
+		end := 3 + 2*len([]rune(d)) // enc + BOM + description units
+		if body[0] != 1 || !bytes.Equal(body[end:end+4], []byte{0, 0, 0xFF, 0xFE}) {
+			t.Fatalf("TXXX %q body % x", d, body)
+		}
+		want[d] = true
+		n := bytes.Index(b[i+10+size:], []byte("TXXX"))
+		if n < 0 {
+			break
+		}
+		i += 10 + size + n
+	}
+	for d, seen := range want {
+		if !seen {
+			t.Fatalf("TXXX %s missing", d)
+		}
+	}
+	u := bytes.Index(b, []byte("USLT"))
+	if u < 0 || !bytes.Equal(b[u+10:u+10+8], []byte{1, 'e', 'n', 'g', 0xFF, 0xFE, 0, 0}) || !bytes.Equal(b[u+18:u+20], []byte{0xFF, 0xFE}) {
+		t.Fatalf("USLT % x", b[u+10:u+24])
+	}
+	g, err := Read(p)
+	if err != nil || g.UPC != "724384960650" || g.Lyrics != "Work it" || g.Provenance["ANTRA_SOURCE"] != "deezer" {
+		t.Fatalf("read back %+v %v", g, err)
+	}
+}
+
 func TestMP3BadHeaderSize(t *testing.T) {
 	p := copyFixture(t, "t.mp3")
 	b, _ := os.ReadFile(p)

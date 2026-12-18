@@ -65,6 +65,7 @@ type Server struct {
 	BreakAfter  int               // close the next stream connection after N body bytes (once)
 	IgnoreRange bool              // answer 200 with the whole body to a Range request
 	NotFound    map[string]bool   // service -> 404
+	TidalBody   map[string]any    // "<kind>/<id>" -> answer of /tidal/<kind>/<id> (missing = 404)
 
 	devices map[string]*device
 	tokens  map[string]token
@@ -98,7 +99,7 @@ func New(t testing.TB) *Server {
 		Force: map[string]*Forced{}, Calls: map[string]int{}, Hits: map[string]int{},
 		devices: map[string]*device{}, tokens: map[string]token{}, streams: map[string]streamBody{},
 		seen: map[string]bool{}, NotFound: map[string]bool{}, LastIDs: map[string]string{}, LastLyrics: map[string]string{},
-		IDsBody: map[string]any{"deezer": nil, "tidal": nil, "asin": nil}}
+		IDsBody: map[string]any{"deezer": nil, "tidal": nil, "asin": nil, "qobuz": nil}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.Close)
 	return s
@@ -318,6 +319,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(w, 200, s.LyricsBody)
+	case strings.HasPrefix(path, "/go/v1/free/tidal/"):
+		b, ok := s.TidalBody[strings.TrimPrefix(path, "/go/v1/free/tidal/")]
+		if !ok {
+			errReply(w, 404, "not_found", 0)
+			return
+		}
+		reply(w, 200, b)
 	case strings.HasPrefix(path, "/go/v1/free/stream/"):
 		s.stream(w, r, strings.TrimPrefix(path, "/go/v1/free/stream/"), release)
 	default:
@@ -420,7 +428,7 @@ var rangeRe = regexp.MustCompile(`^bytes=([0-9]{0,15})-([0-9]{0,15})$`)
 // validStream mirrors go_free.FREE_MIRRORS (qualities) and go_data._ID_RE.
 func validStream(service, id, quality string) bool {
 	qs := map[string][]string{"deezer": {"", "lossless", "mp3"}, "tidal": {"", "lossless", "hires", "aac"},
-		"amazon": {"", "hires", "lossless", "opus"}, "apple": {"", "lossless", "aac"}}[service]
+		"amazon": {"", "hires", "lossless", "opus"}, "apple": {"", "lossless", "aac"}, "qobuz": {"", "hires", "lossless", "mp3"}}[service]
 	ok := false
 	for _, q := range qs {
 		ok = ok || q == quality

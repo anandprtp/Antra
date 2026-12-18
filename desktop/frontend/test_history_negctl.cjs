@@ -4,13 +4,14 @@ const fs = require('fs'), path = require('path'), cp = require('child_process'),
 const md5 = (p) => crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex');
 const H = 'src/lib/history.ts', V = 'src/views/History/History.svelte';
 const T = 'test_history.cjs';
+const D = 'src/lib/downloads.ts'; // sourcesLine lives here (shared with the Downloads cards)
 const SAB = [
   [T, H, "if (n(e.skipped)) out.push(", "if (false) out.push(", 'skipped count dropped'],
   [T, H, "out.push({ text: t('history.failed', { count: n(e.failed) }), bad: true });", "out.push({ text: t('history.failed', { count: n(e.failed) }) });", 'failed not marked'],
   [T, H, "return out.length ? out : [{ text: t('history.nothing') }];", "return out;", 'empty job shows nothing'],
-  [T, H, "const base = id.replace(/_mirror$/, '');", "const base = id;", 'mirror ids not folded'],
-  [T, H, "b[1] - a[1] || a[0].localeCompare(b[0])", "a[0].localeCompare(b[0])", 'sources not largest first'],
-  [T, H, "if (!n(c)) continue;", "", 'zero sources shown'],
+  [T, D, "const base = id.replace(/_mirror$/, '');", "const base = id;", 'mirror ids not folded'],
+  [T, D, "b[1] - a[1] || a[0].localeCompare(b[0])", "a[0].localeCompare(b[0])", 'sources not largest first'],
+  [T, D, "if (!(typeof c === 'number' && c > 0)) continue;", "", 'zero sources shown'],
   [T, H, "? failCopy((e.error || '').trim()) : ''", "? (e.error || '').trim() : ''", 'raw error text shown'],
   [T, 'src/components/history/Entry.svelte', '<span>{err}</span>', '<span title={e.error}>{err}</span>', 'raw error in the tooltip'],
   [T, H, "(e.origin === 'autosync' ? t('history.autosync') : '')", "(e.origin ? t('history.autosync') : '')", 'any origin reads Auto-sync'],

@@ -290,3 +290,15 @@ func TestDeezerQuota(t *testing.T) {
 		t.Fatalf("notes %q do not say the answer is incomplete", a.Notes)
 	}
 }
+
+// Deezer reports every territory: none may show as a bare code (QA: AF, AI, AQ, AS, BQ did).
+func TestEveryTerritoryNamed(t *testing.T) {
+	for _, c := range []string{"AF", "AI", "AQ", "AS", "BQ", "CW", "GL", "RE", "US", "XK"} {
+		if countryNames[c] == "" && isoNames[c] == "" {
+			t.Errorf("%s has no name", c)
+		}
+	}
+	if isoNames["EZ"] != "" || isoNames["UN"] != "" {
+		t.Error("groupings are not territories")
+	}
+}

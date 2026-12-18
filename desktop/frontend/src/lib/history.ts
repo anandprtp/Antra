@@ -2,7 +2,7 @@
 // Re-queue opens the entry's link in Preview (openLink), it never downloads blindly; Clear asks first.
 import { writable, get } from 'svelte/store';
 import { t } from './i18n';
-import { failCopy, serviceName } from './downloads';
+import { failCopy, sourcesLine } from './downloads';
 
 export { get };
 /** One entry as Go sends it (internal/history Entry + id). */
@@ -23,16 +23,7 @@ export function countParts(e: Entry): { text: string; bad?: boolean }[] {
 }
 
 /** "Deezer 7 · TIDAL 2": the service that served each saved track, largest first. Old ids like tidal_mirror fold in. */
-export function sourceLine(e: Entry): string {
-  const m = new Map<string, number>();
-  for (const [id, c] of Object.entries(e.sources || {})) {
-    if (!n(c)) continue;
-    const base = id.replace(/_mirror$/, '');
-    const name = serviceName(base) || id;
-    m.set(name, (m.get(name) || 0) + c);
-  }
-  return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v}`).join(' · ');
-}
+export const sourceLine = (e: Entry): string => sourcesLine(e.sources);
 
 /** The first error as copy: a known failure kind gets its sentence, anything else the generic one. Raw upstream text
  *  (paths, hosts, API answers) never reaches the screen (C6 copy rule). */

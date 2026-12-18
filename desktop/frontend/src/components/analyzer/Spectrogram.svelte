@@ -114,7 +114,7 @@
     if (box) ro.observe(box);
     // a theme switch changes the ground and the axis ink
     const mo = new MutationObserver(redraw);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette', 'style'] });
     return () => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(frame); };
   });
 

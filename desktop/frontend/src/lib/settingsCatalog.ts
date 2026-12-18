@@ -57,7 +57,7 @@ export const TOKENS = ['artist', 'album_artist', 'album', 'title', 'track', 'dis
   'main_artists', 'feat_artists', 'all_artists', 'type', 'today'];
 
 const LABELS: Record<string, string> = {
-  flac: 'FLAC (best available)', flac24: 'FLAC 24-bit', flac16: 'FLAC 16-bit', alac: 'ALAC', aac: 'AAC', opus: 'Opus', mp3: 'MP3',
+  flac: 'FLAC (best available)', flac24: 'FLAC 24-bit', flac16: 'FLAC 16-bit', alac: 'ALAC (best available)', alac24: 'ALAC 24-bit', alac16: 'ALAC 16-bit', aac: 'AAC', opus: 'Opus', mp3: 'MP3',
   smart_dedup: 'Smart dedupe', full_albums: 'Full albums',
   skip: 'Skip it', overwrite: 'Overwrite', append_counter: 'Keep both', tag_only: 'Update tags only',
   album: 'Album folder', file: 'Just the file',
@@ -78,7 +78,7 @@ const CASING = ['nothing', 'lower', 'upper', 'start', 'sentence'];
 
 export const CATALOG: SettingRow[] = [
   // Download
-  { key: 'format', area: 'download', label: 'Format', kind: 'select', values: ['flac', 'flac24', 'flac16', 'alac', 'aac', 'opus', 'mp3'], help: 'What each track is saved as.' },
+  { key: 'format', area: 'download', label: 'Format', kind: 'select', values: ['flac', 'flac24', 'flac16', 'alac', 'alac24', 'alac16', 'aac', 'opus', 'mp3'], help: 'What each track is saved as.' },
   { key: 'allow_16bit_fallback', area: 'download', label: 'Allow 16-bit', kind: 'switch', help: 'When 24-bit is asked for but only 16-bit exists, keep the 16-bit copy.' },
   { key: 'prefer_explicit', area: 'download', label: 'Prefer explicit versions', kind: 'switch', help: 'Pick the explicit version when both exist.' },
   { key: 'strict_matching', area: 'download', label: 'Strict matching', kind: 'switch', help: 'Skip a track rather than take a close match.' },
@@ -120,7 +120,9 @@ export const CATALOG: SettingRow[] = [
   { key: 'save_artist_image', area: 'tags', label: 'Save an artist image', kind: 'switch' },
   { key: 'artist_image_template', area: 'tags', label: 'Artist image name', kind: 'text' },
   // Sources & sync (C7 Task 1 keys)
-  { key: 'disabled_sources', area: 'sources', label: 'Sources to skip', kind: 'multiselect', values: ['deezer', 'tidal', 'amazon', 'apple', 'youtube', 'jiosaavn', 'netease', 'netease_flac'], help: 'Tick a source to leave it out of the search for each track.' },
+  { key: 'source_mode', area: 'sources', label: 'Download from', kind: 'segmented', values: ['auto', 'custom'], help: 'Auto picks the order for each format. Custom uses only the sources you choose, in your order.' },
+  { key: 'source_order', area: 'sources', label: 'Source priority', kind: 'multiselect', values: ['tidal', 'qobuz', 'amazon', 'deezer', 'apple', 'netease', 'youtube', 'jiosaavn'], help: 'Custom: the sources to try, first tried first.' },
+  { key: 'disabled_sources', area: 'sources', label: 'Sources to skip', kind: 'multiselect', values: ['deezer', 'tidal', 'amazon', 'qobuz', 'apple', 'youtube', 'jiosaavn', 'netease', 'netease_flac'], help: 'Tick a source to leave it out of the search for each track.' },
   { key: 'auto_sync_enabled', area: 'sources', label: 'Check tracked playlists', kind: 'switch', help: 'While Antra is open, download what a tracked playlist gained.' },
   { key: 'auto_sync_hour', area: 'sources', label: 'Check at (hour)', kind: 'time', help: '0 to 23.' },
   { key: 'auto_sync_minute', area: 'sources', label: 'Check at (minute)', kind: 'time', help: '0 to 59.' },
@@ -141,7 +143,7 @@ export const CATALOG: SettingRow[] = [
   { key: 'post_command_mode', area: 'after', label: 'When', kind: 'segmented', values: ['track', 'batch'] },
   { key: 'post_command_timeout', area: 'after', label: 'Time limit', kind: 'number', help: 'Seconds, 1 to 600.' },
   // Appearance: app-only (localStorage), rendered by Task 8's Appearance component
-  { key: 'theme', area: 'appearance', label: 'Theme', kind: 'app' },
+  { key: 'theme', area: 'appearance', label: 'Theme', kind: 'app', help: 'Dark, Light, System or a colour theme: Oat & Plum, Cobalt Paper, Bordeaux, Teal & Coral, Forest, Midnight, Aubergine.' },
   { key: 'custom_colours', area: 'appearance', label: 'Custom colours', kind: 'app' },
   { key: 'artwork_theme', area: 'appearance', label: 'Artwork theme', kind: 'app' },
   { key: 'font', area: 'appearance', label: 'Font', kind: 'app' },

@@ -4,10 +4,13 @@ import { writable } from 'svelte/store';
 import { AREAS, type SettingRow } from './settingsCatalog';
 import type { RName } from './route';
 import { FONTS } from './fonts';
+import { THEMES, type ThemePref } from './theme';
 
 /** Hand-over to the Downloads view: "Preview this link" writes the link here and goes to the download route; the view
  *  reads it, previews it and sets it back to null. */
 export const pendingLink = writable<string | null>(null);
+/** The palette is on screen: views hold dialogs that would open over it and eat its typing. */
+export const paletteShown = writable(false);
 /** Hand-over to the Settings view: a "jump" command writes the catalog key here; the view scrolls to it, flashes it and
  *  sets it back to null. */
 export const flashSetting = writable<string | null>(null);
@@ -107,7 +110,7 @@ export const target = (sel: number, n: number): number => (n <= 0 ? -1 : sel >= 
 /* ── the command list ────────────────────────────────────────────────────────────────────────────────────────────── */
 export interface Acts {
   go: (name: RName, id?: string) => void;
-  setTheme: (id: 'dark' | 'light' | 'system') => void;
+  setTheme: (id: ThemePref) => void;
   setFont: (id: string) => void;
   setMotion: (id: 'auto' | 'full' | 'calm' | 'still') => void;
   setArtwork: (on: boolean) => void;
@@ -144,6 +147,7 @@ export function buildCommands(a: Acts, L: (k: string, v?: Record<string, unknown
   add('history:clear', 'app', L('palette.clear_history'), () => a.view('clear-history'));
   for (const [id, label] of formats) add('format:' + id, 'format', L('palette.format', { name: label }), () => a.setFormat(id));
   for (const id of ['dark', 'light', 'system'] as const) add('theme:' + id, 'theme', L('palette.theme_' + id), () => a.setTheme(id));
+  for (const th of THEMES) add('theme:' + th.id, 'theme', L('palette.theme_named', { name: th.label }), () => a.setTheme(th.id));
   add('art:on', 'theme', L('palette.artwork_on'), () => a.setArtwork(true));
   add('art:off', 'theme', L('palette.artwork_off'), () => a.setArtwork(false));
   for (const f of FONTS) add('font:' + f.id, 'font', L('palette.font', { name: f.label }), () => a.setFont(f.id));

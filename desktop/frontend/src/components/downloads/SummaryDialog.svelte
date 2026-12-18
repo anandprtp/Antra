@@ -5,7 +5,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import Icon from '../ui/Icon.svelte';
   import Kebab, { type MenuItem } from '../ui/Kebab.svelte';
-  import { summaryLines, EXPORT_FORMATS, type Job } from '../../lib/downloads';
+  import { summaryLines, sourcesLine, EXPORT_FORMATS, type Job } from '../../lib/downloads';
   import { t } from '../../lib/i18n';
 
   let { job, onclose, onexport, ondeleteorphans, ondismissorphans }: {
@@ -20,6 +20,7 @@
   const pending = $derived(job?.orphan_set && !handled.includes(job.orphan_set) ? job.orphan_set : '');
   $effect(() => { open = !!job; });
   const s = $derived(summaryLines(job?.summary ?? null));
+  const src = $derived(sourcesLine(job?.sources));
   const title = $derived(job ? t(job.state === 'stopped' ? 'downloads.summary.title_stopped' : 'downloads.summary.title', { name: job.name }) : '');
   const exportItems = (): MenuItem[] => EXPORT_FORMATS.map((f) => ({ label: t(`downloads.export.${f}`), run: () => job && onexport(job.id, f) }));
   async function orphans(del: boolean) {
@@ -39,6 +40,7 @@
     <div><dt class="t-12 ink-3">{t('downloads.summary.skipped')}</dt><dd class="t-22">{s.counts.skipped}</dd></div>
     <div class:bad={s.counts.failed > 0}><dt class="t-12 ink-3">{t('downloads.summary.failed')}</dt><dd class="t-22">{s.counts.failed}</dd></div>
   </dl>
+  {#if src}<p class="t-14 line num">{t('downloads.summary.sources', { list: src })}</p>{/if}
   {#each s.lines as l (l)}<p class="t-14 line">{l}</p>{/each}
   {#if s.notes.length}
     <h3 class="t-14 sub">{t('downloads.summary.notes')}</h3>
