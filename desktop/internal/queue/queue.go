@@ -103,6 +103,7 @@ type row struct {
 	Quality string     `json:"quality,omitempty"`
 	Source  string     `json:"source,omitempty"`
 	Path    string     `json:"path,omitempty"`
+	Part    string     `json:"part,omitempty"` // a cancelled row's kept .part: deleted when the row is dismissed or cleared
 	done    int64      // byte progress: not a state change, never saved
 	total   int64
 }
@@ -471,7 +472,7 @@ func (q *Queue) event(j *jobRec, e job.RowEvent) {
 			r.Notes = e.Notes
 		}
 		if e.Result != nil {
-			r.Quality, r.Source, r.Path = e.Result.Format, e.Result.Source, e.Result.Path
+			r.Quality, r.Source, r.Path, r.Part = e.Result.Format, e.Result.Source, e.Result.Path, e.Result.Part
 			changed = true
 		}
 		if changed { // byte progress is not saved
@@ -603,6 +604,12 @@ func (q *Queue) ClearFinished() {
 	for _, j := range q.f.Jobs {
 		if j.State == "queued" || j.State == "running" {
 			keep = append(keep, j)
+			continue
+		}
+		for _, r := range j.Rows { // a cleared job is never resumed: its kept parts go too
+			if r.State != "done" && r.Part != "" {
+				job.RemovePart(r.Part)
+			}
 		}
 	}
 	q.f.Jobs = keep
@@ -616,6 +623,9 @@ func (q *Queue) Dismiss(rowID string) error {
 	j, i := q.findLocked(rowID)
 	if j == nil || j.Rows[i].State != "failed" {
 		return errors.New("that row is not a failed download")
+	}
+	if p := j.Rows[i].Part; p != "" {
+		job.RemovePart(p)
 	}
 	j.Rows = append(j.Rows[:i], j.Rows[i+1:]...)
 	j.Lost = true

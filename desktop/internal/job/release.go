@@ -98,7 +98,7 @@ func DownloadRelease(ctx context.Context, c *freelane.Client, p Library, tracks 
 			}
 		case ctx.Err() != nil:
 			s.Cancelled = true
-			ev(RowEvent{RowID: t.RowID, State: "failed", Kind: "cancelled", Err: "cancelled"})
+			ev(RowEvent{RowID: t.RowID, State: "failed", Kind: "cancelled", Err: "cancelled", Result: &Result{Part: res.Part}})
 			return s
 		case errors.Is(err, ErrSignedOut):
 			s.SignedOut = true

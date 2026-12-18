@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -58,4 +59,38 @@ func TestFinishedSourcesAndFirstErr(t *testing.T) {
 		!reflect.DeepEqual(f.Sources, want) || f.FirstErr != "no_source" || f.Summary.Done != 3 || f.Summary.Failed != 2 {
 		t.Fatalf("%+v", f)
 	}
+}
+
+// A cancelled row keeps its .part for a resume; giving the row up (Dismiss, Clear finished) deletes it (QA B29).
+func TestGivenUpPartsDeleted(t *testing.T) {
+	dir := t.TempDir()
+	mk := func(n string) string {
+		p := filepath.Join(dir, n+".flac.part")
+		os.WriteFile(p, []byte("x"), 0o644)
+		os.WriteFile(p+".src", []byte("k"), 0o644)
+		return p
+	}
+	a, b := mk("a"), mk("b")
+	parts := []string{a, b}
+	s := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		for i, tr := range w.Tracks {
+			ev(job.RowEvent{RowID: tr.RowID, State: "failed", Kind: "cancelled", Err: "cancelled", Result: &job.Result{Part: parts[i]}})
+		}
+		return job.Summary{Failed: 2, Cancelled: true}
+	}}
+	q, _ := open(t, s)
+	q.AddJob(NewJob{Name: "P", Kind: "album", Tracks: tracks("p", 2), Complete: true})
+	q.Wait()
+	gone := func(p string) bool { _, e1 := os.Stat(p); _, e2 := os.Stat(p + ".src"); return os.IsNotExist(e1) && os.IsNotExist(e2) }
+	if gone(a) || gone(b) {
+		t.Fatal("a cancelled part was deleted before the row was given up")
+	}
+	if err := q.Dismiss(q.Snapshot().Jobs[0].Rows[0].ID); err != nil || !gone(a) || gone(b) {
+		t.Fatalf("dismiss: err %v, a gone %v, b gone %v", err, gone(a), gone(b))
+	}
+	q.ClearFinished()
+	if !gone(b) {
+		t.Fatal("clear finished kept the part")
+	}
+	job.RemovePart(filepath.Join(dir, "notapart.flac")) // never touches a file that is not a part
 }

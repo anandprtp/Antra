@@ -80,14 +80,14 @@ type Config struct {
 	DisabledSources                 []string // gateway and direct sources the user turned off (C7-R13)
 	Direct                          map[string]direct.Source
 	Files                           Files
-	Lyrics                          *lyrics.Fetcher // nil = no lyrics lookups
+	Lyrics                          *lyrics.Fetcher                         // nil = no lyrics lookups
 	Enrich                          func(context.Context, *meta.Track) bool // fills missing album facts; nil = none
-	HTTP                            *http.Client    // covers and fingerprint previews; nil = meta.Client()
-	Root                            string          // library root, for the post command
-	Complete                        bool            // the run covers the whole release (playlist prune/renumber)
-	Prior                           []Prior         // rows of this release saved by an earlier run (resume, retry)
-	PriorFailed                     int             // rows of this release that failed in an earlier run
-	NoAutoPrune                     bool            // the job lost rows (Dismiss): orphans are only reported
+	HTTP                            *http.Client                            // covers and fingerprint previews; nil = meta.Client()
+	Root                            string                                  // library root, for the post command
+	Complete                        bool                                    // the run covers the whole release (playlist prune/renumber)
+	Prior                           []Prior                                 // rows of this release saved by an earlier run (resume, retry)
+	PriorFailed                     int                                     // rows of this release that failed in an earlier run
+	NoAutoPrune                     bool                                    // the job lost rows (Dismiss): orphans are only reported
 	memo                            *memo
 }
 
@@ -121,6 +121,7 @@ type Result struct {
 	Reasons      []string // short, user-facing, one per step: "<service>[:<quality>]: <why>"
 	Notes        []string // what went wrong after saving (tags, cover, lyrics, ReplayGain, post command)
 	Debug        []string // raw errors
+	Part         string   // a failed track's partial download, kept so a retry resumes it; "" = none
 
 	loud *loudness.Measure // for album gain
 	gain *tag.Gain
@@ -194,6 +195,13 @@ func claim(part, key string) {
 	os.WriteFile(part+".src", []byte(key), 0o600)
 }
 
+// RemovePart deletes a kept partial download and its side files (the queue, when its row is given up).
+func RemovePart(part string) {
+	if strings.HasSuffix(part, ".part") {
+		rmPart(part)
+	}
+}
+
 // rmPart removes a part and everything that hangs off it (marker, conversion output).
 func rmPart(part string) {
 	for _, p := range []string{part, part + ".src", part + ".out", part + ".out.tmp"} {
@@ -263,6 +271,8 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		if err != nil {
 			if _, serr := os.Stat(part); os.IsNotExist(serr) {
 				p.Tidy(t)
+			} else if serr == nil {
+				res.Part = part // the queue deletes it when the row is dismissed or cleared
 			}
 		}
 	}()
