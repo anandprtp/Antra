@@ -80,6 +80,7 @@ type Config struct {
 	Direct                          map[string]direct.Source
 	Files                           Files
 	Lyrics                          *lyrics.Fetcher // nil = no lyrics lookups
+	Enrich                          func(context.Context, *meta.Track) bool // fills missing album facts; nil = none
 	HTTP                            *http.Client    // covers and fingerprint previews; nil = meta.Client()
 	Root                            string          // library root, for the post command
 	Complete                        bool            // the run covers the whole release (playlist prune/renumber)
@@ -231,6 +232,16 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			res.Notes, _, _ = finish(ctx, cfg, t, target, "", "", true)
 		}
 		return res, nil
+	}
+	// Fill album facts the loader left out before naming and tagging, as the old app did; a
+	// track already in the library (above) costs no lookup. A changed name is checked again.
+	if cfg.Enrich != nil && ctx.Err() == nil && cfg.Enrich(ctx, &t) {
+		if nt, ne, ns, nerr := p.Target(t, naming.Output{Ext: ext}); nerr == nil {
+			if ns {
+				return Result{Path: ne, Skipped: true}, nil
+			}
+			target = nt
+		}
 	}
 	if err := os.MkdirAll(fsutil.Long(filepath.Dir(target)), 0o755); err != nil {
 		return Result{}, err

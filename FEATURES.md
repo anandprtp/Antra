@@ -14,27 +14,22 @@
 
 ## Multi-Source Audio Engine
 
-Antra resolves links from Spotify, Apple Music, Amazon Music, Tidal, Qobuz, and Deezer. In lossless mode it queries all active lossless-capable sources in parallel and picks the result with the highest bit depth and sample rate — not just the first match found. Lossy formats (AAC, MP3) use dedicated lossy sources first; lossless adapters are only tried as a last resort.
+Antra loads links from Spotify, Apple Music, Amazon Music, Tidal, Qobuz, Deezer, SoundCloud and YouTube Music, then finds each track on a free download source. For each track it walks a fixed ladder for the format you picked and stops at the first source that delivers the right file; every fallback and its reason goes to the activity log.
 
 ```
-Source chain (per track):
+Source ladder (per track):
 
-  Antra mirror servers  →  Tidal · Qobuz · Amazon Music · Deezer · Apple Music
-  Built-in fallbacks    →  lossy and source-specific fallback adapters
-  Soulseek P2P          →  anything the community has, including rare and out-of-print releases
+  Antra free lane  →  Deezer · Tidal · Amazon Music · Apple Music
+  Direct sources   →  YouTube Music (Opus/MP3 only) · JioSaavn · NetEase
 ```
 
-Antra also remembers which sources have been reliable across app restarts (a persistent provider-reliability store) and reorders same-priority sources accordingly — without ever letting a lower-quality source jump ahead of a higher-quality one.
-
-Free tier works out of the box with rate-limited downloads. Support on Patreon to receive a 30-day supporter key with unlimited downloads and 2-3 concurrent downloads.
+The free lane needs a free Antra account: sign in once from the app (it opens your browser). Downloads are counted against a daily free allowance; the app shows what is left. Supporter features (Dolby Atmos, Qobuz downloads, faster lanes) live in **Antra-GO**.
 
 ---
 
 ## Download Source Selector
 
-Constrain downloads to the services you choose instead of letting the resolver use everything. **Auto** (default) runs the full resolver chain; or select any combination of **Tidal**, **Qobuz**, **Apple Music**, **Amazon Music**, and **Deezer** to limit resolution to only those services — unselected services are excluded entirely. Pick a single service to force it, or several (e.g. Tidal + Qobuz) to allow fallback only between your chosen sources.
-
-Accessible from the pill-style selector on the main screen — no need to open Settings.
+**Settings → Sources → Sources to skip** leaves any source out of the ladder (Deezer, Tidal, Amazon Music, Apple Music, YouTube Music, JioSaavn, NetEase, the NetEase FLAC site). The command palette (Ctrl+K) can toggle them too.
 
 ---
 
@@ -62,9 +57,7 @@ Opt-in safety mode for niche music. When enabled, Antra requires stronger confid
 
 ## Hi-Res Awareness
 
-Tidal and Qobuz expose per-track bit depth and sample rate in their search results. When a track has a hi-res master available (e.g. 24-bit/96kHz from Tidal, up to 24-bit/192kHz from Qobuz), Antra keeps searching all lossless-capable sources and selects the highest-resolution result — ranked by bit depth first, then sample rate. CD quality (16-bit/44.1kHz) is only used if no hi-res source can be located.
-
-Qobuz URLs also support a **strict 24-bit mode**: if no Qobuz account can produce a genuine 24-bit stream, the request fails cleanly instead of silently saving 16-bit audio under a 24-bit request.
+Pick **FLAC 24-bit** to ask every source for its hi-res master first, or **FLAC 16-bit** for CD quality. The file's real bit depth and sample rate are read back after download and shown in the job view, so a 16-bit file is never reported as 24-bit.
 
 ---
 
@@ -78,7 +71,7 @@ Every downloaded file is tagged automatically. No manual editing, no missing art
 | Album artwork | Full-resolution cover from the streaming catalog |
 | Release date | Full ISO date where available; year as fallback |
 | Genre | Deezer album-level genre via ISRC, with MusicBrainz fallback |
-| Composer | Sourced from Qobuz, Tidal, or Deezer metadata |
+| Composer | From the source metadata (Tidal, Deezer, Qobuz links) |
 | Disc number | Correct disc tagging for multi-disc albums |
 | Lyrics | LRCLIB synced lyrics, Genius / Musixmatch fallback |
 | ISRC | Embedded for future matching |
@@ -195,16 +188,9 @@ Search for any artist by Spotify or Apple Music URL. Antra fetches their full di
 
 ---
 
-## Parallel Download Engine
+## Download Queue
 
-Antra downloads 2 tracks concurrently by default. Playlists and albums that would take minutes sequentially complete in a fraction of the time.
-
-```
-Sequential:   track 1 → track 2 → track 3 → ...
-Parallel:     track 1 ↘
-              track 2 → done
-              track 3 ↗
-```
+Links you add wait in a queue that survives a restart (interrupted jobs come back paused, ready to resume). Free downloads run one track at a time, which keeps the free lane fair for everyone.
 
 ---
 
@@ -232,9 +218,9 @@ The built-in player for downloaded tracks reads embedded LRC lyrics and shows a 
 
 ---
 
-## Source Health Check
+## Gateway Status and Network Check
 
-Chips below the URL bar show the live status of each source from a public status endpoint. Green means online and active; darker red means currently unavailable. Antra checks the status on startup and continues working normally if the endpoint is unreachable.
+A status dot in the title bar shows whether the Antra free lane is reachable. **Settings → Account → Network check** tests each host stage by stage and gives a plain-language reason and a report you can copy when something blocks the connection.
 
 ---
 
@@ -267,25 +253,9 @@ Supports batch analysis with gallery view, per-item removal, and a Clear All but
 
 ---
 
-## Soulseek / P2P Integration
+## Podcast Downloads
 
-For tracks not available through any streaming-adjacent source (rare albums, limited pressings, out-of-print releases), Antra integrates with the Soulseek P2P network.
-
-**Zero setup.** Antra downloads, configures, and manages the backend automatically. Just provide your Soulseek credentials once on first run.
-
-> The Soulseek network runs on sharing. If you use it, please share back and leave the client running when you can.
-
----
-
-## Spotify Podcast Downloads
-
-Antra can download any Spotify podcast episode or entire show directly using your own Spotify account cookie — no external server, no third-party proxy.
-
-### Account requirement
-
-A **free Spotify account is sufficient**. Podcast audio is not gated behind Spotify Premium. The 320 kbps OGG Vorbis format is available to all logged-in users.
-
-> The only exception is **subscriber-only episodes** — episodes paywalled by the podcast creator (separate from Spotify Premium). Those will fail with "no audio files available."
+Paste an Apple Podcasts or Spotify episode or show link. Antra finds the show's public RSS feed first and downloads the episode file from it; only when a show has no public feed does it use your own Spotify account (connected in **Settings → Spotify account**, through your browser or a pasted `sp_dc` cookie).
 
 ### Supported URLs
 
@@ -293,34 +263,20 @@ A **free Spotify account is sufficient**. Podcast audio is not gated behind Spot
 |---|---|
 | Single episode | `https://open.spotify.com/episode/4rOoJ6Egrf8K2IrywzwOMk` |
 | Full show (all episodes) | `https://open.spotify.com/show/0ofXAdFIQQRsCYj9754UFx` |
+| Apple Podcasts | `https://podcasts.apple.com/...` |
 
-### Setup: getting your sp_dc cookie
-
-1. Open **[open.spotify.com](https://open.spotify.com)** in any browser while logged in
-2. Open **DevTools** (F12 on Chrome/Edge, Cmd+Option+I on macOS)
-3. Go to **Application** tab → **Cookies** → `https://open.spotify.com`
-4. Find the cookie named **`sp_dc`** and copy its value (starts with `AQ...`)
-5. In Antra, open **Settings → Spotify Account** and paste it into the **sp_dc cookie** field
-
-> **Easiest path:** use the **Connect Spotify Account** button in Settings instead — it opens your browser, you log in, and Antra captures the cookie automatically. The manual steps above are only needed if you prefer pasting it yourself.
-
-The cookie is valid for approximately one year. The same connection also powers the **My Library** tab.
+> Subscriber-only episodes (paywalled by the creator) cannot be downloaded.
 
 ### Output and tagging
 
-Episodes are saved inside your configured Music folder:
+Episodes are saved inside your library folder and tagged:
 
 ```
-~/Music/
+<Library>/
   Podcasts/
     Show Name/
-      2024-03-15 - Episode Title.ogg
-      2024-03-22 - Another Episode.ogg
+      2024-03-15 - Episode Title.mp3
 ```
-
-### Rate limiting
-
-To protect your Spotify account from being flagged, Antra applies automatic rate limiting: a 3-7 second random delay between each episode and a 50 episodes/hour hard cap.
 
 ---
 
@@ -328,57 +284,41 @@ To protect your Spotify account from being flagged, Antra applies automatic rate
 
 | Mode | Output |
 |---|---|
-| **FLAC 24-bit** | Highest available lossless source, prioritising hi-res where available. |
-| **FLAC 16-bit** | CD-quality lossless, with 16-bit sources preferred over 24-bit where possible. |
-| **ALAC** | Apple-compatible lossless output. |
-| **AAC** | Native AAC sources first, lossless only as fallback when needed. |
-| **MP3** | Native MP3/lossy sources first, lossless only as fallback when needed. |
-| **Auto** | Best available source with lossless preferred. |
+| **FLAC (best available)** | Highest lossless quality any source gives. |
+| **FLAC 24-bit** | Hi-res sources first, CD quality only when no hi-res copy exists. |
+| **FLAC 16-bit** | CD-quality lossless. |
+| **ALAC** | Apple-compatible lossless (`.m4a`). |
+| **AAC** | Native AAC first; lossless is converted only as a fallback. |
+| **Opus** | Native Opus (YouTube Music) first. |
+| **MP3** | Native MP3 first; lossless is converted only as a fallback. |
+
+A lossy file from a lossless source is never accepted, and a lossy file is not re-encoded into a different lossy format: that source is refused and the next one is tried. YouTube Music and JioSaavn, which only have lossy audio, are converted at no more than their own bitrate.
 
 ---
 
 ## Platform Support
 
-All builds ship as **single self-contained binaries** with no Python, no runtime, and no dependencies to install.
+No Python and no runtime to install. Each build ships `ffmpeg` (audio-only, LGPL) and `fpcalc` next to the app.
 
 | Platform | Minimum | File |
 |---|---|---|
-| Windows | 10+ | `Antra.exe` |
-| macOS | 12+ (Apple Silicon) | `Antra-macOS.dmg` |
-| macOS | 12+ (Intel) | `Antra-macOS-Intel.dmg` |
-| Linux | Any | `Antra-Linux.AppImage` |
+| Windows | 10+ | `Antra-Windows.zip` |
+| macOS | 11+ (Apple Silicon) | `Antra-macOS.dmg` |
+| macOS | 11+ (Intel) | `Antra-macOS-Intel.dmg` |
+| Linux | Any (with `webkit2gtk-4.1`) | `Antra-Linux.AppImage` |
+| Linux | Any | `Antra-Linux.flatpak` |
 
 ---
 
 ## Tech Stack
 
 ```
-Desktop shell   →  Go 1.23 · Wails v2
-Frontend UI     →  Svelte · TypeScript · Vite
-Download engine →  Python 3.11
-IPC             →  newline-delimited JSON over stdout
-Packaging       →  PyInstaller · wails build · AppImage · create-dmg
-CI/CD           →  GitHub Actions, 4-platform matrix build on tag push
+App             →  Go 1.25 · Wails v2 (one process: metadata, matching, download, tagging)
+Frontend UI     →  Svelte 5 · TypeScript · Vite
+Audio tools     →  FFmpeg-Audio (LGPL, audio-only FFmpeg 9.1) · Chromaprint fpcalc
+Packaging       →  wails build · AppImage · Flatpak · create-dmg
+CI/CD           →  GitHub Actions on tag push: Windows, macOS ×2, Linux
 ```
 
 ---
 
-<p align="center">
-  <br/>
-  <strong>Antra is free to use, maintained by one person in their spare time.</strong><br/>
-  <em>If it saves you money on streaming, consider keeping it alive.</em>
-  <br/><br/>
-  <a href="https://patreon.com/AntraVerse">
-    <img src="https://img.shields.io/badge/Support_on_Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white"/>
-  </a>
-  &nbsp;
-  <a href="https://github.com/anandprtp/Antra">
-    <img src="https://img.shields.io/badge/⭐_Star_on_GitHub-FFD700?style=for-the-badge&logo=github&logoColor=black"/>
-  </a>
-  &nbsp;
-  <a href="https://t.me/antraaverse">
-    <img src="https://img.shields.io/badge/Community-Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white"/>
-  </a>
-  <br/><br/>
-  <sub><a href="README.md">← Back to README</a></sub>
-</p>
