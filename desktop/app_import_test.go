@@ -9,7 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/anandprtp/Antra/desktop/internal/autosync"
+	"github.com/anandprtp/Antra/desktop/internal/history"
 	"github.com/anandprtp/Antra/desktop/internal/legacycfg"
+	"github.com/anandprtp/Antra/desktop/internal/secrets"
 )
 
 // A v2.0.0 config with fake values only.
@@ -294,5 +297,72 @@ func TestMergeKeepsUnknownFields(t *testing.T) {
 		if b, _ := os.ReadFile(filepath.Join(dir, f)); !strings.Contains(string(b), want) {
 			t.Errorf("%s lost %s: %s", f, want, b)
 		}
+	}
+}
+
+// TestImportReachesOpenStores (I1): an import done while the history and tracked stores are already
+// open must survive the next write through those stores.
+func TestImportReachesOpenStores(t *testing.T) {
+	a, _, _ := importRig(t, fullOld, oldHistory)
+	hs, err := a.historyStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.trackedStore(); err != nil {
+		t.Fatal(err)
+	}
+	if rep := a.ImportOld(false); rep.Err != "" || rep.History != 2 || rep.Tracked == 0 {
+		t.Fatalf("%+v", rep)
+	}
+	hs, _ = a.historyStore()
+	if err := hs.Add(history.Entry{Date: "2026-12-01T00:00:00Z", Link: "https://x/new"}); err != nil {
+		t.Fatal(err)
+	}
+	ts, _ := a.trackedStore()
+	if err := ts.Upsert(autosync.Tracked{URL: "https://x/newlist"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(history.Open(filepath.Join(a.acc.dir, history.FileName)).List()); n != 3 {
+		t.Errorf("history on disk has %d entries, want 3 (2 imported + 1 new)", n)
+	}
+	got := map[string]bool{}
+	for _, tr := range autosync.OpenStore(filepath.Join(a.acc.dir, "tracked.json")).List() {
+		got[tr.URL] = true
+	}
+	if !got["https://open.spotify.com/playlist/abc"] || !got["https://x/newlist"] {
+		t.Errorf("tracked on disk: %v", got)
+	}
+}
+
+// TestImportKeepsStoredSecrets (M3): even "Bring everything over" never replaces a connection the
+// user already made in this app; it only fills the missing ones.
+func TestImportKeepsStoredSecrets(t *testing.T) {
+	a, _, dir := importRig(t, fullOld, oldHistory)
+	if err := secrets.Open(dir).Set("spotify_sp_dc", "NEWERSPDCFAKE99"); err != nil {
+		t.Fatal(err)
+	}
+	rep := a.ImportOld(true)
+	if rep.Err != "" {
+		t.Fatal(rep.Err)
+	}
+	if v := secrets.Open(dir).Get("spotify_sp_dc"); v != "NEWERSPDCFAKE99" {
+		t.Error("the stored Spotify connection was replaced")
+	}
+	if !reflect.DeepEqual(rep.Accounts, []string{"apple"}) {
+		t.Errorf("accounts %v", rep.Accounts)
+	}
+}
+
+// TestImportPartialMarksImported (M4): when some items were written before a later step failed, the
+// import is marked done so the app does not offer it again by itself (and overwrite settings again).
+func TestImportPartialMarksImported(t *testing.T) {
+	a, _, dir := importRig(t, fullOld, oldHistory)
+	os.WriteFile(filepath.Join(dir, "tracked.json"), []byte("{not json"), 0o644)
+	rep := a.ImportOld(false)
+	if rep.Err == "" || rep.Settings == 0 {
+		t.Fatalf("%+v", rep)
+	}
+	if !a.ImportAvailable().Already {
+		t.Error("a partial import is offered again as if nothing was written")
 	}
 }

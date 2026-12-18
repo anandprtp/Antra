@@ -112,6 +112,8 @@
     "no_ffmpeg": "This format needs FFmpeg. Install FFmpeg and try again.",
     "no_source": "No source had this track.",
     "cancelled": "Cancelled.",
+    "needs_spotify": "This episode needs your Spotify account. Connect it in My Library.",
+    "too_large": "This episode is larger than 2 GB, too big to save.",
     "unknown": "Something went wrong."
   },
   "eta": {

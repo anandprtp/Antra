@@ -44,6 +44,8 @@ ok('prompt asks Go and decides with shouldOffer', /ImportAvailable\(/.test(p) &&
 ok('"keep my current settings" passes false', /await ImportOld\(overwrite\)/.test(p) && /run\(false\)\}[^\n]*t\('import\.keep'\)/.test(p) && /run\(true\)\}[^\n]*t\('import\.all'\)/.test(p));
 ok('the look is applied from the report', /mapAppPrefs\(/.test(p) && /writeLook\(/.test(p));
 ok('a failed import shows fixed copy, never Go\'s text', /t\('import\.failed_body'\)/.test(p) && !/\{report\.Err\}/.test(p));
+// Go may have written part of the import before a later step failed, so the copy never claims nothing changed
+ok('failure copy is honest about partial writes', !/nothing was changed in/i.test(JSON.parse(R('src/locales/en/import.json') || '{}').failed_body ?? 'nothing was changed in'));
 // the import from Settings > About: the check runs once per opening (no loop on a failure), and Settings re-reads settings.json after
 ok('asks Go when opened on request', I.needsCheck({ open: true, auto: false, checked: false, checking: false }));
 ok('a failed check is not retried by itself', !I.needsCheck({ open: true, auto: false, checked: true, checking: false }));

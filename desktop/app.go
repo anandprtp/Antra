@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/anandprtp/Antra/desktop/internal/account"
+	"github.com/anandprtp/Antra/desktop/internal/browserlogin"
 	"github.com/anandprtp/Antra/desktop/internal/direct"
 	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/lyrics"
@@ -34,17 +36,21 @@ type App struct {
 	now        func() time.Time
 	httpc      *http.Client // short-link resolve; nil = meta.Client()
 	emit       func(name string, data any)
-	dz         *meta.Deezer             // Deezer used by enrich
-	directSrc  map[string]direct.Source // direct audio sources; nil = YouTube Music, JioSaavn, NetEase
-	lyr        *lyrics.Fetcher          // lyrics chain; nil = the real providers and the gateway
-	exports    exportSource             // nil = the queue
+	dz         *meta.Deezer                             // Deezer used by enrich
+	directSrc  map[string]direct.Source                 // direct audio sources; nil = YouTube Music, JioSaavn, NetEase
+	lyr        *lyrics.Fetcher                          // lyrics chain; nil = the real providers and the gateway
+	exports    exportSource                             // nil = the queue
 	saveFile   func(title, name string) (string, error) // save dialog; nil = the native one
-	openURL    func(string)                               // nil = the OS browser
+	openURL    func(string)                             // nil = the OS browser
 }
 
 func NewApp() *App { return &App{} }
 
-func (a *App) startup(ctx context.Context) { a.ctx = ctx; a.startAutoSyncTicker(ctx) }
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	a.startAutoSyncTicker(ctx)
+	go browserlogin.SweepStale(os.TempDir()) // sign-in profiles left by a quit mid login (no login runs yet)
+}
 
 // Version is shown on the placeholder page.
 func (a *App) Version() string { return "3.0.0-dev" }

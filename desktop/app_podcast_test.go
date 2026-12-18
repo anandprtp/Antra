@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -73,5 +75,18 @@ func TestPodcastJobSkipsGateway(t *testing.T) {
 	}
 	if n := gatewayHits(r) - before; n != 0 {
 		t.Fatalf("podcast job made %d gateway requests: %v", n, r.fk.Hits)
+	}
+}
+
+// TestPodcastFailKinds (I2): the two failures a user can act on get their own kind, never "other".
+func TestPodcastFailKinds(t *testing.T) {
+	for err, want := range map[error]string{
+		fmt.Errorf("episode: %w", podcast.ErrNeedsSpotify): "needs_spotify",
+		fmt.Errorf("save: %w", podcast.ErrTooLarge):        "too_large",
+		errors.New("dial tcp: EOF"):                        "other",
+	} {
+		if got := podcastFailKind(err); got != want {
+			t.Errorf("%v: %q, want %q", err, got, want)
+		}
 	}
 }

@@ -57,7 +57,7 @@ export function jobProgress(j: Job): number {
   return clamp01((c.saved + (c.running ? rowShare(c.running) ?? 0 : 0)) / c.total);
 }
 
-export const FAIL_KINDS = ['daily_limit', 'signed_out', 'no_ffmpeg', 'no_source', 'cancelled'] as const;
+export const FAIL_KINDS = ['daily_limit', 'signed_out', 'no_ffmpeg', 'no_source', 'cancelled', 'needs_spotify', 'too_large'] as const;
 /** Plain copy for a failure kind; anything else is the generic sentence. */
 export const failCopy = (kind?: string): string =>
   t(kind && (FAIL_KINDS as readonly string[]).includes(kind) ? `downloads.fail.${kind}` : 'downloads.fail.unknown');

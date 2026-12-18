@@ -1,7 +1,8 @@
 <script lang="ts">
   // On/off switch (role="switch"): the whole row is the hit target; Space/Enter toggle (it is a button).
   // On = inversion (the primary control's colours), never the accent.
-  // `name` is the accessible name when the visible label is only the state ("On"/"Off" beside a settings row that already names it)
+  // `name` leads the accessible name when the visible label is only the state ("On"/"Off" beside a settings row that already names it);
+  // the state stays in the name too, so voice control can say what is shown (WCAG 2.5.3)
   let { checked = $bindable(false), label, name = '', hint = '', disabled = false, onchange }:
     { checked?: boolean; label: string; name?: string; hint?: string; disabled?: boolean; onchange?: (v: boolean) => void } = $props();
   const uid = $props.id();
@@ -9,7 +10,7 @@
   function flip() { moved = true; checked = !checked; onchange?.(checked); }
 </script>
 
-<button class="sw" class:moved type="button" role="switch" aria-checked={checked} aria-label={name || undefined} aria-describedby={hint ? `${uid}-h` : undefined} {disabled} onclick={flip}>
+<button class="sw" class:moved type="button" role="switch" aria-checked={checked} aria-label={name ? `${name}, ${label}` : undefined} aria-describedby={hint ? `${uid}-h` : undefined} {disabled} onclick={flip}>
   <span class="text">
     <span class="t-14">{label}</span>
     {#if hint}<span id="{uid}-h" class="t-12 ink-3">{hint}</span>{/if}

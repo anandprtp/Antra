@@ -52,7 +52,7 @@ func (a *App) runPodcasts(ctx context.Context, w queue.Work, st Settings, qev fu
 			sum.Done++
 			ev(job.RowEvent{RowID: t.RowID, State: "done", Result: res})
 		default:
-			kind := "other"
+			kind := podcastFailKind(err)
 			if ctx.Err() != nil {
 				kind, sum.Cancelled = "cancelled", true
 			}
@@ -61,4 +61,15 @@ func (a *App) runPodcasts(ctx context.Context, w queue.Work, st Settings, qev fu
 		}
 	}
 	return sum
+}
+
+// podcastFailKind names the two podcast failures the user can act on; the UI has fixed copy for each.
+func podcastFailKind(err error) string {
+	switch {
+	case errors.Is(err, podcast.ErrNeedsSpotify):
+		return "needs_spotify"
+	case errors.Is(err, podcast.ErrTooLarge):
+		return "too_large"
+	}
+	return "other"
 }

@@ -368,8 +368,14 @@ func (a *App) SaveAnalyzerPNGInFolder(run, name, dataURL string) (bool, error) {
 	name = pngName(name)
 	p := filepath.Join(dir, name)
 	for i := 2; ; i++ {
-		if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Lstat(p); err != nil {
+			if !errors.Is(err, fs.ErrNotExist) { // a folder we cannot search, a name too long: never spin
+				return false, err
+			}
 			break
+		}
+		if i > 1000 {
+			return false, errors.New("too many files with this name")
 		}
 		p = filepath.Join(dir, strings.TrimSuffix(name, ".png")+" ("+strconv.Itoa(i)+").png")
 	}

@@ -36,8 +36,8 @@ func main() {
 		},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		OnStartup:   func(ctx context.Context) { app.startup(ctx); registerFileDrop(ctx) },
-		OnShutdown: func(context.Context) { app.shutdown() },
-		Bind:       []interface{}{app},
+		OnShutdown:  func(context.Context) { app.shutdown() },
+		Bind:        []interface{}{app},
 	})
 	if err != nil {
 		println("Error:", err.Error())
