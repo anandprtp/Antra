@@ -65,3 +65,9 @@ export function initTheme(): void {
   try { matchMedia(LIGHT_Q).addEventListener('change', () => { if (getThemePref() === 'system') apply('system'); }); } catch { /* no matchMedia */ }
 }
 
+
+/** The sidebar light/dark switch: the opposite of what shows now, as a plain dark or light choice (a named theme or
+ *  system is left for the other scheme; Settings > Appearance picks them back). */
+export function toggleScheme(): void {
+  setThemePref(resolveTheme(getThemePref()) === 'dark' ? 'light' : 'dark');
+}
