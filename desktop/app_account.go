@@ -200,6 +200,12 @@ func activateMessage(err error) string {
 	if errors.As(err, &le) && le.Kind == "too_many_devices" {
 		return "This account is signed in on too many devices. Sign out on another device, or " + humanWait(le.RetryAfter) + "."
 	}
+	if errors.As(err, &le) && le.Kind == "account_too_new" {
+		return "New accounts can use the app one day after sign-up. Please " + humanWait(le.RetryAfter) + "."
+	}
+	if errors.As(err, &le) && le.Kind == "rate_limited" {
+		return "Too many sign-ins from this network today. Please " + humanWait(le.RetryAfter) + "."
+	}
 	if errors.Is(err, freelane.ErrClock) {
 		return err.Error()
 	}

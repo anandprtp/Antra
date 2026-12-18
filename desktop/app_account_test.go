@@ -17,6 +17,17 @@ func TestTooManyDevicesMessage(t *testing.T) {
 	}
 }
 
+func TestActivateLimitMessages(t *testing.T) {
+	m := activateMessage(&freelane.LimitError{Kind: "account_too_new", RetryAfter: 20 * time.Hour})
+	if !strings.Contains(m, "one day after sign-up") || !strings.Contains(m, "try again in about 20 hours") {
+		t.Fatal(m)
+	}
+	m = activateMessage(&freelane.LimitError{Kind: "rate_limited", RetryAfter: 5 * time.Minute})
+	if !strings.Contains(m, "Too many sign-ins from this network") || !strings.Contains(m, "try again in a few minutes") {
+		t.Fatal(m)
+	}
+}
+
 func TestLocalURL(t *testing.T) {
 	ok := []string{"http://127.0.0.1:8790", "http://localhost:1", "http://127.0.0.1:65535/"}
 	bad := []string{"", "https://127.0.0.1:8790", "http://127.0.0.1", "http://evil.com:80", "http://127.0.0.2:80",
