@@ -143,7 +143,7 @@ type NewJob struct {
 type Finished struct {
 	JobID, Name, Art, Kind, Link, Origin string
 	Sources                              map[string]int // row Source -> count
-	FirstErr                             string         // the first failed row's error, in release order
+	FirstErr                             string         // the first failed row's failure kind (its error text when it has none), in release order
 	Summary                              job.Summary
 }
 
@@ -433,7 +433,12 @@ func (q *Queue) loop() {
 				fin.Sources[r.Source]++
 			}
 			if r.State == "failed" && fin.FirstErr == "" {
-				fin.FirstErr = r.Err
+				// the failure KIND ("no_source"), which History turns into a sentence; its raw text
+				// would only ever show as "Something went wrong" (BUG-AMZ-MSG-1)
+				fin.FirstErr = r.Kind
+				if fin.FirstErr == "" {
+					fin.FirstErr = r.Err
+				}
 			}
 		}
 		q.mu.Unlock()

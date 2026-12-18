@@ -55,7 +55,7 @@ func TestFinishedSourcesAndFirstErr(t *testing.T) {
 	f := <-got
 	want := map[string]int{"deezer": 2, "youtube": 1}
 	if f.JobID != id || f.Name != "P" || f.Art != "art" || f.Kind != "playlist" || f.Link != "L" || f.Origin != "autosync" ||
-		!reflect.DeepEqual(f.Sources, want) || f.FirstErr != "first problem" || f.Summary.Done != 3 || f.Summary.Failed != 2 {
+		!reflect.DeepEqual(f.Sources, want) || f.FirstErr != "no_source" || f.Summary.Done != 3 || f.Summary.Failed != 2 {
 		t.Fatalf("%+v", f)
 	}
 }
