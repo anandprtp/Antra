@@ -124,7 +124,7 @@
   <p class="wait t-14 ink-3" role="status">{t('shell.loading')}</p>
 {:else}
   <div class="app">
-    <TitleStrip onpalette={inApp ? togglePalette : undefined}>
+    <TitleStrip onpalette={inApp ? togglePalette : undefined} fold={inApp}>
       {#snippet status()}{#if inApp}<GatewayDot />{/if}{/snippet}
     </TitleStrip>
     <div class="body">

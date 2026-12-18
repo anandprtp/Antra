@@ -20,6 +20,17 @@
     "history": "History",
     "tools": "Tools"
   },
+  "links": {
+    "label": "Community",
+    "github": "Star on GitHub",
+    "patreon": "Support on Patreon",
+    "telegram": "Join on Telegram",
+    "discord": "Join on Discord"
+  },
+  "scheme": {
+    "to_light": "Light mode",
+    "to_dark": "Dark mode"
+  },
   "running_one": "{count} downloading",
   "running_other": "{count} downloading",
   "win": {
