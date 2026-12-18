@@ -7,5 +7,5 @@
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": { "name": "Antra" },
-  "info": { "productName": "Antra", "productVersion": "3.0.0-dev" }
+  "info": { "productName": "Antra", "productVersion": "3.0.0" }
 }

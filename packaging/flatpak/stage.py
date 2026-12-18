@@ -27,13 +27,15 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bin", required=True, help="the built Linux Antra binary")
     ap.add_argument("--icon", default=None, help="512x512 PNG app icon")
+    ap.add_argument("--ffmpeg", required=True, help="the FFmpeg-Audio lossless binary for linux-x64")
+    ap.add_argument("--fpcalc", required=True, help="the Chromaprint fpcalc binary for linux-x64")
     ap.add_argument("--out", required=True, help="staging directory to create")
     ap.add_argument("--version", required=True, help="release version, no leading v")
     ap.add_argument("--date", required=True, help="release date, YYYY-MM-DD")
     args = ap.parse_args()
 
     icon_src = Path(args.icon) if args.icon else (
-        HERE.parent.parent / "antra-wails" / "build" / "linux" / "appicon.png"
+        HERE.parent.parent / "desktop" / "build" / "linux" / "appicon.png"
     )
     src_bin = Path(args.bin)
     out = Path(args.out)
@@ -53,6 +55,13 @@ def main() -> int:
     dst_bin = out / "Antra"
     shutil.copy2(src_bin, dst_bin)
     os.chmod(dst_bin, 0o755)
+
+    # Helpers the app runs from its own folder (/app/bin), as on every platform.
+    for src, name in ((args.ffmpeg, "ffmpeg"), (args.fpcalc, "fpcalc")):
+        if not Path(src).is_file():
+            sys.exit(f"{name} not found: {src}")
+        shutil.copy2(src, out / name)
+        os.chmod(out / name, 0o755)
 
     for name in VERBATIM:
         shutil.copy2(HERE / name, out / name)
@@ -85,7 +94,7 @@ def main() -> int:
 
     # Everything the manifest declares as a source must actually be present, or
     # flatpak-builder fails late with a less obvious message.
-    expected = set(VERBATIM) | {"Antra", "icon-512.png", "icon-128.png"}
+    expected = set(VERBATIM) | {"Antra", "ffmpeg", "fpcalc", "icon-512.png", "icon-128.png"}
     missing = sorted(expected - {p.name for p in out.iterdir()})
     if missing:
         sys.exit(f"staging incomplete, missing: {missing}")

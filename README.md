@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <strong>A desktop music library builder that turns Spotify, YouTube Music, Apple Music, Amazon Music, Tidal, Qobuz, and Deezer links into a fully tagged local library in FLAC, ALAC, AAC, or MP3.</strong>
+  <strong>A desktop music library builder that turns Spotify, YouTube Music, Apple Music, Amazon Music, Tidal, Qobuz, and Deezer links into a fully tagged local library in FLAC, ALAC, AAC, Opus or MP3.</strong>
 </p>
 
 <p align="center">
@@ -39,10 +39,10 @@ Antra is a desktop music library manager. It helps you bring tracks into a tidy 
 
 Built-in themes let you set the look and feel from Settings.
 
-No Python. No setup. One binary.
+Written in Go. No Python, no setup: unzip or install and run. Sign in with a free Antra account (in your browser) and paste a link.
 
 ```
-Formats:  FLAC · ALAC · AAC · MP3
+Formats:  FLAC (16 or 24-bit) · ALAC · AAC · Opus · MP3
 Output:   Auto-tagged · artwork + lyrics · media-server ready
 ```
 
@@ -56,10 +56,10 @@ Download the build for your platform from [Releases](https://github.com/anandprt
 
 | Platform | File |
 |---|---|
-| Windows 10+ | `Antra.exe` |
+| Windows 10+ | `Antra-Windows.zip` (unzip, keep `ffmpeg.exe` and `fpcalc.exe` next to `Antra.exe`) |
 | macOS 12+ (Apple Silicon) | `Antra-macOS.dmg` |
 | macOS 12+ (Intel) | `Antra-macOS-Intel.dmg` |
-| Linux | `Antra-Linux.AppImage` |
+| Linux | `Antra-Linux.AppImage` (needs `webkit2gtk-4.1`) or `Antra-Linux.flatpak` (nothing else to install) |
 
 > **Windows Defender flag?** False positive — packaged app bundles sometimes trip AV heuristics. The full source is in this repository and is auditable.
 
@@ -67,12 +67,25 @@ Download the build for your platform from [Releases](https://github.com/anandprt
 
 ## Quick start
 
-1. Launch Antra and pick your music library folder on first run
-2. Choose your preferred output format
-3. Add a link
-4. Press **Add to Library**
+1. Launch Antra and sign in with your free Antra account (the app opens your browser; no password is typed into the app)
+2. Pick your music library folder
+3. Choose your preferred output format
+4. Paste one or more links, preview, and press **Download now**
+
+> Supporters: Dolby Atmos, Qobuz downloads and the faster lanes are in **Antra-GO**, not in this free app.
 
 Everything is fetched, tagged, and filed into the right folder automatically.
+
+---
+
+## Third-party software
+
+Antra ships two helper programs next to itself and runs them as separate processes:
+
+- **ffmpeg**: an audio-only FFmpeg 9.1 build ([FFmpeg-Audio](https://github.com/anandprtp/FFmpeg-Audio)), LGPL 2.1 or later, with LAME (LGPL) and Opus (BSD). Full source and build scripts are in that repository. You can swap in your own build: put it next to Antra or set `ANTRA_FFMPEG`.
+- **fpcalc**: [Chromaprint](https://github.com/acoustid/chromaprint) 1.6.1, LGPL 2.1 or later, for the optional audio fingerprint check. Swap it the same way, or set `ANTRA_FPCALC`.
+
+The licence texts ship with every build (`licenses/`) and are shown in **Settings → About**.
 
 ---
 

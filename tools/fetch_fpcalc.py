@@ -1,14 +1,14 @@
 """Vendor the Chromaprint `fpcalc` binary for this platform.
 
-`fpcalc` produces the audio fingerprints used by antra.utils.audio_verify to
+`fpcalc` produces the audio fingerprints used by the "verify audio" setting to
 check a downloaded file really contains the requested recording. It is an
 official release binary from the Chromaprint project, not built here.
 
     python tools/fetch_fpcalc.py            # fetch for this platform
     python tools/fetch_fpcalc.py --check    # report what is vendored, fetch nothing
 
-The binary lands at antra-wails/third_party/chromaprint/fpcalc[.exe], where
-backend_runtime.spec picks it up. Every archive is verified against a pinned
+The binary lands next to the built app (desktop/build/bin, or --dest), where the
+Go app looks for it. Every archive is verified against a pinned
 SHA-256 before anything is unpacked; a mismatch aborts without writing.
 
 Bundling is optional: when the binary is absent the build still succeeds and
@@ -29,7 +29,7 @@ from pathlib import Path
 
 VERSION = "1.6.1"
 BASE = f"https://github.com/acoustid/chromaprint/releases/download/v{VERSION}"
-DEST = Path(__file__).resolve().parents[1] / "antra-wails" / "third_party" / "chromaprint"
+DEST = Path(__file__).resolve().parents[1] / "desktop" / "build" / "bin"
 
 # asset suffix -> sha256 of the published archive (verified 2026-09-23)
 ASSETS = {
@@ -75,10 +75,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
                         help="report what is vendored and exit")
+    parser.add_argument("--dest", type=Path, default=DEST,
+                        help="folder to put fpcalc in (the Go app looks next to its executable)")
     args = parser.parse_args()
+    dest = args.dest
 
     name = "fpcalc.exe" if sys.platform == "win32" else "fpcalc"
-    target = DEST / name
+    target = dest / name
     if args.check:
         if target.is_file():
             print(f"vendored: {target} ({target.stat().st_size} bytes)")
@@ -100,7 +103,7 @@ def main() -> int:
         print(f"ERROR: checksum mismatch for {asset}\n  expected {expected}\n  got      {digest}")
         return 2
     print(f"checksum ok ({digest[:16]}...)")
-    path = extract(blob, asset, DEST)
+    path = extract(blob, asset, dest)
     print(f"vendored: {path} ({path.stat().st_size} bytes)")
     return 0
 

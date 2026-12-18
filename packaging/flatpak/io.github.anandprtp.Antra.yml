@@ -16,9 +16,9 @@
 # WHY IT CONSUMES A PREBUILT BINARY INSTEAD OF BUILDING FROM SOURCE
 # -----------------------------------------------------------------
 # Flathub proper requires a source build, and a source build here means running
-# the Wails toolchain (Go + npm) *and* PyInstaller inside the sandbox with no
-# network — i.e. vendoring both Go modules and the npm tree, then rebuilding the
-# ~70 MB backend inside flatpak-builder. That is a separate project.
+# the Wails toolchain (Go + npm) and the FFmpeg-Audio build inside the sandbox with
+# no network — i.e. vendoring the Go modules and the npm tree. That is a separate
+# project.
 #
 # This manifest deliberately reuses the binary the Linux job already builds AND
 # ALREADY SMOKE-TESTS (it runs the real download entry point and the endpoint
@@ -70,12 +70,12 @@ finish-args:
   # Two further reasons, both measured rather than assumed:
   #
   #  1. Wails opens its folder picker with GTK's own GtkFileChooserDialog
-  #     (antra-wails/app_backend.go:392 -> wailsRuntime.OpenDirectoryDialog), not
+  #     (wails runtime OpenDirectoryDialog), not
   #     the XDG portal. Narrowing to --filesystem=xdg-music would leave the picker
   #     showing only the sandbox, which is worse than useless for choosing a
   #     library location.
   #
-  #  2. The app's default library path is $HOME/Music (app_backend.go:177).
+  #  2. The app's default library path is under $HOME/Music.
   #     Flatpak only leaves $HOME pointing at the real home when home access is
   #     granted; with xdg-music alone $HOME is remapped to ~/.var/app/<id>, so the
   #     default would silently resolve to a sandboxed directory the user's other
@@ -96,9 +96,10 @@ modules:
   - name: antra
     buildsystem: simple
     build-commands:
-      # The Go binary embeds the PyInstaller backend and extracts it to the app
-      # data directory at first run, so there is nothing else to install here.
+      # The Go app finds ffmpeg and fpcalc next to its own executable (/app/bin).
       - install -Dm755 Antra /app/bin/antra
+      - install -Dm755 ffmpeg /app/bin/ffmpeg
+      - install -Dm755 fpcalc /app/bin/fpcalc
       - install -Dm644 io.github.anandprtp.Antra.desktop
           /app/share/applications/io.github.anandprtp.Antra.desktop
       - install -Dm644 io.github.anandprtp.Antra.metainfo.xml
@@ -110,6 +111,10 @@ modules:
     sources:
       - type: file
         path: Antra
+      - type: file
+        path: ffmpeg
+      - type: file
+        path: fpcalc
       - type: file
         path: io.github.anandprtp.Antra.desktop
       - type: file

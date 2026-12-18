@@ -1,6 +1,5 @@
 <script lang="ts">
   // Settings > About: version, whether FFmpeg was found, and the licences of what ships in the window.
-  // (The FFmpeg LGPL notice arrives with the bundled FFmpeg in C8.)
   import { onMount } from 'svelte';
   import { t } from '../../lib/i18n';
   import { Version, FFmpegFound } from '../../lib/api';
@@ -19,6 +18,11 @@
     ['Geist (typeface)', 'SIL Open Font License 1.1', '/fonts/OFL-Geist.txt'],
     ['Nunito (typeface)', 'SIL Open Font License 1.1', '/fonts/OFL-Nunito.txt'],
     ['OpenDyslexic (typeface)', 'CC BY 3.0, Abelardo Gonzalez; based on Bitstream Vera', '/fonts/LICENSE-OpenDyslexic.txt'],
+    ['FFmpeg (audio build)', 'LGPL 2.1 or later; source: github.com/anandprtp/FFmpeg-Audio', '/licenses/THIRD-PARTY.txt'],
+    ['FFmpeg licence text', 'GNU LGPL 2.1', '/licenses/FFmpeg-COPYING.LGPLv2.1'],
+    ['LAME (inside FFmpeg)', 'LGPL 2', '/licenses/LAME-COPYING'],
+    ['Opus (inside FFmpeg)', 'BSD 3-clause', '/licenses/Opus-COPYING'],
+    ['Chromaprint fpcalc', 'LGPL 2.1 or later; source: github.com/acoustid/chromaprint', '/licenses/THIRD-PARTY.txt'],
     ['Lucide icons', 'ISC'],
     ['Wails', 'MIT'],
     ['Svelte', 'MIT'],

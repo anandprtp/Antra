@@ -63,6 +63,8 @@ def main(stage: str) -> int:
     print("4. install destinations are the paths flatpak exports from")
     cmd_name = manifest["command"]
     ck(f"/app/bin/{cmd_name}" in dests, f"command '{cmd_name}' installed to /app/bin/{cmd_name}")
+    ck("/app/bin/ffmpeg" in dests, "ffmpeg installed next to the app (/app/bin/ffmpeg)")
+    ck("/app/bin/fpcalc" in dests, "fpcalc installed next to the app (/app/bin/fpcalc)")
     ck(f"/app/share/applications/{APP_ID}.desktop" in dests,
        "desktop file installed under the app-id name")
     ck(f"/app/share/metainfo/{APP_ID}.metainfo.xml" in dests,
@@ -95,8 +97,8 @@ def main(stage: str) -> int:
 
     print("7. the binary is a real payload, not a stub")
     size = os.path.getsize(os.path.join(stage, "Antra"))
-    ck(size > 20_000_000,
-       f"binary is {size:,} bytes (the embedded PyInstaller backend is present)")
+    ck(size > 8_000_000,
+       f"binary is {size:,} bytes (a real Go/Wails build with the embedded frontend)")
 
     print()
     if failures:

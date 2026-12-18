@@ -1,637 +1,350 @@
 name: Release
 
+# The Go/Wails Antra app (desktop/). Every build job ships ffmpeg (FFmpeg-Audio, lossless
+# profile, built here from the pinned public commit) and fpcalc (Chromaprint 1.6.1, pinned
+# sha256) next to the app, because the app looks for both next to its own executable.
+
 on:
   push:
     tags:
       - 'v*'
+  pull_request:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to upload artifacts to (e.g. v1.0.0)'
+        description: 'Release tag to upload artifacts to (e.g. v3.0.0)'
         required: false
 
 permissions:
   contents: write
 
+env:
+  WAILS_VERSION: v2.12.0
+  NODE_VERSION: '22'
+  # anandprtp/FFmpeg-Audio main, "build: lossless profile" (FFmpeg 9.1, LAME 3.100, Opus 1.6.1, LGPL 2.1+)
+  FFMPEG_AUDIO_REF: 4a144b67eddffbcc9c9a6592379d631ed3a25389
+
 jobs:
-  build-windows:
-    name: Build Windows
-    runs-on: windows-latest
-    env:
-      WAILS_VERSION: v2.12.0
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
-          cache-dependency-path: antra-wails/go.sum
-
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
-
-      - name: Install Python Dependencies
-        run: pip install -r requirements-desktop.txt
-
-      - name: Install UPX
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Linux GUI headers (the Wails runtime compiles against them)
         run: |
-          choco install upx -y
-          upx --version
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config
+      - name: Generate the Wails bindings (frontend/wailsjs is not committed)
+        working-directory: desktop
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+          wails generate module
+      - name: Frontend check, build and tests
+        working-directory: desktop/frontend
+        run: |
+          npm ci
+          npm run check
+          npm run build
+          for t in test_*.cjs; do echo "== $t"; node "$t"; done
+      - name: Go vet and test
+        working-directory: desktop
+        run: |
+          go vet -tags webkit2_41 ./...
+          go test -tags webkit2_41 ./...
+      - name: Tool tests
+        run: |
+          python3 tools/test_no_private_copy.py
+          python3 tools/bundle_ffmpeg.py --self-test
+          python3 tools/release_version.py --self-test
 
+  ffmpeg-linux-windows:
+    name: FFmpeg-Audio (Linux x64, Windows x64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: anandprtp/FFmpeg-Audio
+          ref: ${{ env.FFMPEG_AUDIO_REF }}
+          path: ffa
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/ffslim/out
+          key: ffmpeg-audio-lossless-linux-windows-${{ env.FFMPEG_AUDIO_REF }}
+      - name: Build (build.sh checks every source sha256 before use)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -eu
+          mkdir -p ~/ffslim/dl
+          cp ffa/source/* ~/ffslim/dl/
+          curl -fsSL --retry 3 -o ~/ffslim/dl/llvm-mingw-20261117-ucrt-ubuntu-22.04-x86_64.tar.xz \
+            https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/llvm-mingw-20261117-ucrt-ubuntu-22.04-x86_64.tar.xz
+          curl -fsSL --retry 3 -o ~/ffslim/dl/nasm-2.16.03.tar.xz \
+            https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/nasm-2.16.03.tar.xz
+          LOGDIR=$RUNNER_TEMP/fflogs PROFILE=lossless bash ffa/build-scripts/build.sh full
+      - name: Check encoders and filters the app needs
+        run: |
+          f=~/ffslim/out/linux-x64-full-lossless/ffmpeg
+          for e in flac alac aac libmp3lame libopus; do $f -hide_banner -encoders | grep -q " $e " || { echo "missing encoder $e"; exit 1; }; done
+          $f -hide_banner -filters | grep -q ebur128 || { echo "missing ebur128"; exit 1; }
+          if $f -version | grep -q 'enable-gpl'; then echo "GPL build - refusing"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-linux-x64
+          path: ~/ffslim/out/linux-x64-full-lossless/ffmpeg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-windows-x64
+          path: ~/ffslim/out/windows-x64-full-lossless/ffmpeg.exe
+
+  ffmpeg-macos:
+    name: FFmpeg-Audio (macOS arm64 + x86_64)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: anandprtp/FFmpeg-Audio
+          ref: ${{ env.FFMPEG_AUDIO_REF }}
+          path: ffa
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ffmac
+          key: ffmpeg-audio-lossless-macos-${{ env.FFMPEG_AUDIO_REF }}
+      - name: Build (both slices, ad-hoc signed, smoke-tested by the script)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: PROFILE=lossless bash ffa/build-scripts/build-macos.sh ffmac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-macos-arm64
+          path: ffmac/arm64/ffmpeg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-macos-x86_64
+          path: ffmac/x86_64/ffmpeg
+
+  build-windows:
+    name: Build Windows
+    needs: [test, ffmpeg-linux-windows]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
-
-      - name: Vendor fpcalc (audio fingerprint verification)
-        run: python tools/fetch_fpcalc.py
-
-      - name: Build Python Backend
-        working-directory: antra-wails
+      - name: Version
+        id: v
+        shell: bash
+        run: python tools/release_version.py "${{ github.ref }}" "${{ github.event.inputs.tag }}" desktop/wails.json >> "$GITHUB_OUTPUT"
+      - name: Build Wails app
+        working-directory: desktop
+        run: wails build -clean -ldflags "-X main.version=${{ steps.v.outputs.version }}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-windows-x64
+          path: desktop/build/bin
+      - name: Bundle fpcalc and licences, package
+        shell: bash
         run: |
-          New-Item -ItemType Directory -Force -Path runtime/backend | Out-Null
-          pyinstaller backend_runtime.spec --distpath runtime/backend --noconfirm
-
-      - name: Smoke test backend
-        working-directory: antra-wails
-        shell: pwsh
-        run: |
-          # v1.1.8 shipped three broken releases because the build was judged by
-          # "it compiled" instead of "it runs". This runs the real download entry
-          # point; ModuleNotFoundError here fails the BUILD, never the user.
-          $out = & ./runtime/backend/AntraBackend.exe "https://open.spotify.com/track/0000000000000000000000" --config nul 2>&1 | Out-String
-          if ($out -match 'ModuleNotFoundError|Failed to execute script') {
-            Write-Host $out
-            throw "Backend is missing modules - refusing to publish"
-          }
-          Write-Host "backend smoke test OK"
-
-      - name: Smoke test endpoint manifest cache resolution
-        working-directory: antra-wails
-        shell: pwsh
-        run: |
-          # A second broken release, distinct from the first: platformdirs'
-          # user_data_dir() can raise inside a frozen build (it lazily imports
-          # an OS-specific submodule the first time it is CALLED, and that
-          # submodule can be silently dropped by PyInstaller the same way
-          # antra.utils.organizer was). The old fallback then resolved inside
-          # _MEIPASS, an ephemeral temp dir wiped on exit, so the endpoint-
-          # manifest cache Go writes was never visible to Python -- "No Tidal
-          # mirror URL available" on every download, on every machine, always.
-          # This drives the real ANTRA_ENDPOINT_MANIFEST_DISABLED=1 code path
-          # (what Go sets whenever it resolved the manifest itself) against a
-          # cache file seeded exactly like Go would write it, and fails the
-          # build if the resolved URL is empty or lands inside a temp dir.
-          # Do NOT hardcode the cache location: ask the binary where it actually
-          # looks, then seed exactly there. Hardcoding is what made the first
-          # version of this test fail on Linux -- platformdirs uses appauthor
-          # only on Windows, so the path differs per platform and an assumption
-          # here tests the test, not the product.
-          $env:ANTRA_ENDPOINT_MANIFEST_DISABLED = "1"
-          $probe = & ./runtime/backend/AntraBackend.exe --debug-manifest 2>&1 | Out-String
-          $cachePath = ($probe | ConvertFrom-Json).cache_path
-          Write-Host "backend reads its cache from: $cachePath"
-          New-Item -ItemType Directory -Force -Path (Split-Path $cachePath) | Out-Null
-          $cache = @{
-            hifi = @(); amazon = @(); apple = @()
-            mirrors = @{ tidal = "https://tidal.example.test"; qobuz = "https://qobuz.example.test" }
-            api_key = "ak_test"
-          } | ConvertTo-Json
-          Set-Content -Path $cachePath -Value $cache -Encoding utf8
-
-          $out = & ./runtime/backend/AntraBackend.exe --debug-manifest 2>&1 | Out-String
-          Remove-Item Env:ANTRA_ENDPOINT_MANIFEST_DISABLED
-          Write-Host $out
-          $info = $out | ConvertFrom-Json
-          if ($info.resolved_tidal -ne "https://tidal.example.test") {
-            throw "endpoint manifest cache not resolved from the persistent path - refusing to publish"
-          }
-          if ($info.data_dir -like "*_MEI*" -or $info.data_dir -like "*Temp*") {
-            throw "app-data dir resolved inside a temp directory - refusing to publish"
-          }
-          Write-Host "endpoint manifest cache smoke test OK"
-
-      - name: Build Wails App
-        working-directory: antra-wails
-        run: wails build -clean
-
-      - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
+          set -eu
+          python tools/fetch_fpcalc.py --dest desktop/build/bin
+          B=desktop/build/bin
+          ./$B/ffmpeg.exe -hide_banner -encoders | grep -q " flac " || { echo "bundled ffmpeg lacks flac"; exit 1; }
+          ./$B/fpcalc.exe -version
+          mkdir -p pkg/Antra/licenses
+          cp $B/Antra.exe $B/ffmpeg.exe $B/fpcalc.exe pkg/Antra/
+          cp desktop/frontend/public/licenses/* pkg/Antra/licenses/
+          cp LICENSE pkg/Antra/LICENSE.txt
+          cd pkg && 7z a -tzip ../Antra-Windows.zip Antra >/dev/null
+      - uses: actions/upload-artifact@v4
         with:
           name: Antra-Windows
-          path: antra-wails/build/bin/Antra.exe
+          path: Antra-Windows.zip
 
   build-linux:
     name: Build Linux
+    needs: [test, ffmpeg-linux-windows]
     runs-on: ubuntu-24.04
-    env:
-      WAILS_VERSION: v2.12.0
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
-          cache-dependency-path: antra-wails/go.sum
-
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
-
-      - name: Install Python Dependencies
-        run: pip install -r requirements-desktop.txt
-
-      - name: Install Linux GUI Dependencies
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install Linux GUI dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            libgtk-3-dev \
-            libwebkit2gtk-4.1-dev \
-            build-essential \
-            pkg-config \
-            upx \
-            libfuse2 \
-            file
-
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config libfuse2 file
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
-
-      - name: Vendor fpcalc (audio fingerprint verification)
-        run: python tools/fetch_fpcalc.py
-
-      - name: Build Python Backend
-        working-directory: antra-wails
+      - name: Version
+        id: v
+        run: python3 tools/release_version.py "${{ github.ref }}" "${{ github.event.inputs.tag }}" desktop/wails.json >> "$GITHUB_OUTPUT"
+      - name: Build Wails app
+        working-directory: desktop
+        run: wails build -clean -tags webkit2_41 -ldflags "-X main.version=${{ steps.v.outputs.version }}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-linux-x64
+          path: helpers
+      - name: Fetch fpcalc
         run: |
-          mkdir -p runtime/backend
-          pyinstaller backend_runtime.spec --distpath runtime/backend --noconfirm
-
-      - name: Smoke test backend
-        working-directory: antra-wails
-        run: |
-          out=$(./runtime/backend/AntraBackend "https://open.spotify.com/track/0000000000000000000000" --config /dev/null 2>&1 || true)
-          if echo "$out" | grep -qE 'ModuleNotFoundError|Failed to execute script'; then
-            echo "$out"; echo "Backend is missing modules - refusing to publish"; exit 1
-          fi
-          echo "backend smoke test OK"
-
-      - name: Smoke test endpoint manifest cache resolution
-        working-directory: antra-wails
-        run: |
-          # See the Windows job for the full explanation: platformdirs can raise
-          # inside a frozen build, and the old fallback pointed at an ephemeral
-          # temp dir. This seeds a cache file the way Go writes it and drives
-          # the real ANTRA_ENDPOINT_MANIFEST_DISABLED=1 path against it.
-          # Ask the binary where it looks rather than hardcoding: platformdirs
-          # uses appauthor only on Windows, so the path differs per platform.
-          # Hardcoding it is what made the first version of this test fail here.
-          probe=$(ANTRA_ENDPOINT_MANIFEST_DISABLED=1 ./runtime/backend/AntraBackend --debug-manifest 2>&1)
-          cache_path=$(echo "$probe" | python3 -c "import json,sys; print(json.load(sys.stdin)['cache_path'])")
-          echo "backend reads its cache from: $cache_path"
-          mkdir -p "$(dirname "$cache_path")"
-          printf '%s' '{"hifi": [], "amazon": [], "apple": [], "mirrors": {"tidal": "https://tidal.example.test", "qobuz": "https://qobuz.example.test"}, "api_key": "ak_test"}' > "$cache_path"
-          out=$(ANTRA_ENDPOINT_MANIFEST_DISABLED=1 ./runtime/backend/AntraBackend --debug-manifest 2>&1)
-          echo "$out"
-          resolved=$(echo "$out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('resolved_tidal',''))")
-          data_dir=$(echo "$out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('data_dir',''))")
-          if [ "$resolved" != "https://tidal.example.test" ]; then
-            echo "endpoint manifest cache not resolved from the persistent path - refusing to publish"; exit 1
-          fi
-          case "$data_dir" in *_MEI*|/tmp/*) echo "app-data dir resolved inside a temp directory - refusing to publish"; exit 1 ;; esac
-          echo "endpoint manifest cache smoke test OK"
-
-      - name: Build Wails App
-        working-directory: antra-wails
-        run: wails build -clean -tags webkit2_41
-
+          set -eu
+          python3 tools/fetch_fpcalc.py --dest helpers
+          chmod +x helpers/ffmpeg helpers/fpcalc
+          helpers/ffmpeg -hide_banner -encoders | grep -q " flac "
       - name: Package as AppImage
         run: |
-          # Download appimagetool
+          set -eu
           wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage -O /tmp/appimagetool
           chmod +x /tmp/appimagetool
-
-          # Find the built binary
-          BIN=$(find antra-wails/build/bin -maxdepth 1 -type f -executable | head -1)
-
-          # Create AppDir structure
-          mkdir -p AppDir/usr/bin
-
-          cp "$BIN" AppDir/usr/bin/Antra
-
-          # Desktop entry
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/512x512/apps AppDir/usr/share/licenses/Antra
+          cp desktop/build/bin/Antra AppDir/usr/bin/Antra
+          cp helpers/ffmpeg helpers/fpcalc AppDir/usr/bin/
+          cp desktop/frontend/public/licenses/* AppDir/usr/share/licenses/Antra/
           printf '[Desktop Entry]\nName=Antra\nExec=Antra\nIcon=Antra\nType=Application\nCategories=AudioVideo;Audio;\nComment=Lossless music library downloader\n' > AppDir/Antra.desktop
-          # Some launchers / AppImage integrators read the copy under
-          # usr/share/applications rather than the AppDir root.
-          mkdir -p AppDir/usr/share/applications
           cp AppDir/Antra.desktop AppDir/usr/share/applications/Antra.desktop
-
-          # Icon. This used to copy frontend/src/assets/images/logo-universal.png,
-          # which is the stock WAILS TEMPLATE LOGO — so every AppImage ever shipped
-          # carried the Wails icon instead of Antra's. Use the real app icon, and
-          # install it at all three paths desktop environments actually look at:
-          # AppDir/<name>.png, .DirIcon (thumbnailers/file managers), and the
-          # hicolor theme path (menus after integration).
-          cp antra-wails/build/linux/appicon.png AppDir/Antra.png
+          cp desktop/build/linux/appicon.png AppDir/Antra.png
           cp AppDir/Antra.png AppDir/.DirIcon
-          mkdir -p AppDir/usr/share/icons/hicolor/512x512/apps
           cp AppDir/Antra.png AppDir/usr/share/icons/hicolor/512x512/apps/Antra.png
-
-          # AppRun — lean launcher, relies on system webkit2gtk-4.1
           printf '#!/bin/bash\nexec "$(dirname "$(readlink -f "${0}")")/usr/bin/Antra" "$@"\n' > AppDir/AppRun
           chmod +x AppDir/AppRun
-
-          # Build the AppImage
           ARCH=x86_64 /tmp/appimagetool AppDir Antra-Linux.AppImage
-
-      - name: Upload Linux artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Antra-Linux
           path: Antra-Linux.AppImage
 
-      # ---- Flatpak ----------------------------------------------------------
-      # Packaged from the binary built and smoke-tested above, so the bundle
-      # ships something that has been exercised rather than merely compiled.
-      # org.gnome.Platform provides WebKitGTK, which is the entire point: the
-      # AppImage needs the user to install webkit2gtk-4.1 by hand first, and on
-      # Fedora that is the most common first-run failure.
-      #
-      # Every Flatpak step is continue-on-error DELIBERATELY. A packaging
-      # failure must not cost the release its AppImage -- `release` needs
-      # build-linux to succeed. The steps still surface as failed in the UI, so
-      # the failure stays visible; it just is not fatal. If the .flatpak is
-      # missing, the release job simply does not attach one.
+      # Flatpak steps are continue-on-error on purpose: a packaging failure must not cost the
+      # release its AppImage. They still show as failed in the run.
       - name: Install Flatpak toolchain
         continue-on-error: true
         run: |
           sudo apt-get install -y flatpak flatpak-builder
-          pip install --quiet pyyaml
-          flatpak remote-add --user --if-not-exists flathub \
-            https://flathub.org/repo/flathub.flatpakrepo
-          # Runtime version is pinned in the manifest. If this fails with
-          # "not found", the GNOME runtime has moved on -- bump the one number
-          # in packaging/flatpak/io.github.anandprtp.Antra.yml.
-          flatpak install --user -y flathub \
-            org.gnome.Platform//50 org.gnome.Sdk//50
-
+          pip install --quiet pyyaml pillow
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
       - name: Stage Flatpak inputs
         continue-on-error: true
         run: |
           set -eu
-          VERSION="${GITHUB_REF#refs/tags/}"
-          if [ "$VERSION" = "$GITHUB_REF" ]; then VERSION="${{ github.event.inputs.tag }}"; fi
-          VERSION="${VERSION#v}"
-          if [ -z "$VERSION" ]; then VERSION="0.0.0"; fi
-          BIN=$(find antra-wails/build/bin -maxdepth 1 -type f -executable | head -1)
-          python3 packaging/flatpak/stage.py \
-            --bin "$BIN" \
-            --out flatpak-stage \
-            --version "$VERSION" \
-            --date "$(date -u +%Y-%m-%d)"
-          # Cross-checks the manifest, desktop file, metainfo and staged files
-          # against each other before spending minutes on flatpak-builder.
+          python3 packaging/flatpak/stage.py --bin desktop/build/bin/Antra \
+            --ffmpeg helpers/ffmpeg --fpcalc helpers/fpcalc --out flatpak-stage \
+            --version "${{ steps.v.outputs.version }}" --date "$(date -u +%F)"
           python3 packaging/flatpak/verify_stage.py flatpak-stage
-
       - name: Build Flatpak bundle
         continue-on-error: true
         working-directory: flatpak-stage
         run: |
-          set -eu
-          flatpak-builder --user --disable-rofiles-fuse --force-clean \
-            --repo=repo build-dir io.github.anandprtp.Antra.yml
-          flatpak build-bundle \
-            --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
-            repo ../Antra-Linux.flatpak io.github.anandprtp.Antra
-          ls -lh ../Antra-Linux.flatpak
-
-      - name: Upload Flatpak artifact
+          flatpak-builder --user --disable-rofiles-fuse --force-clean --repo=repo build io.github.anandprtp.Antra.yml
+          flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo repo ../Antra-Linux.flatpak io.github.anandprtp.Antra
+      - uses: actions/upload-artifact@v4
         continue-on-error: true
-        uses: actions/upload-artifact@v4
         with:
           name: Antra-Flatpak
           path: Antra-Linux.flatpak
-          if-no-files-found: warn
 
   build-macos:
-    name: Build macOS
-    runs-on: macos-latest
-    env:
-      WAILS_VERSION: v2.12.0
+    name: Build macOS (${{ matrix.label }})
+    needs: [test, ffmpeg-macos]
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest
+            slice: arm64
+            label: Apple Silicon
+            dmg: Antra-macOS.dmg
+          - runner: macos-15-intel
+            slice: x86_64
+            label: Intel
+            dmg: Antra-macOS-Intel.dmg
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
-          cache-dependency-path: antra-wails/go.sum
-
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
-
-      - name: Install Python Dependencies
-        run: pip install -r requirements-desktop.txt
-
-      - name: Install macOS Dependencies
-        run: brew install create-dmg upx || true
-
-      - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
-
-      - name: Vendor fpcalc (audio fingerprint verification)
-        run: python tools/fetch_fpcalc.py
-
-      - name: Build Python Backend
-        working-directory: antra-wails
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install tools
         run: |
-          mkdir -p runtime/backend
-          pyinstaller backend_runtime.spec --distpath runtime/backend --noconfirm
-
-      - name: Smoke test backend
-        working-directory: antra-wails
+          brew install create-dmg || true
+          go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+      - name: Version
+        id: v
+        run: python3 tools/release_version.py "${{ github.ref }}" "${{ github.event.inputs.tag }}" desktop/wails.json >> "$GITHUB_OUTPUT"
+      - name: Build Wails app
+        working-directory: desktop
+        run: wails build -clean -ldflags "-X main.version=${{ steps.v.outputs.version }}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-macos-${{ matrix.slice }}
+          path: helpers
+      - name: Put ffmpeg, fpcalc and licences inside the app
         run: |
-          out=$(./runtime/backend/AntraBackend "https://open.spotify.com/track/0000000000000000000000" --config /dev/null 2>&1 || true)
-          if echo "$out" | grep -qE 'ModuleNotFoundError|Failed to execute script'; then
-            echo "$out"; echo "Backend is missing modules - refusing to publish"; exit 1
-          fi
-          echo "backend smoke test OK"
-
-      - name: Smoke test endpoint manifest cache resolution
-        working-directory: antra-wails
-        run: |
-          # See the Windows job for the full explanation: platformdirs can raise
-          # inside a frozen build, and the old fallback pointed at an ephemeral
-          # temp dir. This seeds a cache file the way Go writes it and drives
-          # the real ANTRA_ENDPOINT_MANIFEST_DISABLED=1 path against it.
-          # Ask the binary where it looks rather than hardcoding: platformdirs
-          # uses appauthor only on Windows, so the path differs per platform.
-          # Hardcoding it is what made the first version of this test fail here.
-          probe=$(ANTRA_ENDPOINT_MANIFEST_DISABLED=1 ./runtime/backend/AntraBackend --debug-manifest 2>&1)
-          cache_path=$(echo "$probe" | python3 -c "import json,sys; print(json.load(sys.stdin)['cache_path'])")
-          echo "backend reads its cache from: $cache_path"
-          mkdir -p "$(dirname "$cache_path")"
-          printf '%s' '{"hifi": [], "amazon": [], "apple": [], "mirrors": {"tidal": "https://tidal.example.test", "qobuz": "https://qobuz.example.test"}, "api_key": "ak_test"}' > "$cache_path"
-          out=$(ANTRA_ENDPOINT_MANIFEST_DISABLED=1 ./runtime/backend/AntraBackend --debug-manifest 2>&1)
-          echo "$out"
-          resolved=$(echo "$out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('resolved_tidal',''))")
-          data_dir=$(echo "$out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('data_dir',''))")
-          if [ "$resolved" != "https://tidal.example.test" ]; then
-            echo "endpoint manifest cache not resolved from the persistent path - refusing to publish"; exit 1
-          fi
-          case "$data_dir" in *_MEI*|/tmp/*) echo "app-data dir resolved inside a temp directory - refusing to publish"; exit 1 ;; esac
-          echo "endpoint manifest cache smoke test OK"
-
-      - name: Build Wails App
-        working-directory: antra-wails
-        run: wails build -clean
-
+          set -eu
+          APP=$(find desktop/build/bin -maxdepth 1 -name "*.app" | head -1)
+          python3 tools/fetch_fpcalc.py --dest "$APP/Contents/MacOS"
+          cp helpers/ffmpeg "$APP/Contents/MacOS/ffmpeg"
+          chmod +x "$APP/Contents/MacOS/ffmpeg" "$APP/Contents/MacOS/fpcalc"
+          "$APP/Contents/MacOS/ffmpeg" -hide_banner -encoders | grep -q " flac "
+          mkdir -p "$APP/Contents/Resources/licenses"
+          cp desktop/frontend/public/licenses/* "$APP/Contents/Resources/licenses/"
       - name: Package as DMG
         run: |
-          APP=$(find antra-wails/build/bin -maxdepth 1 -name "*.app" | head -1)
-          create-dmg \
-            --volname "Antra" \
-            --window-pos 200 120 \
-            --window-size 600 400 \
-            --icon-size 100 \
-            --icon "$(basename $APP)" 175 190 \
-            --hide-extension "$(basename $APP)" \
-            --app-drop-link 425 190 \
-            "Antra-macOS.dmg" \
-            "$APP"
-
-      - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+          APP=$(find desktop/build/bin -maxdepth 1 -name "*.app" | head -1)
+          create-dmg --volname "Antra" --window-pos 200 120 --window-size 600 400 --icon-size 100 \
+            --icon "$(basename "$APP")" 175 190 --hide-extension "$(basename "$APP")" \
+            --app-drop-link 425 190 "${{ matrix.dmg }}" "$APP"
+      - uses: actions/upload-artifact@v4
         with:
-          name: Antra-macOS
-          path: Antra-macOS.dmg
-
-  build-macos-intel:
-    name: Build macOS (Intel)
-    runs-on: macos-15-intel
-    env:
-      WAILS_VERSION: v2.12.0
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26'
-          cache-dependency-path: antra-wails/go.sum
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-
-      - name: Install Python Dependencies
-        run: pip install -r requirements-desktop.txt
-
-      - name: Install macOS Dependencies
-        run: brew install create-dmg upx || true
-
-      - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
-
-      - name: Vendor fpcalc (audio fingerprint verification)
-        run: python tools/fetch_fpcalc.py
-
-      - name: Build Python Backend
-        working-directory: antra-wails
-        run: |
-          mkdir -p runtime/backend
-          pyinstaller backend_runtime.spec --distpath runtime/backend --noconfirm
-
-      - name: Smoke test backend
-        working-directory: antra-wails
-        run: |
-          out=$(./runtime/backend/AntraBackend "https://open.spotify.com/track/0000000000000000000000" --config /dev/null 2>&1 || true)
-          if echo "$out" | grep -qE 'ModuleNotFoundError|Failed to execute script'; then
-            echo "$out"; echo "Backend is missing modules - refusing to publish"; exit 1
-          fi
-          echo "backend smoke test OK"
-
-      - name: Smoke test endpoint manifest cache resolution
-        working-directory: antra-wails
-        run: |
-          # See the Windows job for the full explanation: platformdirs can raise
-          # inside a frozen build, and the old fallback pointed at an ephemeral
-          # temp dir. This seeds a cache file the way Go writes it and drives
-          # the real ANTRA_ENDPOINT_MANIFEST_DISABLED=1 path against it.
-          # Ask the binary where it looks rather than hardcoding: platformdirs
-          # uses appauthor only on Windows, so the path differs per platform.
-          # Hardcoding it is what made the first version of this test fail here.
-          probe=$(ANTRA_ENDPOINT_MANIFEST_DISABLED=1 ./runtime/backend/AntraBackend --debug-manifest 2>&1)
-          cache_path=$(echo "$probe" | python3 -c "import json,sys; print(json.load(sys.stdin)['cache_path'])")
-          echo "backend reads its cache from: $cache_path"
-          mkdir -p "$(dirname "$cache_path")"
-          printf '%s' '{"hifi": [], "amazon": [], "apple": [], "mirrors": {"tidal": "https://tidal.example.test", "qobuz": "https://qobuz.example.test"}, "api_key": "ak_test"}' > "$cache_path"
-          out=$(ANTRA_ENDPOINT_MANIFEST_DISABLED=1 ./runtime/backend/AntraBackend --debug-manifest 2>&1)
-          echo "$out"
-          resolved=$(echo "$out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('resolved_tidal',''))")
-          data_dir=$(echo "$out" | python3 -c "import json,sys; print(json.load(sys.stdin).get('data_dir',''))")
-          if [ "$resolved" != "https://tidal.example.test" ]; then
-            echo "endpoint manifest cache not resolved from the persistent path - refusing to publish"; exit 1
-          fi
-          case "$data_dir" in *_MEI*|/tmp/*) echo "app-data dir resolved inside a temp directory - refusing to publish"; exit 1 ;; esac
-          echo "endpoint manifest cache smoke test OK"
-
-      - name: Build Wails App
-        working-directory: antra-wails
-        run: wails build -clean
-
-      - name: Package as DMG
-        run: |
-          APP=$(find antra-wails/build/bin -maxdepth 1 -name "*.app" | head -1)
-          create-dmg \
-            --volname "Antra" \
-            --window-pos 200 120 \
-            --window-size 600 400 \
-            --icon-size 100 \
-            --icon "$(basename $APP)" 175 190 \
-            --hide-extension "$(basename $APP)" \
-            --app-drop-link 425 190 \
-            "Antra-macOS-Intel.dmg" \
-            "$APP"
-
-      - name: Upload macOS Intel artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Antra-macOS-Intel
-          path: Antra-macOS-Intel.dmg
+          name: Antra-macOS-${{ matrix.slice }}
+          path: ${{ matrix.dmg }}
 
   release:
     name: Upload to Release
-    needs: [build-windows, build-linux, build-macos, build-macos-intel]
+    needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.tag != ''
     steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
           path: dist/
-
       - name: Determine release tag
         id: tag
         run: |
-          if [ "${{ github.event.inputs.tag }}" != "" ]; then
-            echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
-          else
-            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-          fi
-
+          if [ "${{ github.event.inputs.tag }}" != "" ]; then echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
+          else echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT; fi
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          body: |
-            ## What's New
-
-            - **Preview before you download** — paste a link and see the cover, tracklist and per-track checkboxes first; nothing is written until you press Download now
-            - **Search songs and albums**, not just artists
-            - **Sign in with your Antra account** from the browser — no shared key to paste
-            - **New theme engine and light mode**, with more languages and a redesigned settings surface
-            - **Library control** — per-tag toggles, text transforms, ReplayGain, sidecar files, a post-download command, and playlists that can file tracks by your folder template
-            - **Fixes** — playlist folders no longer double on every sync, Stop now really stops on macOS and Linux, "prefer explicit" works, wrong-mix/wrong-song matches are rejected, Deezer albums load every track, and failures are reported against the right song
-            - **Connection diagnostics** — a one-click check explains why the servers can't be reached
-            - **Community** — join us on [Telegram](https://t.me/antraaverse) · support on [Patreon](https://patreon.com/AntraVerse)
-
-            ## Downloads
-
-            [![Windows](https://img.shields.io/github/downloads/anandprtp/Antra/${{ steps.tag.outputs.tag }}/Antra.exe?display_name=true&logo=windows&label=Windows&style=for-the-badge&color=0078D6)](https://github.com/anandprtp/Antra/releases/download/${{ steps.tag.outputs.tag }}/Antra.exe)
-            [![macOS Apple Silicon](https://img.shields.io/github/downloads/anandprtp/Antra/${{ steps.tag.outputs.tag }}/Antra-macOS.dmg?display_name=true&logo=apple&label=macOS+Apple+Silicon&style=for-the-badge&color=111111)](https://github.com/anandprtp/Antra/releases/download/${{ steps.tag.outputs.tag }}/Antra-macOS.dmg)
-            [![macOS Intel](https://img.shields.io/github/downloads/anandprtp/Antra/${{ steps.tag.outputs.tag }}/Antra-macOS-Intel.dmg?display_name=true&logo=apple&label=macOS+Intel&style=for-the-badge&color=555555)](https://github.com/anandprtp/Antra/releases/download/${{ steps.tag.outputs.tag }}/Antra-macOS-Intel.dmg)
-            [![Linux](https://img.shields.io/github/downloads/anandprtp/Antra/${{ steps.tag.outputs.tag }}/Antra-Linux.AppImage?display_name=true&logo=linux&label=Linux&style=for-the-badge&color=FCC624&logoColor=black)](https://github.com/anandprtp/Antra/releases/download/${{ steps.tag.outputs.tag }}/Antra-Linux.AppImage)
-
-            ## Files
-
-            - `Antra.exe`: Windows
-            - `Antra-Linux.AppImage`: Linux (any distro)
-            - `Antra-Linux.flatpak`: Linux (Flatpak - bundles WebKit, no dependencies to install)
-            - `Antra-macOS.dmg`: macOS Apple Silicon
-            - `Antra-macOS-Intel.dmg`: macOS Intel
-
-            <details>
-            <summary>Linux install</summary>
-
-            **Flatpak (recommended - nothing else to install):**
-            ```bash
-            flatpak install --user ./Antra-Linux.flatpak
-            flatpak run io.github.anandprtp.Antra
-            ```
-            The Flatpak bundles WebKitGTK via `org.gnome.Platform`, so there is no
-            `webkit2gtk` package to install first. Flathub's GNOME runtime is pulled in
-            automatically on first install if you do not already have it.
-
-            ---
-
-            **AppImage:** download `Antra-Linux.AppImage`, then install the WebKit dependency for your distro:
-
-            **Ubuntu/Debian:**
-            ```
-            sudo apt install libwebkit2gtk-4.1-0
-            ```
-            **Arch Linux:**
-            ```
-            sudo pacman -S webkit2gtk-4.1
-            ```
-            **Fedora:**
-            ```
-            sudo dnf install webkit2gtk4.1
-            ```
-
-            Then make executable and run:
-            ```bash
-            chmod +x Antra-Linux.AppImage
-            ./Antra-Linux.AppImage
-            ```
-
-            If Ubuntu blocks running it from `~/Downloads`, move it first:
-            ```bash
-            mv ~/Downloads/Antra-Linux.AppImage ~/
-            cd ~
-            chmod +x Antra-Linux.AppImage
-            ./Antra-Linux.AppImage
-            ```
-
-            </details>
-
-            <details>
-            <summary>macOS install</summary>
-
-            Download the DMG for your Mac (`Antra-macOS.dmg` for Apple Silicon, `Antra-macOS-Intel.dmg` for Intel), open it, and drag `Antra` into your `Applications` folder.
-
-            On first launch, macOS may block the app with an "Apple could not verify" warning. To open it:
-
-            1. Open `Applications`
-            2. Right-click `Antra`
-            3. Click `Open`
-            4. Click `Open` again in the warning dialog
-
-            Useful notes for macOS:
-
-            - If the app still does not open, go to `System Settings -> Privacy & Security` and click `Open Anyway` if that option appears.
-            - You may need to move the app out of the DMG and into `Applications` before opening it.
-            - This build is not notarized yet, so the first-run security prompt is expected.
-
-            </details>
+          body_path: packaging/RELEASE_NOTES.md
           files: |
-            dist/Antra-Windows/Antra.exe
+            dist/Antra-Windows/Antra-Windows.zip
             dist/Antra-Linux/Antra-Linux.AppImage
             dist/Antra-Flatpak/Antra-Linux.flatpak
-            dist/Antra-macOS/Antra-macOS.dmg
-            dist/Antra-macOS-Intel/Antra-macOS-Intel.dmg
+            dist/Antra-macOS-arm64/Antra-macOS.dmg
+            dist/Antra-macOS-x86_64/Antra-macOS-Intel.dmg
+          fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

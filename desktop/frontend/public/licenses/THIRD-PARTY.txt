@@ -1,0 +1,26 @@
+Antra ships two separate helper programs next to itself. Antra runs them as separate
+processes; it does not link to them.
+
+1. ffmpeg (FFmpeg-Audio, the "lossless" profile)
+   FFmpeg 9.1, audio-only, built without --enable-gpl and without --enable-nonfree.
+   Licence: GNU Lesser General Public License 2.1 or later (FFmpeg-COPYING.LGPLv2.1,
+   FFmpeg-LICENSE.md). It statically includes LAME 3.100 (LGPL 2, LAME-COPYING) and
+   libopus 1.6.1 (BSD 3-clause, Opus-COPYING).
+   Complete corresponding source, unchanged upstream tarballs, build scripts and the exact
+   configure lines: https://github.com/anandprtp/FFmpeg-Audio
+   (commit 4a144b6, build-scripts/build.sh and build-macos.sh with PROFILE=lossless).
+
+   Replacing it: you may use your own build of FFmpeg instead. Put it next to Antra as
+   ffmpeg (ffmpeg.exe on Windows), or point the ANTRA_FFMPEG environment variable at it.
+   Antra checks which encoders and filters the build has and turns off only the steps
+   that need a missing one.
+
+2. fpcalc (Chromaprint 1.6.1, audio fingerprints for the "verify audio" setting)
+   Official release binary from the Chromaprint project, unchanged.
+   Licence: GNU Lesser General Public License 2.1 or later (the same text as
+   FFmpeg-COPYING.LGPLv2.1); the binary includes parts of FFmpeg under the same licence.
+   Source: https://github.com/acoustid/chromaprint/releases/tag/v1.6.1
+   Replacing it: put your own fpcalc next to Antra, or set ANTRA_FPCALC.
+
+The licence texts are in this folder. Antra itself is licensed separately (see LICENSE in
+the Antra repository).
