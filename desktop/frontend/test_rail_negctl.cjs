@@ -8,7 +8,11 @@ const RAIL = 'test_rail.cjs', CLEAN = 'test_public_clean.cjs';
 const MUT = [
   ['lib/rail.ts', 'the state is not remembered', "try { st?.setItem(RAIL_KEY, v ? '1' : '0'); }", 'try { }', RAIL],
   ['lib/rail.ts', 'folding no longer sets data-rail', 'if (v) o.root.dataset.rail = \'\';', 'if (v) {}', RAIL],
-  ['App.svelte', 'the mark folds nothing in the app', ' fold={inApp}>', '>', RAIL],
+  ['App.svelte', 'the mark folds nothing in the app', ' fold={inApp} />', ' />', RAIL],
+  ['components/shell/Sidebar.svelte', 'the sidebar fold button is gone', '<button class="row" onclick={toggleRail}', '<button class="row" onclick={() => {}}', RAIL],
+  ['lib/rail.ts', 'the narrow default is ignored', 'let on = !!o.narrow;', 'let on = false;', RAIL],
+  ['lib/rail.ts', 'the narrow default beats a stored choice', "if (v === '1' || v === '0') on = v === '1';", "if (v === '1') on = true;", RAIL],
+  ['components/shell/Sidebar.svelte', 'width forces the rail again', '  :global(:root[data-rail]) .rule { width: 28px; margin: 6px auto; }', '  :global(:root[data-rail]) .rule { width: 28px; margin: 6px auto; }\n  @media (max-width: 1100px) { .label { display: none; } }', RAIL],
   ['components/shell/TitleStrip.svelte', 'the mark no longer toggles', 'onclick={toggleRail}', 'onclick={() => {}}', RAIL],
   ['components/shell/TitleStrip.svelte', 'no aria-expanded on the mark', 'aria-expanded={!$rail} ', '', RAIL],
   ['components/shell/TitleStrip.svelte', 'the folded mark is off the icon axis again', ':global(:root[data-rail]) .strip:not(.mac):has(.fold) { padding-left: 10px; }', '', RAIL],

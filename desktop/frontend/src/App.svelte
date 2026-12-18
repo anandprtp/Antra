@@ -4,7 +4,6 @@
   import { onMount, tick } from 'svelte';
   import { get } from 'svelte/store';
   import TitleStrip from './components/shell/TitleStrip.svelte';
-  import GatewayDot from './components/shell/GatewayDot.svelte';
   import Sidebar from './components/shell/Sidebar.svelte';
   import Toast from './components/ui/Toast.svelte';
   import OfflineBar from './components/ui/OfflineBar.svelte';
@@ -124,9 +123,7 @@
   <p class="wait t-14 ink-3" role="status">{t('shell.loading')}</p>
 {:else}
   <div class="app">
-    <TitleStrip onpalette={inApp ? togglePalette : undefined} fold={inApp}>
-      {#snippet status()}{#if inApp}<GatewayDot />{/if}{/snippet}
-    </TitleStrip>
+    <TitleStrip onpalette={inApp ? togglePalette : undefined} fold={inApp} />
     <div class="body">
       {#if inApp}<Sidebar downloads={waiting} />{/if}
       <div class="col">

@@ -1,12 +1,13 @@
 <script lang="ts">
   // Sidebar (from Antra-GO's): plain labels, active = full ink (no pill, no bar), Settings pinned at the bottom.
-  // Folds to a 64px icon rail by choice (the Antra mark in the title strip, lib/rail) or below 1100px. Under the nav, as in
+  // Folds to a 64px icon rail by choice (its fold button above Settings or the Antra mark, lib/rail). Under the nav, as in
   // Dossier's panel: Settings, the light/dark switch, then the community links (labelled; in the rail they are the
   // title strip's icons instead).
   import Icon from '../ui/Icon.svelte';
   import type { IconName } from '../../lib/icons';
   import { route, go, type RName } from '../../lib/route';
   import { theme, toggleScheme } from '../../lib/theme';
+  import { rail, toggleRail } from '../../lib/rail';
   import { COMMUNITY } from '../../lib/links';
   import { OpenExternal } from '../../lib/api';
   import { t } from '../../lib/i18n';
@@ -33,6 +34,11 @@
     {/each}
   </ul>
   <span class="grow"></span>
+  <!-- its own fold button above Settings (owner 2026-12-19); the Antra mark in the title strip does the same -->
+  <button class="row" onclick={toggleRail} aria-expanded={!$rail} title={$rail ? t('shell.nav.unfold') : t('shell.nav.fold')}>
+    <Icon name={$rail ? 'panel-left-open' : 'panel-left-close'} size={18} />
+    <span class="label">{$rail ? t('shell.nav.unfold') : t('shell.nav.fold')}</span>
+  </button>
   <div class="rule"></div>
   <button class="row foot" class:on={active('settings')} aria-current={active('settings') ? 'page' : undefined} onclick={() => go('settings')} title={t('shell.nav.settings')}>
     <Icon name="sliders" size={18} />
@@ -76,15 +82,9 @@
   :global(:root[data-motion='still']) .label { translate: none !important; }
   .count { color: var(--light); }
 
-  /* the icon rail: by choice (lib/rail, data-rail on the root) or forced below 1100px, where the fold button has nothing to do */
+  /* the icon rail: only by choice (lib/rail, data-rail on the root); width never forces it, or the fold buttons do nothing */
   :global(:root[data-rail]) .side { width: 64px; padding: 8px 10px; align-items: center; }
   :global(:root[data-rail]) .row { width: 44px; justify-content: center; padding: 0; position: relative; }
   :global(:root[data-rail]) :is(.label, .count, .ext) { display: none; }
   :global(:root[data-rail]) .rule { width: 28px; margin: 6px auto; }
-  @media (max-width: 1100px) {
-    .side { width: 64px; padding: 8px 10px; align-items: center; }
-    .row { width: 44px; justify-content: center; padding: 0; position: relative; }
-    .label, .count, .ext { display: none; }
-    .rule { width: 28px; margin: 6px auto; }
-  }
 </style>

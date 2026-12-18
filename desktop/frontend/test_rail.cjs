@@ -35,7 +35,7 @@ const side = src('components/shell/Sidebar.svelte'), strip = src('components/she
 expect('labels, counts and the link rows hide in the rail', side.includes(':global(:root[data-rail]) :is(.label, .count, .ext) { display: none; }'));
 
 // the mark is the fold button, only in the app, and says which way it goes
-expect('App hands the fold to the title strip only in the app', app.includes('fold={inApp}>'));
+expect('App hands the fold to the title strip only in the app', app.includes('fold={inApp}'));
 expect('the mark folds the sidebar', /<button class="brand fold"[^>]*onclick=\{toggleRail\}/.test(strip));
 expect('the mark says expanded and its label follows the state', strip.includes('aria-expanded={!$rail} aria-label={foldLabel}')
   && strip.includes("const foldLabel = $derived($rail ? t('shell.nav.unfold') : t('shell.nav.fold'));"));
@@ -44,8 +44,14 @@ expect('sidebar rail rows are 44px after 10px padding', side.includes(':global(:
   && side.includes(':global(:root[data-rail]) .row { width: 44px; justify-content: center;'));
 expect('folded, the mark is a 44px centred button after 10px padding', strip.includes(':global(:root[data-rail]) .strip:not(.mac):has(.fold) { padding-left: 10px; }')
   && strip.includes(':global(:root[data-rail]) .strip:not(.mac) .brand.fold { width: 44px; margin-right: 2px; padding: 0; justify-content: center; }'));
-const narrow = strip.slice(strip.indexOf('@media (max-width: 1100px)'));
-expect('below 1100px the same', narrow.includes('.strip:not(.mac):has(.fold) { padding-left: 10px; }') && narrow.includes('.strip:not(.mac) .brand.fold { width: 44px;'));
+// width never forces the rail: a forced rail made both fold buttons do nothing at 150% scaling (owner 2026-12-19)
+expect('no width-forced rail anywhere', !/max-width:\s*1100px/.test(side) && !/max-width:\s*1100px/.test(strip));
+const n1 = R.createRail({ storage: memory(), root: { dataset: {} }, narrow: true });
+expect('a narrow window starts folded when nothing is stored', R.get(n1.rail) === true);
+const st0 = memory(); st0.setItem(R.RAIL_KEY, '0');
+expect('a stored choice beats the narrow default', R.get(R.createRail({ storage: st0, root: { dataset: {} }, narrow: true }).rail) === false);
+const fb = side.indexOf('onclick={toggleRail}');
+expect('the sidebar has its own fold button above Settings', fb > 0 && fb < side.indexOf("go('settings')") && side.indexOf("panel-left-open") > 0);
 expect('open, mark and icons both centre at 29px (12 + 7 + 10, 12 + 8 + 9)', strip.includes('.strip:not(.mac):has(.fold) { padding-left: 12px; }')
   && strip.includes('padding: 0 6px 0 7px;') && side.includes('padding: 8px 12px 12px;') && side.includes('height: 36px; padding: 0 8px;'));
 
