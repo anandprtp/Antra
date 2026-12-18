@@ -45,7 +45,7 @@ const MUT = [
   ['components/import/ImportPrompt.svelte', 'no Try again after a read failure', "onclick={check}>{t('import.try_again')}", "onclick={() => (open = false)}>{t('import.try_again')}", IM],
   ['components/import/ImportPrompt.svelte', 'the offer is kept after closing', 'function closed() { report = null; offer = null;', 'function closed() { report = null;', IM],
   ['views/Settings/About.svelte', 'About drops the import result', '<ImportPrompt bind:open={importOpen} ondone={onimported} />', '<ImportPrompt bind:open={importOpen} />', IM],
-  ['views/Settings/Settings.svelte', 'Settings does not pass a reload to About', '<About onimported={reload} />', '<About />', IM],
+  ['views/Settings/Settings.svelte', 'Settings does not pass a reload to About', '<About onimported={reload}', '<About', IM],
   ['views/Settings/Settings.svelte', 'reload keeps the stale snapshot', 'function reload() { dirty.clear(); void load(); }', 'function reload() { dirty.clear(); }', IM],
   ['lib/mylibrary.ts', 'idle after start leaves a dead dialog', "s.Stage === 'idle' ? { ...s, Stage: 'failed', Message: IDLE } : s", 's', ML],
   ['lib/mylibrary.ts', 'idle failure offers paste as if no browser', '&& !s.Browser && s.Message !== IDLE;', '&& !s.Browser;', ML],

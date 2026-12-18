@@ -183,7 +183,7 @@
       <div class="rows">
         {#if cur.id === 'appearance'}<Appearance />
         {:else if cur.id === 'account'}<Account {onsignout} />
-        {:else if cur.id === 'about'}<About onimported={reload} />
+        {:else if cur.id === 'about'}<About onimported={reload} {prefs} {saved} {set} />
         {:else if cur.id === 'sources' && prefs}<SourcesSync {prefs} {saved} {set} />
         {:else if prefs}
           {#each rows as r (r.key)}

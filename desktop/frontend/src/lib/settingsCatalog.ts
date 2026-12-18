@@ -128,6 +128,7 @@ export const CATALOG: SettingRow[] = [
   { key: 'auto_sync_minute', area: 'sources', label: 'Check at (minute)', kind: 'time', help: '0 to 59.' },
   { key: 'auto_sync_days', area: 'sources', label: 'Check on', kind: 'days', help: 'Days of the week the check runs.' },
   { key: 'apple_storefront', area: 'sources', label: 'Apple Music country', kind: 'select', help: 'The storefront used for Apple lookups.' },
+  { key: 'check_updates', area: 'about', label: 'Check for updates', kind: 'switch', help: 'Look for a new version at start and every few hours. Updates are signed and checked before they install.' },
   // Lyrics & extras
   { key: 'fetch_lyrics', area: 'lyrics', label: 'Lyrics', kind: 'switch', help: 'Find lyrics and keep them with each track.' },
   { key: 'replaygain', area: 'lyrics', label: 'ReplayGain', kind: 'switch', help: 'Measure loudness and write it to the tags.' },

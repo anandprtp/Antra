@@ -18,7 +18,7 @@ func tableDefaults(lib string) Settings {
 		DisabledTags: []string{}, WriteAntraTags: true, DateFormat: "iso", WriteID3v1: true, EmbeddedArtworkSize: 1000,
 		JPEGImageQuality: 90, LocalArtworkFormat: "jpg", CoverImageTemplate: "cover", ArtistImageTemplate: "folder",
 		FetchLyrics: true, VerifyAudio: true, VerifyAudioThreshold: 0.35, PostCommandMode: "track", PostCommandTimeout: 30,
-		DisabledSources: []string{}, SourceMode: "auto", SourceOrder: []string{}, AutoSyncHour: 3, AutoSyncDays: 127, AppleStorefront: "us"}
+		DisabledSources: []string{}, SourceMode: "auto", SourceOrder: []string{}, AutoSyncHour: 3, AutoSyncDays: 127, AppleStorefront: "us", CheckUpdates: true}
 }
 
 func TestSettingsDefaultsAndOldFile(t *testing.T) {

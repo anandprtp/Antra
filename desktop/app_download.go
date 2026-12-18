@@ -95,6 +95,7 @@ type Settings struct {
 	AutoSyncMinute  int      `json:"auto_sync_minute"`
 	AutoSyncDays    int      `json:"auto_sync_days"` // bitmask, Mon = bit 0 ... Sun = bit 6 (C7-R7)
 	AppleStorefront string   `json:"apple_storefront"`
+	CheckUpdates    bool     `json:"check_updates"` // in-app updates: check at start and every few hours
 }
 
 // ladderSources are the ids disabled_sources may name.
@@ -116,7 +117,7 @@ func defaultSettings() Settings {
 		JPEGImageQuality: 90, LocalArtworkFormat: "jpg", CoverImageTemplate: "cover", ArtistImageTemplate: "folder",
 		FetchLyrics: true, VerifyAudio: true, VerifyAudioThreshold: verify.DefaultThreshold,
 		PostCommandMode: "track", PostCommandTimeout: 30,
-		DisabledSources: []string{}, SourceMode: "auto", SourceOrder: []string{}, AutoSyncHour: 3, AutoSyncDays: 127, AppleStorefront: "us"}
+		DisabledSources: []string{}, SourceMode: "auto", SourceOrder: []string{}, AutoSyncHour: 3, AutoSyncDays: 127, AppleStorefront: "us", CheckUpdates: true}
 }
 
 // UnmarshalJSON starts from the defaults: a missing key keeps its default, a wrongly typed

@@ -42,6 +42,9 @@ type App struct {
 	exports    exportSource                             // nil = the queue
 	saveFile   func(title, name string) (string, error) // save dialog; nil = the native one
 	openURL    func(string)                             // nil = the OS browser
+
+	updOnce sync.Once
+	upd     *updater // in-app updates (app_update.go)
 }
 
 func NewApp() *App { return &App{} }
@@ -49,6 +52,7 @@ func NewApp() *App { return &App{} }
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.startAutoSyncTicker(ctx)
+	a.startUpdates(ctx)
 	go browserlogin.SweepStale(os.TempDir()) // sign-in profiles left by a quit mid login (no login runs yet)
 }
 
