@@ -379,6 +379,21 @@ func TestALAC16Downconverts(t *testing.T) {
 	}
 }
 
+// Apple's 24-bit ALAC to ALAC 16-bit: the encoder needs planar 16-bit samples (s16 is refused).
+func TestALAC16FromApple24(t *testing.T) {
+	ff := needFF(t)
+	c, fk, lib, _ := libSetup(t)
+	fk.IDsBody = map[string]any{"apple": "333"}
+	fk.Stream("apple", "333", gen(t, ff, sine, "-ac", "2", "-ar", "88200", "-c:a", "alac", "-sample_fmt", "s32p", "-f", "ipod"), "audio/mp4")
+	r, err := DownloadTrack(ctx, c, lib, tagged, Config{Format: format.ALAC16, FFmpeg: ff, SourceOrder: []string{"apple"}}, nil)
+	if err != nil || r.Source != "apple" || r.Format != "ALAC 16-bit/44.1kHz" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if i := probe(t, ff, r.Path); i.Codec != "alac" || i.Bits != 16 || i.SampleRate != 44100 {
+		t.Fatalf("%+v", i)
+	}
+}
+
 func TestALAC24KeepsDepthAndRefusesSixteen(t *testing.T) {
 	ff := needFF(t)
 	c, fk, lib, _ := libSetup(t)

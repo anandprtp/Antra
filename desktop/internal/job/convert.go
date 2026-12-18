@@ -220,6 +220,9 @@ func prepareFile(ctx context.Context, cfg Config, t meta.Track, source, part str
 			j.Codec = enc.codec
 			if bits > 16 || bits == 0 {
 				j.SampleFmt, bits = "s16", 16
+				if enc.codec == "alac" { // FFmpeg's ALAC encoder refuses s16 ("not supported"): planar only
+					j.SampleFmt = "s16p"
+				}
 			}
 			if rate > 48000 {
 				j.Rate = 48000
