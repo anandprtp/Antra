@@ -117,6 +117,8 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   const grp = fs.readFileSync(path.join(__dirname, 'src/components/downloads/Group.svelte'), 'utf8');
   const sd = fs.readFileSync(path.join(__dirname, 'src/components/downloads/SummaryDialog.svelte'), 'utf8');
   ok('card and summary show the per-service line', /sourcesLine\(job\.sources\)/.test(grp) && /\{#if src\}/.test(grp) && /sourcesLine\(job\?\.sources\)/.test(sd) && /downloads\.summary\.sources/.test(sd));
+  const dlv0 = fs.readFileSync(path.join(__dirname, 'src/views/Downloads/Downloads.svelte'), 'utf8');
+  ok('auto summary waits while the palette is up', /!opened && \$paletteShown \? null : nextSummary/.test(dlv0) && /paletteShown\.set\(paletteOpen && inApp\)/.test(fs.readFileSync(path.join(__dirname, 'src/App.svelte'), 'utf8')));
   ok('junk snapshot', D.snapshotOf(null).jobs.length === 0 && D.snapshotOf({ jobs: 'x' }).jobs.length === 0);
 
   // job-end watcher: only jobs seen unfinished count, once

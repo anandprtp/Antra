@@ -8,6 +8,8 @@ import { FONTS } from './fonts';
 /** Hand-over to the Downloads view: "Preview this link" writes the link here and goes to the download route; the view
  *  reads it, previews it and sets it back to null. */
 export const pendingLink = writable<string | null>(null);
+/** The palette is on screen: views hold dialogs that would open over it and eat its typing. */
+export const paletteShown = writable(false);
 /** Hand-over to the Settings view: a "jump" command writes the catalog key here; the view scrolls to it, flashes it and
  *  sets it back to null. */
 export const flashSetting = writable<string | null>(null);

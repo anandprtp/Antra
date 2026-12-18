@@ -9,6 +9,7 @@
   import Toast from './components/ui/Toast.svelte';
   import OfflineBar from './components/ui/OfflineBar.svelte';
   import Palette from './components/palette/Palette.svelte';
+  import { paletteShown } from './lib/palette';
   import Downloads from './views/Downloads/Downloads.svelte';
   import Search from './views/Search/Search.svelte';
   import Artist from './views/Artist/Artist.svelte';
@@ -51,6 +52,7 @@
 
   let paletteOpen = $state(false);
   const togglePalette = () => (paletteOpen = !paletteOpen);
+  $effect(() => { paletteShown.set(paletteOpen && inApp); });
 
   // the one queue poll for the whole app (Downloads, Settings, the sidebar count and the cover light read it)
   const { queue } = downloads;
