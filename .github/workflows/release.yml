@@ -173,6 +173,11 @@ jobs:
         with:
           name: Antra-Windows
           path: Antra-Windows.zip
+      # The in-app updater replaces only Antra.exe (docs/UPDATES.md); also keeps old .../latest/download/Antra.exe links alive.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Antra-Windows-exe
+          path: pkg/Antra/Antra.exe
 
   build-linux:
     name: Build Linux
@@ -270,10 +275,12 @@ jobs:
             slice: arm64
             label: Apple Silicon
             dmg: Antra-macOS.dmg
+            app: Antra-macOS-arm64.app.tar.gz
           - runner: macos-15-intel
             slice: x86_64
             label: Intel
             dmg: Antra-macOS-Intel.dmg
+            app: Antra-macOS-Intel.app.tar.gz
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -314,10 +321,19 @@ jobs:
           create-dmg --volname "Antra" --window-pos 200 120 --window-size 600 400 --icon-size 100 \
             --icon "$(basename "$APP")" 175 190 --hide-extension "$(basename "$APP")" \
             --app-drop-link 425 190 "${{ matrix.dmg }}" "$APP"
+      - name: Pack the app bundle for the in-app updater
+        run: |
+          set -eu
+          APP=$(find desktop/build/bin -maxdepth 1 -name "*.app" | head -1)
+          # plain files and folders only (the updater refuses links); no AppleDouble or xattr entries
+          if find "$APP" -type l | grep -q .; then echo "symlink inside the app bundle"; exit 1; fi
+          COPYFILE_DISABLE=1 tar --no-xattrs -czf "${{ matrix.app }}" -C "$(dirname "$APP")" "$(basename "$APP")"
       - uses: actions/upload-artifact@v4
         with:
           name: Antra-macOS-${{ matrix.slice }}
-          path: ${{ matrix.dmg }}
+          path: |
+            ${{ matrix.dmg }}
+            ${{ matrix.app }}
 
   release:
     name: Upload to Release
@@ -334,12 +350,40 @@ jobs:
         run: |
           if [ "${{ github.event.inputs.tag }}" != "" ]; then echo "tag=${{ github.event.inputs.tag }}" >> $GITHUB_OUTPUT
           else echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT; fi
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      # docs/UPDATES.md: a stable tag gets latest.json + latest.json.sig, signed with the release key. relsign
+      # refuses a key that does not match internal/selfupdate/key.go, so nothing is published unsigned or mis-signed.
+      # A pre-release (v3.1.0-rc.1) gets no manifest and is marked prerelease, so .../releases/latest never points at it.
+      - name: Sign the update manifest
+        id: manifest
+        env:
+          ANTRA_RELEASE_SIGNING_KEY: ${{ secrets.ANTRA_RELEASE_SIGNING_KEY }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -eu
+          V="${TAG#v}"
+          if [[ "$V" == *-* ]]; then echo "pre-release $TAG: no update manifest"; echo "prerelease=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$ANTRA_RELEASE_SIGNING_KEY" ]; then echo "::error::secret ANTRA_RELEASE_SIGNING_KEY is not set (docs/UPDATES.md)"; exit 1; fi
+          A="windows/amd64=$PWD/dist/Antra-Windows-exe/Antra.exe linux/amd64=$PWD/dist/Antra-Linux/Antra-Linux.AppImage"
+          A="$A darwin/arm64=$PWD/dist/Antra-macOS-arm64/Antra-macOS-arm64.app.tar.gz darwin/amd64=$PWD/dist/Antra-macOS-x86_64/Antra-macOS-Intel.app.tar.gz"
+          mkdir -p dist/update
+          cd desktop && go run ./cmd/relsign manifest -version "$V" -out ../dist/update $A
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           body_path: packaging/RELEASE_NOTES.md
+          prerelease: ${{ steps.manifest.outputs.prerelease == 'true' }}
           files: |
+            dist/update/latest.json
+            dist/update/latest.json.sig
+            dist/Antra-Windows-exe/Antra.exe
+            dist/Antra-macOS-arm64/Antra-macOS-arm64.app.tar.gz
+            dist/Antra-macOS-x86_64/Antra-macOS-Intel.app.tar.gz
             dist/Antra-Windows/Antra-Windows.zip
             dist/Antra-Linux/Antra-Linux.AppImage
             dist/Antra-Flatpak/Antra-Linux.flatpak

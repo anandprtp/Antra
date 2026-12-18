@@ -14,6 +14,9 @@ Antra is now one native app. The Python engine is gone: metadata, matching, down
 - `Antra-macOS-Intel.dmg`: macOS, Intel.
 - `Antra-Linux.flatpak`: Linux, nothing else to install (`flatpak install --user ./Antra-Linux.flatpak`).
 - `Antra-Linux.AppImage`: Linux; needs `webkit2gtk-4.1` (Ubuntu/Debian `libwebkit2gtk-4.1-0`, Arch `webkit2gtk-4.1`, Fedora `webkit2gtk4.1`).
+- `Antra.exe`, `*.app.tar.gz`, `latest.json(.sig)`: used by the in-app updater; download the zip/DMG/AppImage above instead.
+
+From 3.0 on, Antra updates itself: it checks for a new version at start and every few hours, and installs only what the release key signed (Settings > About; the Flatpak is updated by Flathub).
 
 <details>
 <summary>macOS first launch</summary>
