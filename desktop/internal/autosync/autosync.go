@@ -118,6 +118,17 @@ func (s *Store) List() []Tracked {
 	return out
 }
 
+// WithFile runs fn (a write to this store's file from outside it, such as the old-app import) under the
+// store's lock, then re-reads the file. A writer that already holds this store then waits for fn and
+// writes the merged list, instead of writing its pre-import list back over the import.
+func (s *Store) WithFile(fn func() error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err := fn()
+	s.load()
+	return err
+}
+
 // Upsert adds t or replaces the entry with the same URL.
 func (s *Store) Upsert(t Tracked) error {
 	s.mu.Lock()

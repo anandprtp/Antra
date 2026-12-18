@@ -238,7 +238,7 @@
   .tone.good { color: var(--positive); }
   .tone.bad { color: var(--negative); }
   .tone.plain { color: var(--ink-2); }
-  .badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--caution) 18%, transparent); color: var(--caution); font-weight: 600; font-size: var(--fs-12); white-space: nowrap; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--negative) 14%, transparent); color: var(--negative); font-weight: 600; font-size: var(--fs-12); white-space: nowrap; }
   .badge.sm { height: 20px; padding: 0 8px; }
 
   .main { min-width: 0; display: flex; flex-direction: column; gap: 16px; }

@@ -67,7 +67,8 @@
 </main>
 
 <style>
-  .fr { display: grid; place-items: center; padding: 32px 0; }
+  /* fills the window under the title strip (.page pads 16 + 48), so the card sits centred, not in the top half */
+  .fr { display: grid; place-items: center; padding: 32px 0; min-height: calc(100vh - var(--title-h) - 64px); }
   .inner { width: min(640px, 100%); display: flex; flex-direction: column; align-items: flex-start; container-type: inline-size; }
   .disc { width: 56px; height: 56px; border-radius: 50%; background: var(--light); box-shadow: inset 0 0 0 16px var(--ground), inset 0 0 0 19px var(--light); margin-bottom: 28px; }
   h1 { font-size: clamp(40px, 9cqi, 72px); }

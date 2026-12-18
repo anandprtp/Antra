@@ -41,7 +41,7 @@
   .lyr { position: relative; max-height: min(38vh, 340px); overflow-y: auto; padding: 18px 20px; overscroll-behavior: contain; }
   ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
   .line {
-    display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 10px; font-size: 18px; line-height: 1.35; font-weight: 600;
+    display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 10px; font-size: var(--fs-16); line-height: 1.5; font-weight: 600;
     color: var(--ink-3); transition: color var(--t-2, 200ms) var(--ease-out, ease);
   }
   .line.past { color: var(--ink-2); }

@@ -16,6 +16,25 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/secrets"
 )
 
+// importMerge runs merge under the open tracked or history store's lock (the store re-reads the file
+// after), or, when that store is not open, under c7Mu so it cannot open mid-merge with the old list.
+// It never opens a store itself: opening renames an unreadable file, and the import leaves that alone.
+func (a *App) importMerge(tracked bool, merge func() error) error {
+	c7Mu.Lock()
+	var s interface{ WithFile(func() error) error }
+	if t := trackeds[a]; tracked && t != nil {
+		s = t
+	} else if h := histors[a]; !tracked && h != nil {
+		s = h
+	}
+	if s == nil {
+		defer c7Mu.Unlock()
+		return merge()
+	}
+	c7Mu.Unlock()
+	return s.WithFile(merge)
+}
+
 // legacyDir is where the old app's files live; tests point it at a temp dir.
 var legacyDir = func() string { return legacycfg.Dir(runtime.GOOS, os.Getenv) }
 
@@ -109,21 +128,23 @@ func (a *App) ImportOld(overwriteSettings bool) (rep ImportReport) {
 			rep.Accounts = append(rep.Accounts, c.label)
 		}
 	}
+	// The merges run under each store's own lock and the store re-reads the file after, so a history or
+	// tracked write already running (recordHistory, auto-sync) cannot write its old list over the import.
 	var err1, err2 error
-	rep.Tracked, err1 = mergeFile(filepath.Join(st.dir, "tracked.json"), old.Tracked, []string{"url"}, 0)
+	err1 = a.importMerge(true, func() (err error) {
+		rep.Tracked, err = mergeFile(filepath.Join(st.dir, "tracked.json"), old.Tracked, []string{"url"}, 0)
+		return err
+	})
 	for i := range old.History {
 		if old.History[i].Origin == "" {
 			old.History[i].Origin = "import"
 		}
 	}
-	rep.History, err2 = mergeFile(filepath.Join(st.dir, historyFile), old.History, []string{"date", "url"}, 500)
+	err2 = a.importMerge(false, func() (err error) {
+		rep.History, err = mergeFile(filepath.Join(st.dir, historyFile), old.History, []string{"date", "url"}, 500)
+		return err
+	})
 	errs = append(errs, err1, err2)
-	if rep.History > 0 || rep.Tracked > 0 { // the open stores hold the old lists; reopen them from disk
-		c7Mu.Lock()
-		delete(histors, a)
-		delete(trackeds, a)
-		c7Mu.Unlock()
-	}
 	if err := errors.Join(errs...); err != nil {
 		rep.Err = err.Error()
 		if rep.Settings == 0 && len(rep.Accounts) == 0 && rep.History == 0 && rep.Tracked == 0 {
