@@ -1,15 +1,16 @@
 <script lang="ts">
-  // Settings > Sources & sync (C7-R7, C7-R13): which download sources are used, when tracked playlists are checked,
+  // Settings > Sources & sync (C7-R7, C7-R13): which download sources are used (components/settings/SourceOrder), when tracked playlists are checked,
   // the tracked playlists themselves (switch, remove, Sync now, the last result) and the Apple Music country.
   // Rows come from the catalog (area "sources"); the kinds multiselect, time and days get their own controls here.
   import { onMount } from 'svelte';
   import { CATALOG } from '../../lib/settingsCatalog';
   import { TrackedPlaylists, SetTrackedEnabled, UntrackPlaylist, RunAutoSync, AutoSyncStatus } from '../../lib/api';
-  import { skipKey, SOURCE_LABELS, DAYS, DAY_NAMES, hasDay, toggleDay, toggleSource, timeValue, parseTime, storefronts, type Tracked, type SyncResult } from '../../lib/mylibrary';
+  import { skipKey, DAYS, DAY_NAMES, hasDay, toggleDay, timeValue, parseTime, storefronts, type Tracked, type SyncResult } from '../../lib/mylibrary';
   import { go } from '../../lib/route';
   import { toast } from '../../lib/toast';
   import { t } from '../../lib/i18n';
   import Row from '../../components/settings/Row.svelte';
+  import SourceOrder from '../../components/settings/SourceOrder.svelte';
   import Switch from '../../components/ui/Switch.svelte';
   import Icon from '../../components/ui/Icon.svelte';
   import Dialog from '../../components/ui/Dialog.svelte';
@@ -17,7 +18,6 @@
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let { prefs, saved, set }: { prefs: Record<string, any>; saved: Record<string, number>; set: (k: string, v: unknown) => void } = $props();
   const row = (k: string) => CATALOG.find((r) => r.key === k)!;
-  const SOURCES = row('disabled_sources').values ?? [];
 
   let tracked = $state<Tracked[] | null>(null);
   let trackedErr = $state(false);
@@ -32,8 +32,6 @@
   async function loadLast() { try { last = (await AutoSyncStatus()) as SyncResult; } catch { /* nothing to show */ } }
   onMount(() => { void loadTracked(); void loadLast(); });
 
-  const disabled = $derived<string[]>(prefs.disabled_sources ?? []);
-  const inUse = $derived(SOURCES.length - disabled.length);
   const time = $derived(timeValue(prefs.auto_sync_hour ?? 3, prefs.auto_sync_minute ?? 0));
   function setTime(v: string) {
     const p = parseTime(v);
@@ -74,18 +72,7 @@
   const failedRuns = $derived((last?.Playlists ?? []).filter((p) => p.Err));
 </script>
 
-<div class="jump" data-key="disabled_sources">
-  <Row label={t('settings.sources_label')} help={t('settings.sources_help')} saved={saved.disabled_sources}>
-    <div class="grid">
-      {#each SOURCES as id (id)}
-        {@const on = !disabled.includes(id)}
-        <Switch label={SOURCE_LABELS[id] ?? id} checked={on} disabled={on && inUse === 1}
-          onchange={(v) => set('disabled_sources', toggleSource(SOURCES, disabled, id, v))} />
-      {/each}
-    </div>
-    {#if inUse === 1}<p class="t-12 ink-3">{t('settings.sources_last')}</p>{/if}
-  </Row>
-</div>
+<SourceOrder {prefs} {saved} {set} />
 
 <div class="jump" data-key="auto_sync_enabled">
   <Row label={row('auto_sync_enabled').label} help={row('auto_sync_enabled').help} saved={saved.auto_sync_enabled}>
@@ -171,7 +158,6 @@
 <style>
   .jump { border-radius: 22px; scroll-margin: 24px; }
   .jump.inline { border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 24px; }
   .when { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; transition: opacity var(--t-2, 200ms); }
   .when.off { opacity: .5; }
   .time { height: 36px; padding: 0 12px; border: 0; border-radius: var(--r-input); background: var(--raised); color: var(--ink); color-scheme: inherit; font-variant-numeric: tabular-nums; }

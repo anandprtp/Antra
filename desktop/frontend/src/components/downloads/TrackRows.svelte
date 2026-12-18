@@ -27,11 +27,12 @@
   {#each rows.length > shown ? rows.slice(0, shown) : rows as r, i (r.id)}
     {#if !only || only(r)}
     {@const p = r.state === 'running' ? rowShare(r) : undefined}
+    {@const sub = rowSub(r)}
     <li class="row" data-state={r.state}>
       <span class="n num t-14">{#if r.state === 'done' || r.state === 'skipped'}<Icon name="check" size={16} label={rowState(r)} />{:else}{i + 1}{/if}</span>
       <span class="tx">
         <bdi class="t t-14" title={r.title}>{r.title}</bdi>
-        <bdi class="a t-12 ink-2">{rowSub(r)}</bdi>
+        <bdi class="a t-12 ink-2" title={r.state === 'failed' ? sub : undefined}>{sub}</bdi>
       </span>
       <span class="st t-12 num">{st(r)}</span>
       <span class="act">

@@ -45,7 +45,8 @@ for (const r of rows) ok(`${r.key}: area, label, kind`, AREAS.includes(r.area) &
 const naming = read(path.join(D, 'internal/naming/naming.go'));
 const ALIASES = ['keep', 'hyphen', 'rename', 'keep_both', 'tags_only', 'retag'];
 const allowed = {};
-for (const src of [goSrc, naming]) {
+const sourcesGo = read(path.join(D, 'app_sources.go')); // source_mode's oneOf (custom source order)
+for (const src of [goSrc, naming, sourcesGo]) {
   for (const m of src.matchAll(/oneOf\(\w+\.(\w+),([^)]*)\)/g)) {
     const key = field2key[m[1]];
     if (!key) continue;
@@ -56,13 +57,17 @@ for (const a of ALIASES) ok(`alias ${a} is still in the Go source`, naming.inclu
 const fmt = read(path.join(D, 'internal/format/format.go')).match(/const \(([\s\S]*?)\)/)[1];
 allowed.format = [...fmt.matchAll(/Format = "([^"]+)"/g)].map((m) => m[1]);
 allowed.disabled_tags = [...read(path.join(D, 'internal/tag/tag.go')).match(/var Toggles = \[\]string\{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+// source_order offers exactly Go's format.Sources, in its order (Qobuz is not a v3 source)
+const goSources = [...read(path.join(D, 'internal/format/format.go')).match(/var Sources = \[\]string\{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+const so = rows.find((r) => r.key === 'source_order');
+ok('source_order values are format.Sources in order', so && JSON.stringify(so.values) === JSON.stringify(goSources) && !goSources.includes('qobuz'), { row: so && so.values, go: goSources });
 ok('found the choice lists', Object.keys(allowed).length >= 16, Object.keys(allowed));
 for (const [key, vals] of Object.entries(allowed)) {
   const r = goRows.find((x) => x.key === key);
   ok(`${key}: values are exactly what normalize keeps`, r && Array.isArray(r.values) && same(r.values, vals), { row: r && r.values, go: vals });
 }
 // C7 Task 1 keys: one row each in area sources, with the kind the plan names (their Go side lands in Task 1)
-const SRC = { disabled_sources: 'multiselect', auto_sync_enabled: 'switch', auto_sync_hour: 'time', auto_sync_minute: 'time', auto_sync_days: 'days', apple_storefront: 'select' };
+const SRC = { source_mode: 'segmented', source_order: 'multiselect', disabled_sources: 'multiselect', auto_sync_enabled: 'switch', auto_sync_hour: 'time', auto_sync_minute: 'time', auto_sync_days: 'days', apple_storefront: 'select' };
 for (const [k, kind] of Object.entries(SRC)) { const rs = rows.filter((r) => r.key === k); ok(`${k}: one catalog row, area sources, kind ${kind}`, rs.length === 1 && rs[0].area === 'sources' && rs[0].kind === kind, rs); }
 for (const r of goRows) if ((r.kind === 'segmented' || r.kind === 'select') && (key_in(allowed, r.key) || (r.values && r.values.length))) ok(`${r.key}: a choice row has Go's list`, key_in(allowed, r.key));
 function key_in(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }

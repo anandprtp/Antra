@@ -5,7 +5,7 @@ import { writable, get } from 'svelte/store';
 import { t } from './i18n';
 
 export type RowState = 'queued' | 'running' | 'done' | 'skipped' | 'failed';
-export interface Row { id: string; title: string; artist: string; state: RowState; kind: string; err: string; notes: string[] | null;
+export interface Row { id: string; title: string; artist: string; state: RowState; kind: string; err: string; notes: string[] | null; tried?: string[] | null;
   done: number; total: number; quality: string; source: string; file: string }
 export interface Counts { done: number; skipped: number; failed: number; total: number }
 export interface Summary { Done: number; Skipped: number; Failed: number; DailyLimit: number; Cancelled: boolean; SignedOut: boolean;
@@ -84,9 +84,31 @@ export function sourcesLine(src: Record<string, number> | null | undefined): str
   }
   return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v}`).join(' · ');
 }
-/** The row's second line: why it failed (kind copy only), or the artist plus what served it and any after-save notes. */
+// Go's per-source answers ("amazon:lossless: not available") as copy keys; the raw text itself is never shown.
+const WHY_RULES: [RegExp, string][] = [
+  [/^not available$/, 'not_available'], [/^format not offered$/, 'format'], [/^no ISRC$/, 'no_isrc'], [/^no match$/, 'no_match'],
+  [/FFmpeg/, 'needs_ffmpeg'], [/daily limit/, 'daily_limit'], [/temporarily unavailable|timed out|rate limited/, 'busy'],
+  [/wrong song/, 'wrong_song'], [/preview or cut-off/, 'preview'], [/only 16-bit|bit depth/, 'quality'],
+  [/refused|unreadable|not audio/, 'bad_file'],
+];
+/** "Amazon Music: not available for this track", one line per source (a source's steps that answered alike once).
+ *  An unknown service is left out; an unknown answer reads as the generic "didn't work". */
+export function triedCopy(tried: string[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const line of arr<string>(tried)) {
+    const m = /^([a-z_]+)(?::[a-z0-9_]*)?: (.*)$/.exec(String(line));
+    const source = m ? serviceName(m[1]) : '';
+    if (!m || !source) continue;
+    const hit = WHY_RULES.find(([re]) => re.test(m[2]));
+    const s = t(`downloads.why.${hit ? hit[1] : 'failed'}`, { source });
+    if (!out.includes(s)) out.push(s);
+  }
+  return out;
+}
+/** The row's second line: why it failed (what each source answered when that is known, else the kind's copy), or the
+ *  artist plus what served it and any after-save notes. */
 export function rowSub(r: Row): string {
-  if (r.state === 'failed') return failCopy(r.kind);
+  if (r.state === 'failed') { const why = r.kind === 'no_source' ? triedCopy(r.tried) : []; return why.length ? why.join(' · ') : failCopy(r.kind); }
   const parts = [r.artist];
   if (r.state === 'done') parts.push(r.quality, Object.hasOwn(SOURCE_NAME, r.source) ? SOURCE_NAME[r.source] : '');
   const s = parts.filter(Boolean).join(' · ');
