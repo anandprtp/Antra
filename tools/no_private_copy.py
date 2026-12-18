@@ -1,7 +1,8 @@
 """Fail if repo files copy private code. Usage: no_private_copy.py <antra-go-dir> <repo-dir>
 
 Reports identical files and any run of 8 identical significant lines
-(blank, bracket-only, import/package and comment lines don't count).
+(blank, bracket-only, import/package and comment lines don't count, nor the
+lines inside a Go `import ( ... )` block: those are standard-library and module paths).
 """
 import os, re, sys
 
@@ -18,6 +19,7 @@ WINDOW = 8
 # Public pre-rewrite trees the private repo was itself derived from; porting from them is allowed.
 LEGACY = {"antra", "antra-wails", "antra_shared"}
 _TRIVIAL = re.compile(r"^[\s{}()\[\];,]*$")
+_IMPORT_SPEC = re.compile(r'^(?:[A-Za-z_][A-Za-z0-9_]*\s+|[._]\s+)?"[^"\s]+"$')
 
 
 def ignored(path, go_side):
@@ -35,8 +37,19 @@ def ignored(path, go_side):
 def significant(text):
     """[(lineno, normalised line)] for non-trivial lines."""
     out = []
+    in_imports = False
     for i, raw in enumerate(text.splitlines(), 1):
         s = raw.strip()
+        if in_imports:  # only quoted paths, optionally aliased (`x "a/b"`, `_ "a"`, `. "a"`), until `)`
+            if s == ")":
+                in_imports = False
+                continue
+            if _IMPORT_SPEC.match(s) or not s or s.startswith("//"):
+                continue
+            in_imports = False  # anything else ends the block: never hide real code behind an unclosed import
+        if s == "import (":
+            in_imports = True
+            continue
         if _TRIVIAL.match(s) or s.startswith(("//", "#", "/*", "*", "<!--")):
             continue
         if re.match(r"^(import|package)\b", s):

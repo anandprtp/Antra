@@ -52,6 +52,20 @@ def main():
         write(go, "t.go", triv); write(repo, "t2.go", triv + "x := 1\n")
         res.append(case("trivial lines ignored", not [h for h in scan(go, repo) if "t2.go" in h[0]]))
 
+        # F-1: a Go import block of 8+ standard-library paths is not a copy...
+        imps = "import (\n" + "".join(f'\t"pkg{i}/sub"\n' for i in range(10)) + '\n\tal "mod/x"\n)\n'
+        write(go, "imp.go", "package g\n" + imps + "func G() {}\n")
+        write(repo, "imp2.go", "package r\n" + imps + "func R() {}\n")
+        res.append(case("go import block ignored", not [h for h in scan(go, repo) if "imp2.go" in h[0]]))
+        # ...but a real copied block is still caught, next to an import block or hidden behind an unclosed one
+        write(repo, "imp3.go", "package r\n" + imps + BLOCK)
+        res.append(case("copy after import block reported", len([h for h in scan(go, repo) if "imp3.go" in h[0]]) == 1))
+        write(repo, "imp4.go", "package r\nimport (\n" + BLOCK)
+        res.append(case("copy inside unclosed import still reported", len([h for h in scan(go, repo) if "imp4.go" in h[0]]) == 1))
+        quoted = "\n".join(f'"line{i} value"' for i in range(8)) + "\n"
+        write(go, "q.go", "package q\n" + quoted); write(repo, "q2.go", "package q\nfunc f() {\n" + quoted + "}\n")
+        res.append(case("quoted lines outside an import block still counted", len([h for h in scan(go, repo) if "q2.go" in h[0]]) == 1))
+
         # ignored paths
         for rel in ["node_modules/m/x.js", "desktop/frontend/dist/x.js", "go.sum", "package-lock.json", "LICENSE.txt"]:
             write(go, rel, BLOCK); write(repo, rel, BLOCK)
@@ -59,7 +73,7 @@ def main():
         res.append(case("ignored paths", not bad))
 
         # skip lists: private block must still be caught in look-alike dirs, ignored only at exact generated paths
-        for rel in ["desktop/internal/build/x.go", "desktop/dist/x.go", "desktop/frontend/src/dist/x.go", "desktop/x.html", "tools/y.go"]:
+        for rel in ["desktop/internal/build/x.go", "desktop/dist/x.go", "desktop/frontend/dist2/x.go", "desktop/x.html", "tools/y.go"]:
             write(go, "priv.go", BLOCK)
             write(repo, rel, "package p\n" + BLOCK)
             found = [h for h in scan(go, repo) if h[0].startswith("repo/" + rel + ":")]

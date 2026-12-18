@@ -50,7 +50,7 @@
 </script>
 
 <div class="search" bind:this={page}>
-  <h1 class="sr-only">{t('search.title')}</h1>
+  <h1 class="t-22">{t('search.title')}</h1>
   <div class="field">
     <Icon name="search" size={22} />
     <input bind:this={field} bind:value={text} onkeydown={fieldKey} class="t-22" type="search" spellcheck="false" autocomplete="off"
@@ -123,6 +123,7 @@
 
 <style>
   .search { padding: 8px 0 32px; max-width: 1120px; }
+  h1 { margin: 0 0 20px; }
   .field { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 10px 0 18px; border-radius: var(--r-input); background: var(--surface); color: var(--ink-3); }
   .field:focus-within { color: var(--ink-2); }
   input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; color: var(--ink); font: inherit; font-weight: 500; }

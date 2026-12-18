@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // TestSweepStale (M1): leftover sign-in profiles from a quit mid login are removed at the next start;
@@ -23,6 +24,10 @@ func TestSweepStale(t *testing.T) {
 	keep := []string{"antra-preview-1", "antra_chrome_logins", "other_login_1", "antra_login_1"}
 	for _, d := range keep {
 		mk(filepath.Join(tmp, d))
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	for _, d := range append(append([]string{}, stale...), keep...) {
+		os.Chtimes(filepath.Join(tmp, d), old, old)
 	}
 	os.WriteFile(filepath.Join(tmp, "antra_chrome_login_file"), []byte("not a dir"), 0o600)
 	sentinel := filepath.Join(outside, "keep.txt")
@@ -49,5 +54,35 @@ func TestSweepStale(t *testing.T) {
 		if _, err := os.Lstat(link); err != nil {
 			t.Error("removed a link (only real folders are swept)")
 		}
+	}
+}
+
+// TestSweepStaleKeepsLiveLogin: a second app instance must not delete the sign-in profile of a login
+// running in the first. A profile younger than staleAge is kept; the same name made old is removed.
+func TestSweepStaleKeepsLiveLogin(t *testing.T) {
+	for _, tmp := range []string{t.TempDir(), filepath.Join(t.TempDir(), "a[b]")} { // a "[" in the temp path must not stop the sweep
+		sweepCase(t, tmp)
+	}
+}
+
+func sweepCase(t *testing.T, tmp string) {
+	t.Helper()
+	live := filepath.Join(tmp, "antra_chrome_login_live")
+	dead := filepath.Join(tmp, "antra_edge_login_dead")
+	for _, d := range []string{live, dead} {
+		if err := os.MkdirAll(filepath.Join(d, "Default"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-staleAge - time.Minute)
+	os.Chtimes(dead, old, old)
+
+	SweepStale(tmp)
+
+	if _, err := os.Lstat(live); err != nil {
+		t.Error("removed the profile of a login that may still be running in another instance")
+	}
+	if _, err := os.Lstat(dead); err == nil {
+		t.Error("left an old profile behind")
 	}
 }

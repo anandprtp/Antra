@@ -366,3 +366,36 @@ func TestImportPartialMarksImported(t *testing.T) {
 		t.Error("a partial import is offered again as if nothing was written")
 	}
 }
+
+// TestImportSurvivesInFlightWriter: a history or tracked write that already holds its store when the import
+// runs (recordHistory mid-call, an auto-sync Upsert) must not write the pre-import list back over the import.
+func TestImportSurvivesInFlightWriter(t *testing.T) {
+	a, _, _ := importRig(t, fullOld, oldHistory)
+	hs, err := a.historyStore() // held across the import, as an in-flight recordHistory holds it
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err := a.trackedStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep := a.ImportOld(false); rep.Err != "" || rep.History != 2 || rep.Tracked == 0 {
+		t.Fatalf("%+v", rep)
+	}
+	if err := hs.Add(history.Entry{Date: "2026-12-01T00:00:00Z", Link: "https://x/new"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ts.Upsert(autosync.Tracked{URL: "https://x/newlist"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(history.Open(filepath.Join(a.acc.dir, history.FileName)).List()); n != 3 {
+		t.Errorf("history on disk has %d entries, want 3 (2 imported + 1 written by the held store)", n)
+	}
+	got := map[string]bool{}
+	for _, tr := range autosync.OpenStore(filepath.Join(a.acc.dir, "tracked.json")).List() {
+		got[tr.URL] = true
+	}
+	if !got["https://open.spotify.com/playlist/abc"] || !got["https://x/newlist"] {
+		t.Errorf("tracked on disk lost the import or the new entry: %v", got)
+	}
+}
