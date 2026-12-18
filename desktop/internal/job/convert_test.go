@@ -365,3 +365,39 @@ func TestReasonsListEveryStep(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestALAC16Downconverts(t *testing.T) {
+	ff := needFF(t)
+	c, fk, lib, _ := libSetup(t)
+	fk.Stream("deezer", "111", gen(t, ff, sine, "-ar", "96000", "-sample_fmt", "s32", "-c:a", "flac", "-f", "flac"), "audio/flac")
+	r, err := DownloadTrack(ctx, c, lib, tagged, Config{Format: format.ALAC16, FFmpeg: ff}, nil)
+	if err != nil || r.Format != "ALAC 16-bit/48kHz" || !strings.HasSuffix(r.Path, ".m4a") {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if i := probe(t, ff, r.Path); i.Codec != "alac" || i.Bits != 16 || i.SampleRate != 48000 {
+		t.Fatalf("%+v", i)
+	}
+}
+
+func TestALAC24KeepsDepthAndRefusesSixteen(t *testing.T) {
+	ff := needFF(t)
+	c, fk, lib, _ := libSetup(t)
+	fk.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
+	fk.Stream("tidal", "222", gen(t, ff, sine, "-ar", "96000", "-sample_fmt", "s32", "-c:a", "flac", "-f", "flac"), "audio/flac")
+	cfg := Config{Format: format.ALAC24, FFmpeg: ff, SourceOrder: []string{"tidal"}}
+	r, err := DownloadTrack(ctx, c, lib, tagged, cfg, nil)
+	if err != nil || r.Format != "ALAC 24-bit/96kHz" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if i := probe(t, ff, r.Path); i.Codec != "alac" || i.Bits != 24 || i.SampleRate != 96000 {
+		t.Fatalf("%+v", i)
+	}
+	c2, fk2, lib2, _ := libSetup(t)
+	fk2.IDsBody = map[string]any{"deezer": nil, "tidal": "222", "asin": nil}
+	fk2.Stream("tidal", "222", gen(t, ff, sine, "-ar", "44100", "-sample_fmt", "s16", "-c:a", "flac", "-f", "flac"), "audio/flac")
+	_, err = DownloadTrack(ctx, c2, lib2, tagged, cfg, nil)
+	var ns *NoSourceError
+	if !errors.As(err, &ns) || !strings.Contains(strings.Join(ns.Reasons, ";"), "only 16-bit, refused") {
+		t.Fatalf("a 16-bit body passed as ALAC 24-bit: %v", err)
+	}
+}

@@ -47,6 +47,8 @@ var encoders = map[format.Format]struct {
 	format.FLAC24: {"flac", "flac", 0, "flac"},
 	format.FLAC16: {"flac", "flac", 0, "flac"},
 	format.ALAC:   {"alac", "ipod", 0, "alac"},
+	format.ALAC24: {"alac", "ipod", 0, "alac"},
+	format.ALAC16: {"alac", "ipod", 0, "alac"},
 	format.AAC:    {"aac", "ipod", 256, "aac"},
 	format.MP3:    {"libmp3lame", "mp3", 320, "mp3"},
 	format.Opus:   {"libopus", "opus", 160, "opus"},
@@ -89,14 +91,14 @@ func lossyLabel(f format.Format, kbps int) string {
 	return lossyNames[f] + " " + strconv.Itoa(kbps) + "kbps"
 }
 
-// needsDown is the flac16 rule: more than 16 bits (or unknown) or more than 48 kHz must be converted.
+// needsDown is the 16-bit rule (FLAC or ALAC 16-bit): more than 16 bits (or unknown) or more than 48 kHz must be converted.
 func needsDown(f format.Format, bits, rate int) bool {
-	return f == format.FLAC16 && (bits > 16 || bits == 0 || rate > 48000)
+	return f.Bits() == 16 && (bits > 16 || bits == 0 || rate > 48000)
 }
 
-// only16 is flac24 without the 16-bit fallback: a body under 24 bits (or unknown) is refused.
+// only16 is a 24-bit target (FLAC or ALAC) without the 16-bit fallback: a body under 24 bits (or unknown) is refused.
 func only16(cfg Config, bits int) error {
-	if cfg.Format != format.FLAC24 || cfg.Allow16 {
+	if cfg.Format.Bits() != 24 || cfg.Allow16 {
 		return nil
 	}
 	if bits == 0 {
@@ -215,7 +217,7 @@ func prepareFile(ctx context.Context, cfg Config, t meta.Track, source, part str
 			return "", "", 0, 0, 0, err
 		}
 		if needsDown(f, bits, rate) {
-			j.Codec = "flac"
+			j.Codec = enc.codec
 			if bits > 16 || bits == 0 {
 				j.SampleFmt, bits = "s16", 16
 			}
@@ -231,7 +233,7 @@ func prepareFile(ctx context.Context, cfg Config, t meta.Track, source, part str
 		}
 		obits, orate = bits, rate
 		name := "FLAC"
-		if f == format.ALAC {
+		if enc.probe == "alac" {
 			name = "ALAC"
 		}
 		label = losslessLabel(name, bits, rate)

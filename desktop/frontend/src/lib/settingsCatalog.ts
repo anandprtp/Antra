@@ -57,7 +57,7 @@ export const TOKENS = ['artist', 'album_artist', 'album', 'title', 'track', 'dis
   'main_artists', 'feat_artists', 'all_artists', 'type', 'today'];
 
 const LABELS: Record<string, string> = {
-  flac: 'FLAC (best available)', flac24: 'FLAC 24-bit', flac16: 'FLAC 16-bit', alac: 'ALAC', aac: 'AAC', opus: 'Opus', mp3: 'MP3',
+  flac: 'FLAC (best available)', flac24: 'FLAC 24-bit', flac16: 'FLAC 16-bit', alac: 'ALAC (best available)', alac24: 'ALAC 24-bit', alac16: 'ALAC 16-bit', aac: 'AAC', opus: 'Opus', mp3: 'MP3',
   smart_dedup: 'Smart dedupe', full_albums: 'Full albums',
   skip: 'Skip it', overwrite: 'Overwrite', append_counter: 'Keep both', tag_only: 'Update tags only',
   album: 'Album folder', file: 'Just the file',
@@ -78,7 +78,7 @@ const CASING = ['nothing', 'lower', 'upper', 'start', 'sentence'];
 
 export const CATALOG: SettingRow[] = [
   // Download
-  { key: 'format', area: 'download', label: 'Format', kind: 'select', values: ['flac', 'flac24', 'flac16', 'alac', 'aac', 'opus', 'mp3'], help: 'What each track is saved as.' },
+  { key: 'format', area: 'download', label: 'Format', kind: 'select', values: ['flac', 'flac24', 'flac16', 'alac', 'alac24', 'alac16', 'aac', 'opus', 'mp3'], help: 'What each track is saved as.' },
   { key: 'allow_16bit_fallback', area: 'download', label: 'Allow 16-bit', kind: 'switch', help: 'When 24-bit is asked for but only 16-bit exists, keep the 16-bit copy.' },
   { key: 'prefer_explicit', area: 'download', label: 'Prefer explicit versions', kind: 'switch', help: 'Pick the explicit version when both exist.' },
   { key: 'strict_matching', area: 'download', label: 'Strict matching', kind: 'switch', help: 'Skip a track rather than take a close match.' },

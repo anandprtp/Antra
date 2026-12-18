@@ -155,6 +155,13 @@ func (o *Old) fromConfig(cfg map[string]any) {
 			o.Settings[to] = v
 		}
 	}
+	// v2 output formats with a pinned depth (lossless-16/24, alac-16/24) and its aliases
+	if v, ok := o.Settings["format"].(string); ok {
+		if m, ok := map[string]string{"lossless-24": "flac24", "lossless-16": "flac16", "alac-24": "alac24", "alac-16": "alac16",
+			"lossless": "flac", "source": "flac", "m4a": "aac"}[strings.ToLower(v)]; ok {
+			o.Settings["format"] = m
+		}
+	}
 	// A nil template means "keep the default"; an empty one is a flat layout and is copied.
 	if v, ok := cfg["folder_structure_template"]; ok && v != nil {
 		o.Settings["folder_structure_template"] = v

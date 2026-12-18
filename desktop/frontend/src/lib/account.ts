@@ -29,7 +29,7 @@ export const getSettings = (): Promise<Prefs> => Settings()
 export const saveSettings = (p: Prefs) => SetSettings(p as any)
 export const FORMATS: [string, string][] = [
   ['flac', 'FLAC (best available)'], ['flac24', 'FLAC 24-bit'], ['flac16', 'FLAC 16-bit'],
-  ['alac', 'ALAC'], ['aac', 'AAC'], ['opus', 'Opus'], ['mp3', 'MP3'],
+  ['alac', 'ALAC (best available)'], ['alac24', 'ALAC 24-bit'], ['alac16', 'ALAC 16-bit'], ['aac', 'AAC'], ['opus', 'Opus'], ['mp3', 'MP3'],
 ]
 
 import { PreviewLinks, PickPlaylistFile, DownloadSelection, CancelPreview } from './api'
