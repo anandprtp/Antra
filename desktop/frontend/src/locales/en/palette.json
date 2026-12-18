@@ -15,6 +15,7 @@
   "theme_dark": "Theme: Dark",
   "theme_light": "Theme: Light",
   "theme_system": "Theme: Follow the system",
+  "theme_named": "Theme: {name}",
   "artwork_on": "Artwork theme: On",
   "artwork_off": "Artwork theme: Off",
   "font": "Font: {name}",
@@ -48,6 +49,7 @@
   "appearance": {
     "theme": "Theme", "theme_help": "Dark is how Antra is meant to look.",
     "dark": "Dark", "light": "Light", "system": "System",
+    "themes": "Colour theme", "themes_help": "A whole palette for the app, light or dark. Each one is checked for readable contrast.",
     "motion": "Motion",
     "motion_auto": "Chosen for this computer.",
     "motion_full": "Every transition and the moving light.",

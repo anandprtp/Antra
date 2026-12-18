@@ -7,6 +7,7 @@
   function measure() {
     const b = el?.querySelector<HTMLElement>('[aria-checked="true"]');
     if (b && el) { el.style.setProperty('--x', b.offsetLeft + 'px'); el.style.setProperty('--w', b.offsetWidth + 'px'); }
+    else el?.style.setProperty('--w', '0px'); // nothing chosen here (Theme while a colour theme is on): no pill
   }
   $effect(() => { void value; void options.length; measure(); });
   // an option added later (Apple once its health answers: six options get the dense padding) or the font arriving
@@ -29,7 +30,7 @@
 
 <div bind:this={el} class="seg" class:dense={options.length > 5} role="radiogroup" aria-label={label}>
   {#each options as o, i (o.id)}
-    <button type="button" role="radio" class="t-14" aria-checked={value === o.id} tabindex={value === o.id ? 0 : -1}
+    <button type="button" role="radio" class="t-14" aria-checked={value === o.id} tabindex={value === o.id || (i === 0 && !options.some((x) => x.id === value)) ? 0 : -1}
       onclick={() => onchange(o.id)} onkeydown={(e) => key(e, i)}>{o.label}{#if o.dot}<span class="hdot" data-h={o.dot.state} data-tip={o.dot.tip} role="img" aria-label={o.dot.tip}></span>{/if}</button>
   {/each}
 </div>

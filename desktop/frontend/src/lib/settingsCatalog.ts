@@ -141,7 +141,7 @@ export const CATALOG: SettingRow[] = [
   { key: 'post_command_mode', area: 'after', label: 'When', kind: 'segmented', values: ['track', 'batch'] },
   { key: 'post_command_timeout', area: 'after', label: 'Time limit', kind: 'number', help: 'Seconds, 1 to 600.' },
   // Appearance: app-only (localStorage), rendered by Task 8's Appearance component
-  { key: 'theme', area: 'appearance', label: 'Theme', kind: 'app' },
+  { key: 'theme', area: 'appearance', label: 'Theme', kind: 'app', help: 'Dark, Light, System or a colour theme: Oat & Plum, Cobalt Paper, Bordeaux, Teal & Coral, Forest, Midnight, Aubergine.' },
   { key: 'custom_colours', area: 'appearance', label: 'Custom colours', kind: 'app' },
   { key: 'artwork_theme', area: 'appearance', label: 'Artwork theme', kind: 'app' },
   { key: 'font', area: 'appearance', label: 'Font', kind: 'app' },
