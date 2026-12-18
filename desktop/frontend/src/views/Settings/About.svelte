@@ -5,10 +5,18 @@
   import { Version, FFmpegFound } from '../../lib/api';
   import Row from '../../components/settings/Row.svelte';
   import ImportPrompt from '../../components/import/ImportPrompt.svelte';
+  import Switch from '../../components/ui/Switch.svelte';
+  import { CATALOG } from '../../lib/settingsCatalog';
+  import { update, aboutLine, checkNow } from '../../lib/update';
 
   // Settings holds a snapshot of settings.json and saves it whole: after an import it must re-read the file,
   // or its next save writes the old values back over the imported ones.
-  let { onimported = () => {} }: { onimported?: () => void } = $props();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let { onimported = () => {}, prefs = null, saved = {}, set = () => {} }: { onimported?: () => void; prefs?: Record<string, any> | null; saved?: Record<string, number>; set?: (k: string, v: unknown) => void } = $props();
+  const upRow = CATALOG.find((r) => r.key === 'check_updates')!;
+  const line = $derived(aboutLine($update, Date.now()));
+  const off = $derived($update?.state === 'off');
+  const moving = $derived($update?.state === 'checking' || $update?.state === 'downloading');
   let importOpen = $state(false);
 
   let version = $state('');
@@ -40,6 +48,13 @@
 </script>
 
 <div data-key="version"><Row label={t('settings.version')}><p class="t-14 num">{version}</p></Row></div>
+<div class="jump" data-key="check_updates">
+  <Row label={t('update.row')} help={t('update.row_help')} saved={saved.check_updates}>
+    {#if prefs && !off}<Switch label={prefs.check_updates ? t('settings.on') : t('settings.off')} name={upRow.label} checked={!!prefs.check_updates} onchange={(v) => set('check_updates', v)} />{/if}
+    <p class="t-14 ink-2" role="status">{t(line.key, line.vars)}</p>
+    {#if !off}<button class="btn imp" disabled={moving} onclick={() => void checkNow()}>{t('update.check_now')}</button>{/if}
+  </Row>
+</div>
 <div data-key="ffmpeg">
   <Row label={t('settings.ffmpeg')} help={t('settings.ffmpeg_help')}>
     <p class="t-14">{ffmpeg === null ? '' : ffmpeg ? t('settings.ffmpeg_yes') : t('settings.ffmpeg_no')}</p>

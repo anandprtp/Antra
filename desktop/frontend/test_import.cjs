@@ -55,7 +55,7 @@ ok('a read failure has its own fixed copy and a Try again button', /\{:else if r
 ok('closing forgets the offer (an import changes it)', /function closed\(\) \{ report = null; offer = null; checked = false; readFailed = false; \}/.test(p));
 const ab = R('src/views/Settings/About.svelte'), st = R('src/views/Settings/Settings.svelte');
 ok('About hands the import result to Settings', /<ImportPrompt bind:open=\{importOpen\} ondone=\{onimported\} \/>/.test(ab));
-ok('Settings re-reads settings.json after an import', /<About onimported=\{reload\} \/>/.test(st) && /function reload\(\) \{ dirty\.clear\(\); void load\(\); \}/.test(st));
+ok('Settings re-reads settings.json after an import', /<About onimported=\{reload\}[^>]*\/>/.test(st) && /function reload\(\) \{ dirty\.clear\(\); void load\(\); \}/.test(st));
 ok('the prompt calls ondone after a successful import', /if \(!r\.Err\) ondone\(\);/.test(p));
 ok('About offers the import', /ImportPrompt/.test(R('src/views/Settings/About.svelte')));
 

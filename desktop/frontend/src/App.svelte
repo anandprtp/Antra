@@ -8,6 +8,8 @@
   import Sidebar from './components/shell/Sidebar.svelte';
   import Toast from './components/ui/Toast.svelte';
   import OfflineBar from './components/ui/OfflineBar.svelte';
+  import UpdateBar from './components/ui/UpdateBar.svelte';
+  import { startUpdatePoll } from './lib/update';
   import Palette from './components/palette/Palette.svelte';
   import { paletteShown } from './lib/palette';
   import Downloads from './views/Downloads/Downloads.svelte';
@@ -73,6 +75,7 @@
 
   onMount(() => {
     void refresh();
+    const stopUpdates = startUpdatePoll();
     downloads.start();
     const offEnd = downloads.onEnd((jobs) => {
       const busy = get(queue).jobs.some((j) => !finished(j));
@@ -113,7 +116,7 @@
     const mouse = (e: MouseEvent) => { if (e.button === 3) goBack(); else if (e.button === 4) goForward(); };
     window.addEventListener('keydown', key);
     window.addEventListener('mouseup', mouse);
-    return () => { offEnd(); stopArtworkTheme(); clearInterval(timer); clearInterval(syncTimer); untip(); window.removeEventListener('keydown', key); window.removeEventListener('mouseup', mouse); };
+    return () => { stopUpdates(); offEnd(); stopArtworkTheme(); clearInterval(timer); clearInterval(syncTimer); untip(); window.removeEventListener('keydown', key); window.removeEventListener('mouseup', mouse); };
   });
 </script>
 
@@ -129,6 +132,7 @@
       <div class="col">
         <main class="content scroll" aria-live="polite" bind:this={content}>
           <OfflineBar />
+          <UpdateBar /><!-- also before sign-in: an update may be what fixes it -->
           <div class="page">
             {#if !inApp || $route.name === 'start'}{#if $views.start}{@const Start = $views.start}<Start ondone={refresh} />{/if}
             {:else if $route.name === 'download'}<Downloads />
