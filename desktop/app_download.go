@@ -358,6 +358,11 @@ func (a *App) jobConfigFor(st Settings) (job.Config, string) {
 	if st.FetchLyrics {
 		cfg.Lyrics = a.lyricsFetcher()
 	}
+	dz := a.deezer()
+	cfg.Enrich = func(ctx context.Context, t *meta.Track) bool { // Deezer first, then iTunes, as the old enricher
+		d := dz.FillAlbumFacts(ctx, t)
+		return meta.FillFromITunes(ctx, nil, t) || d
+	}
 	return cfg, ff
 }
 
