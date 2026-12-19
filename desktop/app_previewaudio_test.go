@@ -58,3 +58,36 @@ func TestLooseMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestLookupAlbumPreview(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case r.URL.Path == "/lookup" && q.Get("id") == "111":
+			// the collection row first, then a song without a preview: both must be skipped
+			w.Write([]byte(`{"results":[{"wrapperType":"collection","collectionId":111},{"kind":"song","previewUrl":""},{"kind":"song","previewUrl":"https://audio.example/apple.m4a"}]}`))
+		case r.URL.Path == "/lookup" && q.Get("id") == "222":
+			w.Write([]byte(`{"results":[{"kind":"song","previewUrl":"https://audio.example/searched.m4a"}]}`))
+		case r.URL.Path == "/lookup" && q.Get("id") == "999":
+			w.Write([]byte(`{"results":[{"kind":"song","previewUrl":"https://audio.example/WRONG.m4a"}]}`))
+		case r.URL.Path == "/search":
+			w.Write([]byte(`{"results":[{"collectionId":999,"collectionName":"Hot Fuss","artistName":"Tribute Band"},{"collectionId":222,"collectionName":"Hot Fuss (Deluxe)","artistName":"The Killers"}]}`))
+		}
+	}))
+	defer srv.Close()
+	old := previewITunesAPI
+	previewITunesAPI = srv.URL
+	defer func() { previewITunesAPI = old; previewLookups.m = map[string]string{} }()
+	previewLookups.m = map[string]string{}
+	ctx, c := context.Background(), srv.Client()
+
+	if got := lookupAlbumPreview(ctx, c, "https://music.apple.com/us/album/hot-fuss/111", "Hot Fuss", "The Killers"); got != "https://audio.example/apple.m4a" {
+		t.Fatalf("apple card by collection id: %q", got)
+	}
+	if got := lookupAlbumPreview(ctx, c, "https://open.spotify.com/album/xyz", "Hot Fuss", "The Killers"); got != "https://audio.example/searched.m4a" {
+		t.Fatalf("spotify card must skip the same-named album by another artist: %q", got)
+	}
+	if got := lookupAlbumPreview(ctx, c, "https://open.spotify.com/album/abc", "Unknown Album", "Nobody"); got != "" {
+		t.Fatalf("no verified album must be empty: %q", got)
+	}
+}
