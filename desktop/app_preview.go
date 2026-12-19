@@ -91,6 +91,22 @@ func (a *App) loaderForLink(l links.Link) (meta.Loader, error) {
 	return a.loaderFor(l.Service), nil
 }
 
+// useSpotifyGuess makes Spotify search the second ISRC guess source: Deezer's search answers [] where Deezer is not
+// offered (India), which left YouTube Music songs without an ISRC, album or year (v2 had its mirrors' text search).
+func (a *App) useSpotifyGuess() {
+	sp, ok := a.loaderFor(links.Spotify).(*meta.Spotify)
+	if !ok {
+		return
+	}
+	enrich.SecondGuess = &enrich.Second{Search: sp.SearchTracks, Full: func(ctx context.Context, hit meta.Track) (meta.Track, bool) {
+		r, err := sp.Load(ctx, links.Link{Service: links.Spotify, Kind: links.Track, ID: hit.SpotifyID}) // ISRC + album date
+		if err != nil || len(r.Tracks) != 1 || r.Tracks[0].ISRC == "" {
+			return meta.Track{}, false
+		}
+		return r.Tracks[0], true
+	}}
+}
+
 func (a *App) deezer() *meta.Deezer {
 	if a.dz != nil {
 		return a.dz
