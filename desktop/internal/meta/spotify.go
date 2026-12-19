@@ -794,6 +794,34 @@ func (s *Spotify) fillISRCs(ctx context.Context, tracks []Track, ids []string) {
 	wg.Wait()
 }
 
+// SearchTracks runs Spotify's own search (searchDesktop) for a song query. Hits carry no ISRC (Load a hit for it).
+// The ISRC guess uses it where Deezer's search answers nothing (Deezer is not offered in some countries, e.g. India).
+func (s *Spotify) SearchTracks(ctx context.Context, q string) ([]Track, error) {
+	var out struct {
+		SearchV2 struct {
+			TracksV2 struct {
+				Items []struct {
+					Item struct {
+						Data spTrack `json:"data"`
+					} `json:"item"`
+				} `json:"items"`
+			} `json:"tracksV2"`
+		} `json:"searchV2"`
+	}
+	if err := s.query(ctx, "searchDesktop", map[string]any{"searchTerm": q, "offset": 0, "limit": 10, "numberOfTopResults": 5,
+		"includeAudiobooks": false, "includeArtistHasConcertsField": false, "includePreReleases": true,
+		"includeLocalConcertsField": false, "includeAuthors": false}, &out); err != nil {
+		return nil, err
+	}
+	var hits []Track
+	for _, it := range out.SearchV2.TracksV2.Items {
+		if d := it.Item.Data; d.id() != "" && d.Name != "" {
+			hits = append(hits, d.toTrack(d.AlbumOfTrack))
+		}
+	}
+	return hits, nil
+}
+
 func (s *Spotify) isrc(ctx context.Context, id string, throttled *atomic.Int32) string {
 	gid, err := spotifyGID(id)
 	if err != nil {

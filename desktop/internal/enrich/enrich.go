@@ -4,10 +4,11 @@ package enrich
 
 import (
 	"context"
-	"errors"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -143,8 +144,21 @@ func GuessISRC(ctx context.Context, d *meta.Deezer, t meta.Track) (string, bool)
 func (lk *lookup) guess(t meta.Track) (meta.Track, bool) {
 	var hits []meta.Track
 	if err := lk.do(func() (e error) { hits, e = lk.d.SearchTracks(lk.ctx, strings.TrimSpace(t.Artist+" "+t.Title)); return }); err != nil {
+		return lk.guessSecond(t)
+	}
+	best := bestHit(t, hits)
+	if best < 0 {
+		return lk.guessSecond(t)
+	}
+	full, ok := lk.read(hits[best].DeezerID) // search hits lack the ISRC
+	if !ok || full.ISRC == "" {
 		return meta.Track{}, false
 	}
+	return full, true
+}
+
+// bestHit is the hit passing guessCandidate whose length is closest to t's, or -1.
+func bestHit(t meta.Track, hits []meta.Track) int {
 	best, bestD := -1, 1<<30
 	for i, h := range hits {
 		if !guessCandidate(t, h) {
@@ -158,14 +172,59 @@ func (lk *lookup) guess(t meta.Track) (meta.Track, bool) {
 			best, bestD = i, dd
 		}
 	}
-	if best < 0 {
+	return best
+}
+
+// Second is a second ISRC guess source, tried when Deezer's search has no acceptable hit: Deezer is not offered in
+// some countries (India) and its search answers [] there. Search gives candidates without an ISRC; Full reads one
+// hit with its ISRC and album date (false = no ISRC).
+type Second struct {
+	Search func(ctx context.Context, q string) ([]meta.Track, error)
+	Full   func(ctx context.Context, hit meta.Track) (meta.Track, bool)
+}
+
+// SecondGuess is set once by the app (Spotify search); nil = Deezer only.
+var SecondGuess *Second
+
+var isrcRe = regexp.MustCompile(`^[A-Z0-9]{12}$`)
+
+var secondLimit = NewLimiter(150 * time.Millisecond) // a few searches a second at most, whatever the pool size
+
+// guessSecond applies the same acceptance rule (guessCandidate) to the second source's hits; the ISRC it finds is
+// then read on Deezer for the date, preview and album, as a Deezer guess would give them.
+func (lk *lookup) guessSecond(t meta.Track) (meta.Track, bool) {
+	sg := SecondGuess
+	if sg == nil || lk.ctx.Err() != nil {
 		return meta.Track{}, false
 	}
-	full, ok := lk.read(hits[best].DeezerID) // search hits lack the ISRC
-	if !ok || full.ISRC == "" {
+	if lk.b.left.Add(-1) < 0 {
+		lk.failed = true
 		return meta.Track{}, false
 	}
-	return full, true
+	if secondLimit.Wait(lk.ctx) != nil {
+		return meta.Track{}, false
+	}
+	hits, err := sg.Search(lk.ctx, strings.TrimSpace(t.Artist+" "+t.Title))
+	if err != nil {
+		if lk.ctx.Err() == nil {
+			lk.failed = true
+		}
+		return meta.Track{}, false
+	}
+	i := bestHit(t, hits)
+	if i < 0 {
+		return meta.Track{}, false
+	}
+	h, ok := sg.Full(lk.ctx, hits[i])
+	isrc := strings.ToUpper(strings.TrimSpace(h.ISRC))
+	if !ok || !isrcRe.MatchString(isrc) {
+		return meta.Track{}, false
+	}
+	if full, ok := lk.read("isrc:" + isrc); ok && strings.EqualFold(full.ISRC, isrc) {
+		return full, true
+	}
+	h.ISRC = isrc // not on Deezer: the second source's own album and date
+	return h, true
 }
 
 // Enrich fills r in place. Existing ISRCs, dates, previews and row ids are
@@ -244,6 +303,9 @@ func enrichTrack(lk *lookup, t *meta.Track) {
 	}
 	if t.PreviewURL == "" {
 		t.PreviewURL = src.PreviewURL
+	}
+	if t.Album == "" { // a lone YouTube Music song: the album its recording was found on (v2 filled it too)
+		t.Album = src.Album
 	}
 	if t.ReleaseDate == "" && t.Year == 0 {
 		t.ReleaseDate, t.Year = src.ReleaseDate, src.Year

@@ -17,6 +17,7 @@ import (
 
 func TestMain(m *testing.M) {
 	Limit, quotaWait = NewLimiter(0), 10*time.Millisecond
+	secondLimit = NewLimiter(0)
 	os.Exit(m.Run())
 }
 
@@ -349,5 +350,66 @@ func TestQuotaTwiceCounted(t *testing.T) {
 	}
 	if r.Note != "only the first 5000 rows were used; 1 track could not be matched" {
 		t.Fatalf("note %q", r.Note)
+	}
+}
+
+// secondSource is a fake second guess source (Spotify search in the app): hits without ISRC, isrcs by title.
+func secondSource(t *testing.T, hits []meta.Track, isrcs map[string]string) *atomic.Int64 {
+	var n atomic.Int64
+	old := SecondGuess
+	SecondGuess = &Second{
+		Search: func(context.Context, string) ([]meta.Track, error) { n.Add(1); return hits, nil },
+		Full: func(_ context.Context, h meta.Track) (meta.Track, bool) {
+			h.ISRC, h.ReleaseDate, h.Album = isrcs[h.Title], "2011-02-01", "Spotify Album"
+			return h, h.ISRC != ""
+		},
+	}
+	t.Cleanup(func() { SecondGuess = old })
+	return &n
+}
+
+// Deezer's search answers [] (India): the second source finds the recording, its ISRC is read on Deezer for the
+// date and album, and a mix of the same title is never taken (BUG-MIX-1 rule).
+func TestSecondGuessWhenDeezerSearchEmpty(t *testing.T) {
+	f := &fakeDeezer{tracks: map[string]string{"isrc:GBABC2200001": `{"id":5,"title":"Song","duration":200,"isrc":"GBABC2200001","release_date":"2009-03-01","album":{"title":"The Album"},"artist":{"name":"Artist"}}`}}
+	d := f.start(t)
+	secondSource(t, []meta.Track{
+		{Title: "Song (Extended Mix)", Artist: "Artist", Artists: []string{"Artist"}, DurationMs: 200000},
+		{Title: "Song", Artist: "Artist", Artists: []string{"Artist"}, DurationMs: 200400},
+	}, map[string]string{"Song (Extended Mix)": "GBMIX0000001", "Song": "gbabc2200001"})
+	r := meta.Release{Tracks: []meta.Track{want("Song", "", 201000)}}
+	Enrich(context.Background(), d, &r, nil, nil)
+	if g := r.Tracks[0]; g.ISRC != "GBABC2200001" || !g.ISRCGuessed || g.Year != 2009 || g.Album != "The Album" {
+		t.Fatalf("%+v", g)
+	}
+	secondSource(t, []meta.Track{{Title: "Song (Extended Mix)", Artist: "Artist", Artists: []string{"Artist"}, DurationMs: 200000}},
+		map[string]string{"Song (Extended Mix)": "GBMIX0000001"})
+	r = meta.Release{Tracks: []meta.Track{want("Song", "", 201000)}}
+	Enrich(context.Background(), d, &r, nil, nil)
+	if g := r.Tracks[0]; g.ISRC != "" {
+		t.Fatalf("a mix was taken: %+v", g)
+	}
+}
+
+// An ISRC Deezer does not have: the second source's own album and date are used (year backfill).
+func TestSecondGuessNotOnDeezer(t *testing.T) {
+	d := (&fakeDeezer{}).start(t)
+	secondSource(t, []meta.Track{{Title: "Song", Artist: "Artist", Artists: []string{"Artist"}, DurationMs: 200400}},
+		map[string]string{"Song": "GBXYZ8700010"})
+	r := meta.Release{Tracks: []meta.Track{want("Song", "", 201000)}}
+	Enrich(context.Background(), d, &r, nil, nil)
+	if g := r.Tracks[0]; g.ISRC != "GBXYZ8700010" || !g.ISRCGuessed || g.Year != 2011 || g.Album != "Spotify Album" {
+		t.Fatalf("%+v", g)
+	}
+}
+
+func TestSecondGuessNotAskedWhenDeezerFinds(t *testing.T) {
+	f := &fakeDeezer{hits: hit("7", "Song", "", 200), tracks: map[string]string{"7": full("7", "Song", 200, "USABC1234567")}}
+	d := f.start(t)
+	n := secondSource(t, nil, nil)
+	r := meta.Release{Tracks: []meta.Track{want("Song", "", 201500)}}
+	Enrich(context.Background(), d, &r, nil, nil)
+	if r.Tracks[0].ISRC != "USABC1234567" || n.Load() != 0 {
+		t.Fatalf("%+v second calls=%d", r.Tracks[0], n.Load())
 	}
 }
