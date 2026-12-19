@@ -32,6 +32,7 @@
     "select": "Select {title}",
     "play": "Play preview of {title}",
     "stop": "Stop preview",
+    "none": "No preview found for {title}",
     "explicit": "Explicit",
     "no_isrc": "No ISRC: direct sources only",
     "guessed": "ISRC guessed",

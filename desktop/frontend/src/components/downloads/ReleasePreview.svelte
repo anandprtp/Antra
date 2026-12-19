@@ -4,7 +4,8 @@
   // rows) and Cancel (drops the card).
   import Icon from '../ui/Icon.svelte';
   import Cover from '../cover/Cover.svelte';
-  import { clock, type ReleaseView } from '../../lib/account';
+  import { clock, type ReleaseView, type TrackView } from '../../lib/account';
+  import { PreviewAudio } from '../../lib/api';
   import { serviceName } from '../../lib/downloads';
   import { player, togglePreview } from '../../lib/player.svelte';
   import { t } from '../../lib/i18n';
@@ -20,6 +21,19 @@
   const kind = $derived(['album', 'playlist', 'track'].includes(release.Kind) ? t(`downloads.preview.kind.${release.Kind}`) : release.Kind);
   const service = $derived(serviceName(release.Service));
   const head = $derived(service ? t('downloads.preview.from', { kind, service }) : kind);
+
+  // rows without their own preview URL ask Go on the first click (Deezer by ISRC, then iTunes); '' = none found
+  let known = $state<Record<string, string>>({});
+  let looking = $state('');
+  async function play(x: TrackView) {
+    let u: string | undefined = x.PreviewURL || known[x.RowID];
+    if (u === undefined) {
+      looking = x.RowID;
+      try { u = await PreviewAudio(release.ID, x.RowID); } catch { u = ''; } finally { looking = ''; }
+      known[x.RowID] = u;
+    }
+    if (u) togglePreview(u);
+  }
 
   function all(on: boolean) { for (const x of release.Tracks) picked[x.RowID] = on; }
   async function go() {
@@ -49,13 +63,15 @@
     onchange={(e) => all(e.currentTarget.checked)} /> {t('downloads.preview.select_all')}</label>
   <ol class="list scroll">
     {#each release.Tracks as x, i (x.RowID)}
+      {@const u = x.PreviewURL || known[x.RowID] || ''}
+      {@const none = !x.PreviewURL && known[x.RowID] === ''}
       <li>
         <input type="checkbox" bind:checked={picked[x.RowID]} aria-label={t('downloads.preview.select', { title: x.Title })} />
         <span class="n num t-12 ink-3">{i + 1}</span>
-        {#if x.PreviewURL}
-          <button class="icon-btn play" aria-label={player.url === x.PreviewURL ? t('downloads.preview.stop') : t('downloads.preview.play', { title: x.Title })}
-            onclick={() => togglePreview(x.PreviewURL)}><Icon name={player.url === x.PreviewURL ? 'stop' : 'play'} size={14} /></button>
-        {:else}<span class="play"></span>{/if}
+        <button class="icon-btn play" disabled={none} aria-busy={looking === x.RowID}
+          aria-label={u && player.url === u ? t('downloads.preview.stop') : none ? t('downloads.preview.none', { title: x.Title }) : t('downloads.preview.play', { title: x.Title })}
+          title={none ? t('downloads.preview.none', { title: x.Title }) : undefined}
+          onclick={() => play(x)}><Icon name={u && player.url === u ? 'stop' : 'play'} size={14} /></button>
         <span class="tx">
           <bdi class="tt t-14" title={x.Title}>{x.Title}</bdi>
           <span class="t-12 ink-2 sub"><bdi>{x.Artist}</bdi>{#if x.Explicit}{' · '}{t('downloads.preview.explicit')}{/if}{#if !x.HasISRC}{' · '}{t('downloads.preview.no_isrc')}{:else if x.Guessed}{' · '}{t('downloads.preview.guessed')}{/if}</span>
