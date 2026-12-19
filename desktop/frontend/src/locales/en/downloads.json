@@ -1,4 +1,5 @@
 {
+  "time_tomorrow": "{time} tomorrow",
   "palette_nothing": "Nothing to export yet. Finished downloads can be exported from their summary.",
   "paste": {
     "label": "Links",
@@ -55,8 +56,8 @@
     "log": "Log",
     "empty": "Nothing in the queue. Paste a link above to start.",
     "confirm_title": "Cancel all downloads?",
-    "confirm_one": "The one release still waiting will stop.",
-    "confirm_other": "The {count} releases still waiting will stop.",
+    "confirm_one": "The one unfinished release will stop.",
+    "confirm_other": "The {count} unfinished releases will stop.",
     "confirm_rest": "Anything already saved stays in your library, and you can retry the rest later.",
     "keep_going": "Keep going"
   },
@@ -80,7 +81,8 @@
     "stopped": "Cancelled",
     "failed_one": "{count} track couldn't be saved",
     "failed_other": "{count} tracks couldn't be saved",
-    "show": "Show {count} tracks",
+    "show_one": "Show {count} track",
+    "show_other": "Show {count} tracks",
     "hide": "Hide tracks",
     "more_rows": "and {count} more",
     "cancel": "Cancel",
