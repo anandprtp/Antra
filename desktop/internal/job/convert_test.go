@@ -257,6 +257,20 @@ func TestNoISRCNoIDsDirectTried(t *testing.T) {
 	_ = lib
 }
 
+// An Amazon link's track has its ASIN but no ISRC: the Amazon step streams that ASIN (v2 amazon_asin) instead of failing
+// "no ISRC" everywhere, and no id lookup is spent.
+func TestAmazonLinkASINWithoutISRC(t *testing.T) {
+	ff := needFF(t)
+	c, fk, lib, _ := libSetup(t)
+	tr := tagged
+	tr.ISRC, tr.DeezerID, tr.AmazonASIN = "", "", "B00122ERNQ"
+	fk.Stream("amazon", "B00122ERNQ", gen(t, ff, sine, "-c:a", "flac", "-f", "flac"), "audio/flac")
+	r, err := DownloadTrack(ctx, c, lib, tr, Config{Format: format.FLAC16, FFmpeg: ff}, nil)
+	if err != nil || r.Source != "amazon" || fk.Hits["/go/v1/free/ids"] != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
 func TestStrictRejectsMidScore(t *testing.T) {
 	tr := meta.Track{Title: "Midnight Train Home", Artist: "The Lanterns", DurationMs: 200000}
 	c, _, _ := setup(t)

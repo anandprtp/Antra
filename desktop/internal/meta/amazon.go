@@ -18,13 +18,14 @@ import (
 const amazonUA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 
 var (
-	ldRe        = regexp.MustCompile(`(?is)<script[^>]+type=["']application/ld\+json["'][^>]*>(.*?)</script>`)
-	amzHeaderRe = regexp.MustCompile(`(?is)<music-detail-header\b([^>]*)>`)
-	amzRowRe    = regexp.MustCompile(`(?is)<music-image-row\b([^>]*)>`)
-	htmlAttrRe  = regexp.MustCompile(`([\w-]+)="([^"]*)"`)
-	isoDurRe    = regexp.MustCompile(`^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$`)
-	clockRe     = regexp.MustCompile(`^(?:(\d+):)?(\d+):(\d{2})$`)
-	explicitRe  = regexp.MustCompile(`(?i)\s*[\[(](explicit|clean)[\])]\s*$`)
+	ldRe         = regexp.MustCompile(`(?is)<script[^>]+type=["']application/ld\+json["'][^>]*>(.*?)</script>`)
+	amzHeaderRe  = regexp.MustCompile(`(?is)<music-detail-header\b([^>]*)>`)
+	amzRowRe     = regexp.MustCompile(`(?is)<music-image-row\b([^>]*)>`)
+	htmlAttrRe   = regexp.MustCompile(`([\w-]+)="([^"]*)"`)
+	isoDurRe     = regexp.MustCompile(`^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$`)
+	clockRe      = regexp.MustCompile(`^(?:(\d+):)?(\d+):(\d{2})$`)
+	explicitRe   = regexp.MustCompile(`(?i)\s*[\[(](explicit|clean)[\])]\s*$`)
+	amzTrackIDRe = regexp.MustCompile(`(?:/tracks/|[?&]trackAsin=)([A-Z0-9]{10})\b`) // JSON-LD @id, playlist row href
 )
 
 // Amazon loads Music links from the page's schema.org JSON-LD. Base replaces
@@ -215,6 +216,9 @@ func amzMakeTrack(it ldNode, album, albumArtist, art, date string) Track {
 	if isrcRe.MatchString(it.ISRC) {
 		t.ISRC = strings.ToUpper(it.ISRC)
 	}
+	if m := amzTrackIDRe.FindStringSubmatch(it.Identifier); m != nil {
+		t.AmazonASIN = m[1]
+	}
 	if len(t.ReleaseDate) >= 4 {
 		t.Year, _ = strconv.Atoi(t.ReleaseDate[:4])
 	}
@@ -237,6 +241,9 @@ func amzPlaylist(doc, name, art string) (Release, error) {
 			DurationMs: clockMs(at["duration"]), ArtURL: httpsOnly(at["image-src"]), Source: "amazon", TrackNumber: len(r.Tracks) + 1}
 		if t.Artist != "" {
 			t.Artists = []string{t.Artist}
+		}
+		if m := amzTrackIDRe.FindStringSubmatch(at["primary-href"]); m != nil {
+			t.AmazonASIN = m[1]
 		}
 		if t.ArtURL == "" {
 			t.ArtURL = art

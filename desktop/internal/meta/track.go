@@ -19,6 +19,7 @@ type Track struct {
 	ArtistImageURL         string // the main artist's picture (Deezer picture_xl), https only, may be empty
 	Source                 string // service the link came from
 	YouTubeID              string // YouTube Music videoId; the only identity such a track has
+	AmazonASIN             string // the track ASIN an Amazon link carries: the Amazon step streams it without an ISRC (v2 amazon_asin)
 
 	// Tag fields: filled only from what a loader's payload already carries.
 	Genres                []string

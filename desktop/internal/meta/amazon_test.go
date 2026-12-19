@@ -77,6 +77,9 @@ func TestAmazonJSONLD(t *testing.T) {
 		tr.Source != "amazon" || tr.ISRC != "" || tr.Explicit != nil || tr.ArtURL != r.ArtURL {
 		t.Fatalf("track = %+v", tr)
 	}
+	if r.Tracks[0].AmazonASIN != "B00122D96C" || r.Tracks[1].AmazonASIN != "B00122ERNQ" {
+		t.Fatalf("track ASINs = %q %q", r.Tracks[0].AmazonASIN, r.Tracks[1].AmazonASIN)
+	}
 	if !strings.Contains((*uas)[0], "Googlebot") {
 		t.Fatalf("User-Agent = %q: Amazon only serves the JSON-LD page to its crawler", (*uas)[0])
 	}
@@ -114,6 +117,9 @@ func TestAmazonPlaylistRows(t *testing.T) {
 	}
 	if r.Title != "Road & Rain" || len(r.Tracks) != 2 {
 		t.Fatalf("release = %+v", r)
+	}
+	if r.Tracks[0].AmazonASIN != "B00122D96C" {
+		t.Fatalf("row ASIN = %q", r.Tracks[0].AmazonASIN)
 	}
 	if r.Tracks[0].TrackNumber != 1 || r.Tracks[1].TrackNumber != 2 || r.Tracks[1].DurationMs != 3826000 || r.Tracks[0].Album != "Reanimation" {
 		t.Fatalf("tracks = %+v", r.Tracks)
