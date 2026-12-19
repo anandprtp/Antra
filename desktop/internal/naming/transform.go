@@ -186,5 +186,8 @@ func Transform(t meta.Track, p Prefs) (title string, artists, albumArtists []str
 	for i, a := range albumArtists {
 		albumArtists[i] = applyCasing(a, p.ArtistCasing)
 	}
+	if len(albumArtists) == 1 { // the tag follows the folder (v2 transform_text)
+		albumArtists[0] = resolveVarious(albumArtists[0], artists, p)
+	}
 	return
 }

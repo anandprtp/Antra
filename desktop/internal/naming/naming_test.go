@@ -254,3 +254,20 @@ func TestNormalizeClampsPadding(t *testing.T) {
 		}
 	}
 }
+
+// The album-artist TAG follows album_various_artists like the folder does (v2 transform_text).
+func TestTransformVariousArtistsTag(t *testing.T) {
+	tr := meta.Track{Title: "Song", Artists: []string{"The Weeknd"}, AlbumArtist: "Various Artists"}
+	p := Defaults()
+	if _, _, aa := Transform(tr, p); len(aa) != 1 || aa[0] != "Various Artists" {
+		t.Errorf("on: got %q", aa)
+	}
+	p.AlbumVariousArtists = false
+	if _, _, aa := Transform(tr, p); len(aa) != 1 || aa[0] != "The Weeknd" {
+		t.Errorf("off: tag kept %q", aa)
+	}
+	tr.AlbumArtist = "Daft Punk"
+	if _, _, aa := Transform(tr, p); aa[0] != "Daft Punk" {
+		t.Errorf("off, real album artist changed: %q", aa)
+	}
+}
