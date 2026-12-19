@@ -76,6 +76,10 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   ok('sign_in', /signed out/.test(b('sign_in').text) && b('sign_in').action === 'resume' && b('sign_in').warn);
   const at = new Date(2026, 11, 7, 1, 5).toISOString();
   ok('daily_limit with the reset time', b('daily_limit', { reset_at: at }).text.includes(D.clockTime(at)) && /01:05/.test(D.clockTime(at)), b('daily_limit', { reset_at: at }));
+  const today = new Date(2026, 11, 7, 6, 0);
+  ok('reset later today: time only', D.clockTime(new Date(2026, 11, 7, 23, 30).toISOString(), today) === '23:30');
+  ok('reset tomorrow says so', D.clockTime(new Date(2026, 11, 8, 5, 30).toISOString(), today) === '05:30 tomorrow', D.clockTime(new Date(2026, 11, 8, 5, 30).toISOString(), today));
+  ok('reset tomorrow across a month end', D.clockTime(new Date(2027, 0, 1, 5, 30).toISOString(), new Date(2026, 11, 31, 22, 0)) === '05:30 tomorrow');
   ok('daily_limit without a time', !/\{time\}|Invalid/.test(b('daily_limit').text) && /limit/.test(b('daily_limit').text));
   ok('unreadable: no resume, says nothing is overwritten', !b('unreadable').action && /overwritten/.test(b('unreadable').text));
   ok('unknown reason -> plain paused', b('weird').text === b('user').text);

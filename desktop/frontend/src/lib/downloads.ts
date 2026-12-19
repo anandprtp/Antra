@@ -138,9 +138,16 @@ export function linkErrorCopy(msg: string): string {
 }
 
 /** "13:05" in the local clock; '' for a bad time. */
-export function clockTime(iso: string | null | undefined): string {
+export function clockTime(iso: string | null | undefined, now: Date = new Date()): string {
   const d = new Date(iso || '');
-  return isNaN(+d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (isNaN(+d)) return '';
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  // the daily reset is the next UTC midnight: outside UTC+0 that is often tomorrow's clock, which alone reads as the past
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ahead = Math.round((day(d) - day(now)) / 86400000);
+  if (ahead === 0) return time;
+  if (ahead === 1) return t('downloads.time_tomorrow', { time });
+  return `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
 }
 
 export type Banner = { reason: string; text: string; action?: 'resume'; warn: boolean } | null;
