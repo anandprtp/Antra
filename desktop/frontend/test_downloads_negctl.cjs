@@ -37,6 +37,7 @@ const SAB = [
   [T, D, "if (r.state === 'queued' && jobState === 'stopped') return t('downloads.row.stopped');", '', 'cancelled job rows read queued'],
   [TS, ST, 'playJobEnd(getSound(), getSoundVol()); //', 'jobs.forEach(() => playJobEnd(getSound(), getSoundVol())); //', 'store plays one sound per job'],
   [T, ST, 'playJobEnd(getSound(), getSoundVol());', 'playJobEnd("crystal", 70);', 'job-end sound ignores the Appearance choice'],
+  [TS, ST, 'if (jobs.some((j) => (j.summary?.Done ?? 0) > 0)) playJobEnd(', 'if (true) playJobEnd(', 'an all-skipped end chimes'],
   [TS, ST, 'jobs.map((j) => j.id)', 'jobs.map((j) => j.id).slice(0, 1)', 'store drops an unseen summary'],
   [T, D, 'if (key !== last) { last = key; queue.set(s); }', 'queue.set(s);', 'every poll replaces the snapshot'],
   [T, D, 'try { raw = await deps.status(); } catch { return get(queue); }', 'raw = await deps.status().catch(() => null);', 'a failed poll empties the queue'],

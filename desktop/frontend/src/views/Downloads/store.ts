@@ -21,6 +21,7 @@ export const downloads = createDownloads({
 export const unseen = writable<string[]>([]);
 
 downloads.onEnd((jobs: Job[]) => {
-  playJobEnd(getSound(), getSoundVol()); // C6-R9: once when jobs end (Cancel all ending several in one poll is still one sound), never per track
+  // v2 FEAT-13: an end that saved nothing (all skipped, all failed) stays silent
+  if (jobs.some((j) => (j.summary?.Done ?? 0) > 0)) playJobEnd(getSound(), getSoundVol()); // C6-R9: once when jobs end (Cancel all ending several in one poll is still one sound), never per track
   unseen.update((l) => [...l, ...jobs.map((j) => j.id).filter((id) => !l.includes(id))]);
 });
