@@ -369,8 +369,11 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 				continue
 			}
 			id := ""
-			if s.Service == "deezer" {
+			switch s.Service { // the link's own id is the exact recording: no lookup, no ISRC needed
+			case "deezer":
 				id = t.DeezerID
+			case "amazon":
+				id = t.AmazonASIN
 			}
 			if id == "" {
 				if err := lookup(); err != nil && !errors.Is(err, freelane.ErrNoISRC) {

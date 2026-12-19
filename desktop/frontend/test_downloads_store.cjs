@@ -50,6 +50,13 @@ let seen; unseen.subscribe((v) => (seen = v));
   // a stale unseen list (summary-less or gone id first) never blocks the next one
   ok('stale ids skipped', D.nextSummary(g.__snap.jobs, '', ['q1', 'gone', 'q3'])?.id === 'q3');
   ok('summary button on a summary-less job falls back', D.nextSummary(g.__snap.jobs, 'q1', ['q3'])?.id === 'q3');
+  // an end that saved nothing is silent (v2: an all-skipped run never chimes); one that saved plays
+  g.__snap = S([J('k1', 'running')]); await downloads.refresh();
+  g.__snap = S([J('k1', 'done', { Done: 0, Skipped: 2 })]); await downloads.refresh();
+  ok('all-skipped end is silent', g.__plays === 1, g.__plays);
+  g.__snap = S([J('k1', 'done', { Done: 0, Skipped: 2 }), J('k2', 'running')]); await downloads.refresh();
+  g.__snap = S([J('k1', 'done', { Done: 0, Skipped: 2 }), J('k2', 'done', { Done: 1 })]); await downloads.refresh();
+  ok('an end that saved plays', g.__plays === 2, g.__plays);
   console.log(fail ? `downloads store: ${fail}/${n} failed` : `downloads store: ${n}/${n} ok`);
   process.exitCode = fail ? 1 : 0;
 })();
