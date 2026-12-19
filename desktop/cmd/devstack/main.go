@@ -92,8 +92,14 @@ func handler(site string) (http.Handler, *freelanetest.Server) {
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8790", "listen address (keep it on 127.0.0.1)")
+	perDay := flag.Int("per-day", 0, "free tracks per day before daily_limit (0 = the fake's default)")
 	flag.Parse()
 	h, fake := handler("http://" + *addr)
+	if *perDay > 0 {
+		fake.Lock()
+		fake.PerDay = *perDay
+		fake.Unlock()
+	}
 	log.Printf("devstack on http://%s (gateway fake at %s)", *addr, fake.URL)
 	log.Printf("start the app with ANTRA_FREE_SITE=http://%s ANTRA_FREE_GATEWAY=http://%s", *addr, *addr)
 	log.Fatal(http.ListenAndServe(*addr, h))
