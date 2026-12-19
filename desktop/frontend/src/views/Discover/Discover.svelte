@@ -8,7 +8,8 @@
   import Card from '../../components/home/Card.svelte';
   import Shelf from '../../components/home/Shelf.svelte';
   import Segmented from '../../components/settings/Segmented.svelte';
-  import { Discover, DiscoverGenres, DiscoverRegions } from '../../lib/api';
+  import { Discover, DiscoverGenres, DiscoverRegions, PreviewAlbumAudio } from '../../lib/api';
+  import { player, togglePreview } from '../../lib/player.svelte';
   import { createDiscover, openCard, list, loadRegion, saveRegion, loadSource, saveSource, type DiscoverState } from '../../lib/discover';
   import { SOURCES, type Row } from '../../lib/catalog';
   import { openLink } from '../../lib/openLink';
@@ -42,6 +43,18 @@
     return at && !isNaN(at.getTime()) ? at.toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   });
   const open = (r: Row) => openCard(r, openLink);
+  // album previews (v2's PreviewAlbum): asked on the first click, kept per card URL; '' = none found
+  let pv = $state<Record<string, string>>({});
+  async function preview(a: Row) {
+    let u: string | undefined = pv[a.URL];
+    if (u === undefined) {
+      try { u = await PreviewAlbumAudio(a.URL, a.Title, a.Artist); } catch { u = ''; }
+      pv[a.URL] = u;
+    }
+    if (u) togglePreview(u);
+  }
+  const playing = (a: Row) => !!pv[a.URL] && player.url === pv[a.URL];
+  const playLabel = (a: Row) => (playing(a) ? t('discover.preview_stop') : pv[a.URL] === '' ? t('discover.preview_none', { title: a.Title }) : t('discover.preview_play', { title: a.Title }));
   const art = (r: Row) => (r.ArtURL?.startsWith('https://') ? r.ArtURL : '');
 </script>
 
@@ -87,7 +100,8 @@
         <h2 class="t-22" id="ta-h">{t('discover.top_albums')}</h2>
         <ol class="podium">
           {#each albums.slice(0, 3) as a, i (a.ID + ':' + i)}
-            <li><span class="pr t-display num" aria-hidden="true">{i + 1}</span><Card title={a.Title} sub={a.Artist} art={art(a)} size={0} onopen={() => open(a)} /></li>
+            <li><span class="pr t-display num" aria-hidden="true">{i + 1}</span><Card title={a.Title} sub={a.Artist} art={art(a)} size={0} onopen={() => open(a)}
+              onplay={() => preview(a)} playing={playing(a)} noPreview={pv[a.URL] === ''} playLabel={playLabel(a)} /></li>
           {/each}
         </ol>
         {#if albums.length > 3}
@@ -99,6 +113,9 @@
                   <Cover src={art(a)} size={48} />
                   <span class="rm"><bdi class="t-14 rt" title={a.Title}>{a.Title}</bdi><bdi class="t-12 ink-2 ra">{a.Artist}</bdi></span>
                   <Icon name="chevron-right" size={16} />
+                </button>
+                <button class="icon-btn rp" onclick={() => preview(a)} disabled={pv[a.URL] === ''} aria-label={playLabel(a)} title={pv[a.URL] === '' ? playLabel(a) : undefined}>
+                  <Icon name={playing(a) ? 'stop' : 'play'} size={16} />
                 </button>
               </li>
             {/each}
@@ -139,6 +156,8 @@
   .ranks { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--rows, 1), auto); grid-auto-flow: column; column-gap: 32px; }
   .rrow { width: 100%; display: grid; grid-template-columns: 28px 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; height: 64px; padding: 0 12px 0 4px; border-radius: 10px; text-align: left; color: var(--ink-3); }
   .rrow:hover { background: var(--surface); color: var(--ink-2); }
+  .ranks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .rp:disabled { visibility: hidden; }
   .rank { color: var(--ink-3); text-align: right; font-weight: 500; }
   .rm { display: flex; flex-direction: column; min-width: 0; }
   .rt, .ra { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: isolate; }

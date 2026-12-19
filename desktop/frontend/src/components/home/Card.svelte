@@ -2,11 +2,14 @@
   // A release, playlist or artist on a shelf or grid (from Antra-GO's home Card, without play and the menu): the cover is
   // the card (no frame, no box). The whole card is one button; it lifts a little on hover.
   import Cover from '../cover/Cover.svelte';
+  import Icon from '../ui/Icon.svelte';
   import { peekLight } from '../../lib/light';
 
   // size: 'm' 176 / 'l' 208 / 'r' 148 (round artist) px, an exact width, or 0 = the parent sets it
-  let { title, sub = '', art = '', size = 'm', round = false, label = '', onopen }:
-    { title: string; sub?: string; art?: string; size?: number | 'm' | 'l' | 'r'; round?: boolean; label?: string; onopen: () => void } = $props();
+  // onplay (optional): a short-preview button over the cover's corner, a sibling of the card button (never nested in it)
+  let { title, sub = '', art = '', size = 'm', round = false, label = '', onopen, onplay, playing = false, noPreview = false, playLabel = '' }:
+    { title: string; sub?: string; art?: string; size?: number | 'm' | 'l' | 'r'; round?: boolean; label?: string; onopen: () => void;
+      onplay?: () => void; playing?: boolean; noPreview?: boolean; playLabel?: string } = $props();
   const glow = $derived(peekLight(art)?.dominant || '#000');
   const w = $derived(size === 0 ? '100%' : typeof size === 'number' ? `${size}px` : `var(--card-${size})`);
   const src = $derived(art.startsWith('https://') ? art : '');
@@ -18,6 +21,11 @@
     <bdi class="t t-14" title={title}>{title}</bdi>
     {#if sub}<bdi class="s t-12" title={sub}>{sub}</bdi>{/if}
   </button>
+  {#if onplay}
+    <button class="pv" class:on={playing} onclick={onplay} disabled={noPreview} aria-label={playLabel} title={noPreview ? playLabel : undefined}>
+      <Icon name={playing ? 'stop' : 'play'} size={16} />
+    </button>
+  {/if}
 </article>
 
 <style>
@@ -40,5 +48,10 @@
   .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); unicode-bidi: isolate; }
   .round .open { align-items: center; text-align: center; }
   .round .t { max-width: 100%; }
+  .pv { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%;
+    background: var(--invert-bg); color: var(--invert-ink); box-shadow: 0 4px 12px rgb(0 0 0 / .25); opacity: 0; transition: opacity var(--t-1, 120ms); }
+  .card:hover .pv, .pv:focus-visible, .pv.on { opacity: 1; }
+  .pv:disabled { cursor: default; opacity: 0 !important; }
+  @media (hover: none) { .pv { opacity: 1; } }
   .s { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: isolate; }
 </style>
