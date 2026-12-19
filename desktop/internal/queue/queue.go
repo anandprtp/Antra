@@ -631,8 +631,23 @@ func (q *Queue) Dismiss(rowID string) error {
 	}
 	j.Rows = append(j.Rows[:i], j.Rows[i+1:]...)
 	j.Lost = true
+	q.dropIfEmptyLocked(j)
 	q.saveLocked()
 	return nil
+}
+
+// dropIfEmptyLocked removes a finished job whose last row was retried or dismissed: its card read "0 / 0 Saved".
+// A job still holding a playlist-orphan question keeps its card (only its summary asks it).
+func (q *Queue) dropIfEmptyLocked(j *jobRec) {
+	if len(j.Rows) > 0 || j.State == "running" || j.State == "queued" || j.OrphanSet != "" {
+		return
+	}
+	for i, x := range q.f.Jobs {
+		if x == j {
+			q.f.Jobs = append(q.f.Jobs[:i], q.f.Jobs[i+1:]...)
+			return
+		}
+	}
 }
 
 // Retry moves one failed row into a new one-row job of the same release.
@@ -646,6 +661,7 @@ func (q *Queue) Retry(rowID string) error {
 	r := j.Rows[i]
 	j.Rows = append(j.Rows[:i], j.Rows[i+1:]...)
 	prior, complete := restOf(j)
+	q.dropIfEmptyLocked(j)
 	q.mu.Unlock()
 	return q.addRetry(j, []meta.Track{r.Track}, complete, prior)
 }
@@ -674,6 +690,9 @@ func (q *Queue) RetryFailed(jobID string) error {
 	complete := false
 	if src != nil {
 		prior, complete = restOf(src)
+		if len(tracks) > 0 {
+			q.dropIfEmptyLocked(src)
+		}
 	}
 	q.mu.Unlock()
 	if len(tracks) == 0 {
