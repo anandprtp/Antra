@@ -1189,7 +1189,6 @@
     title: string;
     artist?: string;
     album?: string;
-    file_path?: string;
     file_name: string;
     file_path: string;
     disc_number?: number;
@@ -1821,6 +1820,7 @@
     mode: 'status' | 'progress',
     status: 'resolving' | 'downloading' | 'done' | 'failed' | 'skipped',
     retrying?: boolean,
+    tagsProblem?: boolean,
     trackData?: FailedTrackPayload,
   }> = {};
   let currentPlaylistTrackKeysByIndex: Record<number, string> = {};
@@ -2919,6 +2919,7 @@
           error: undefined,
           status: 'done',
           retrying: false,
+          tagsProblem: !!data.tags_problem,
           trackData: data.track_data || activeTracks[trackKey]?.trackData,
         });
       } else if (name === 'track_failed') {
@@ -4582,7 +4583,13 @@
         id: 'tab.' + id, group: tr('palette.group.goto'), label: tr('palette.cmd.goto', { name: label }),
         hint: activeTab === id ? tr('palette.hint.current') : '',
         keywords: kw,
-        run: () => { activeTab = id; },
+        run: () => {
+          activeTab = id;
+          if (id === 'discover') {
+            if (!discoveryGenres.length) loadDiscoveryGenres();
+            if (!discoveryData) loadDiscoveryData();
+          }
+        },
       });
     });
 
@@ -4954,7 +4961,7 @@
            someone who skips it is prompted again on the main screen rather than
            being stuck on setup with no way forward. -->
       <div class="field" style="margin-top: 18px;">
-        <label>{$t('setup.antra_account')}</label>
+        <div style="display: block; margin-bottom: 8px; font-weight: 500;">{$t('setup.antra_account')}</div>
         <p style="font-size: 11px; color: #555; margin: 0 0 10px; line-height: 1.5;">
           {$t('setup.downloads_go_through_your_own_antra')}
         </p>
@@ -4988,6 +4995,7 @@
     </div>
   </main>
 {:else}
+  <div class="app-shell">
   <main class="app">
     <div class="header">
       <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -5001,13 +5009,13 @@
           <!-- A shortcut nobody knows about is a shortcut nobody uses, and there
                is no menu bar here to advertise it. -->
           <button class="pal-chip" on:click={openPalette} title="{$t('app.command_palette_ctrl_k')}"><span>{$t('app.ctrl')}</span><span>K</span></button>
-          <button on:click={openDownloadedMusic} title="{$t('app.downloaded_music')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🎵</button>
-          <button on:click={openHistory} title="{$t('app.library_history')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🕒</button>
-          <button on:click={() => { showAnalyzer = true; }} title="{$t('app.audio_analyzer')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🔬</button>
-          <button on:click={() => { showAvailability = true; availabilityResult = null; availabilityError = ''; }} title="{$t('app.album_availability_studio')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🌍</button>
-          <button on:click={() => showThemes = true} title="{$t('app.themes')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🎨</button>
-          <button on:click={openFolderSettings} title="{$t('app.library_folder_settings')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">📁</button>
-          <button bind:this={settingsButtonEl} on:click={openSettings} title="{$t('app.settings')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">⚙️</button>
+          <button on:click={openDownloadedMusic} title="{$t('app.downloaded_music')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1; display:inline-flex; align-items:center; justify-content:center;"><img src="/icons/fluent/musical_note.png" alt="" width="18" height="18" style="display:block; width:18px; height:18px; object-fit:contain;" /></button>
+          <button on:click={openHistory} title="{$t('app.library_history')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1; display:inline-flex; align-items:center; justify-content:center;"><img src="/icons/fluent/three_oclock.png" alt="" width="18" height="18" style="display:block; width:18px; height:18px; object-fit:contain;" /></button>
+          <button on:click={() => { showAnalyzer = true; }} title="{$t('app.audio_analyzer')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1; display:inline-flex; align-items:center; justify-content:center;"><img src="/icons/fluent/microscope.png" alt="" width="18" height="18" style="display:block; width:18px; height:18px; object-fit:contain;" /></button>
+          <button on:click={() => { showAvailability = true; availabilityResult = null; availabilityError = ''; }} title="{$t('app.album_availability_studio')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1; display:inline-flex; align-items:center; justify-content:center;"><img src="/icons/fluent/globe.png" alt="" width="18" height="18" style="display:block; width:18px; height:18px; object-fit:contain;" /></button>
+          <button on:click={() => showThemes = true} title="{$t('app.themes')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1; display:inline-flex; align-items:center; justify-content:center;"><img src="/icons/fluent/palette.png" alt="" width="18" height="18" style="display:block; width:18px; height:18px; object-fit:contain;" /></button>
+          <button on:click={openFolderSettings} title="{$t('app.library_folder_settings')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1; display:inline-flex; align-items:center; justify-content:center;"><img src="/icons/fluent/folder.png" alt="" width="18" height="18" style="display:block; width:18px; height:18px; object-fit:contain;" /></button>
+          <button bind:this={settingsButtonEl} on:click={openSettings} title="{$t('app.settings')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1; display:inline-flex; align-items:center; justify-content:center;"><img src="/icons/fluent/gear.png" alt="" width="18" height="18" style="display:block; width:18px; height:18px; object-fit:contain;" /></button>
           <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 2px;"></div>
           <div class="kofi-wrap">
             <button title="{$t('app.support_antra_on_patreon')}" on:click={() => kofiTooltipVisible = !kofiTooltipVisible} style="background: transparent; border: none; padding: 4px 6px; cursor: pointer; display: flex; align-items: center; opacity: 0.7; transition: opacity 0.15s;" on:mouseenter={(e) => e.currentTarget.style.opacity='1'} on:mouseleave={(e) => e.currentTarget.style.opacity='0.7'}>
@@ -5042,26 +5050,26 @@
         </div>
       </div>
       <!-- Mode toggle -->
-      <div style="margin-top: 16px; display: flex; gap: 6px; margin-bottom: 8px;">
+      <div style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
         <button
           on:click={() => { activeTab = 'library'; inputUrl = ''; if (!spotifyLibrary && !spotifyLibraryLoading && config.spotify_sp_dc) loadSpotifyLibrary(); }}
-          style="font-size: 12px; padding: 4px 12px; opacity: {activeTab === 'library' ? 1 : 0.45}; border-color: {activeTab === 'library' ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)'};">
-          {$t('app.my_library')}
+          style="font-size: 12px; padding: 4px 12px; display: inline-flex; align-items: center; gap: 6px; opacity: {activeTab === 'library' ? 1 : 0.45}; border-color: {activeTab === 'library' ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)'};">
+          <img class="fluent-emoji" src="/icons/fluent/musical_note.png" alt="" width="14" height="14" />{$t('app.my_library')}
         </button>
         <button
           on:click={() => { activeTab = 'url'; searchQuery = ''; }}
-          style="font-size: 12px; padding: 4px 12px; opacity: {activeTab === 'url' ? 1 : 0.45}; border-color: {activeTab === 'url' ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)'};">
-          {$t('app.url')}
+          style="font-size: 12px; padding: 4px 12px; display: inline-flex; align-items: center; gap: 6px; opacity: {activeTab === 'url' ? 1 : 0.45}; border-color: {activeTab === 'url' ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)'};">
+          <img class="fluent-emoji" src="/icons/fluent/link.png" alt="" width="14" height="14" />{$t('app.url')}
         </button>
         <button
           on:click={() => { activeTab = 'artist'; inputUrl = ''; }}
-          style="font-size: 12px; padding: 4px 12px; opacity: {activeTab === 'artist' ? 1 : 0.45}; border-color: {activeTab === 'artist' ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)'};">
-          {$t('app.search')}
+          style="font-size: 12px; padding: 4px 12px; display: inline-flex; align-items: center; gap: 6px; opacity: {activeTab === 'artist' ? 1 : 0.45}; border-color: {activeTab === 'artist' ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)'};">
+          <img class="fluent-emoji" src="/icons/fluent/magnifying_glass.png" alt="" width="14" height="14" />{$t('app.search')}
         </button>
         <button
           on:click={() => { activeTab = 'discover'; inputUrl = ''; if (!discoveryGenres.length) loadDiscoveryGenres(); if (!discoveryData) loadDiscoveryData(); }}
-          style="font-size: 12px; padding: 4px 12px; opacity: {activeTab === 'discover' ? 1 : 0.45}; border-color: {activeTab === 'discover' ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)'};">
-          {$t('common.discover')}
+          style="font-size: 12px; padding: 4px 12px; display: inline-flex; align-items: center; gap: 6px; opacity: {activeTab === 'discover' ? 1 : 0.45}; border-color: {activeTab === 'discover' ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)'};">
+          <img class="fluent-emoji" src="/icons/fluent/glowing_star.png" alt="" width="14" height="14" />{$t('common.discover')}
         </button>
       </div>
 
@@ -5096,6 +5104,69 @@
           </button>
         </div>
       {:else if activeTab === 'discover'}
+        <!-- Discover filters (unified inline bar matching Search tab) -->
+        <div class="input-bar" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <select bind:value={discoverySource}
+                  on:change={() => { loadDiscoveryGenres(); loadDiscoveryData(); }}
+                  class="discover-select"
+                  style="height: 38px; width: auto; flex: 0 0 auto; min-width: 148px;"
+                  title="{$t('discover.where_discover_content_comes_from')}">
+            <option value="apple">{$t('common.apple_music')}</option>
+            <option value="spotify" disabled={!config.spotify_sp_dc}>{config.spotify_sp_dc ? $t('discover.source_spotify') : $t('discover.source_spotify_connect')}</option>
+          </select>
+          <select bind:value={discoveryRegion}
+                  on:change={() => { loadDiscoveryGenres(); loadDiscoveryData(); }}
+                  class="discover-select"
+                  style="height: 38px; width: auto; flex: 0 0 auto; min-width: 132px;">
+            <option value="in">{$t('discover.india_in')}</option>
+            <option value="us">{$t('discover.united_states_us')}</option>
+            <option value="gb">{$t('discover.united_kingdom_gb')}</option>
+            <option value="ca">{$t('discover.canada_ca')}</option>
+            <option value="au">{$t('discover.australia_au')}</option>
+            <option value="jp">{$t('discover.japan_jp')}</option>
+            <option value="de">{$t('discover.germany_de')}</option>
+            <option value="fr">{$t('discover.france_fr')}</option>
+            <option value="br">{$t('discover.brazil_br')}</option>
+            <option value="mx">{$t('discover.mexico_mx')}</option>
+            <option value="kr">{$t('discover.south_korea_kr')}</option>
+            <option value="sg">{$t('discover.singapore_sg')}</option>
+            <option value="ae">{$t('discover.uae_ae')}</option>
+            <option value="sa">{$t('discover.saudi_arabia_sa')}</option>
+            <option value="ng">{$t('discover.nigeria_ng')}</option>
+            <option value="za">{$t('discover.south_africa_za')}</option>
+            <option value="eg">{$t('discover.egypt_eg')}</option>
+            <option value="tr">{$t('discover.turkey_tr')}</option>
+            <option value="it">{$t('discover.italy_it')}</option>
+            <option value="es">{$t('discover.spain_es')}</option>
+            <option value="nl">{$t('discover.netherlands_nl')}</option>
+            <option value="se">{$t('discover.sweden_se')}</option>
+            <option value="no">{$t('discover.norway_no')}</option>
+            <option value="pl">{$t('discover.poland_pl')}</option>
+            <option value="ru">{$t('discover.russia_ru')}</option>
+            <option value="id">{$t('discover.indonesia_id')}</option>
+            <option value="ph">{$t('discover.philippines_ph')}</option>
+            <option value="th">{$t('discover.thailand_th')}</option>
+            <option value="my">{$t('discover.malaysia_my')}</option>
+            <option value="pk">{$t('discover.pakistan_pk')}</option>
+            <option value="nz">{$t('discover.new_zealand_nz')}</option>
+            <option value="cn">{$t('discover.china_cn')}</option>
+            <option value="hk">{$t('discover.hong_kong_hk')}</option>
+            <option value="tw">{$t('discover.taiwan_tw')}</option>
+          </select>
+          {#if discoveryGenres.length}
+            <select bind:value={discoveryGenre} on:change={loadDiscoveryData}
+                    class="discover-select discover-select-genre"
+                    style="height: 38px;">
+              <option value="">{$t('discover.top_charts_all_genres')}</option>
+              {#each discoveryGenres as genre}
+                <option value={genre.id}>{genre.name}</option>
+              {/each}
+            </select>
+          {/if}
+          <button on:click={loadDiscoveryData} disabled={discoveryLoading} class="discover-refresh-btn" style="height: 38px;">
+            {discoveryLoading ? '↻' : $t('discover.refresh')}
+          </button>
+        </div>
       {:else}
         <!-- v1.1.8 FEAT-8 Phase B — shown BEFORE the user pastes anything, so
              they are never surprised by a refusal after queueing an album. -->
@@ -5229,7 +5300,7 @@
               on:click={() => isSupporter
                 ? setParentFormat('atmos')
                 : (settingsNotice = $t('app.atmos_requires_key'))}
-            >{isSupporter ? 'Atmos' : $t('app.atmos_locked_label')}</button>
+            >{#if isSupporter}Atmos{:else}<img class="fluent-emoji" src="/icons/fluent/locked.png" alt="" width="12" height="12" style="margin-right:4px;" />{$t('app.atmos_locked_label')}{/if}</button>
           </div>
           {#if showBitDepthRow}
             <div class="format-sub-row">
@@ -5419,12 +5490,12 @@
         </div>
       {:else if spotifyLibraryLoading}
         <div class="discover-empty" style="margin-top: 24px;">
-          <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">⏳</div>
+          <div style="margin-bottom: 12px; opacity: 0.5; display: flex; justify-content: center;"><img class="fluent-emoji" src="/icons/fluent/hourglass.png" alt="" width="28" height="28" /></div>
           <p style="opacity: 0.5;">{$t('app.loading_your_spotify_library')}</p>
         </div>
       {:else if spotifyLibraryError}
         <div class="discover-empty" style="margin-top: 24px;">
-          <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">⚠️</div>
+          <div style="margin-bottom: 12px; opacity: 0.7; display: flex; justify-content: center;"><img class="fluent-emoji" src="/icons/fluent/warning.png" alt="" width="28" height="28" /></div>
           <p style="opacity: 0.7; color: var(--error-color);">{spotifyLibraryError}</p>
           <button on:click={loadSpotifyLibrary} style="margin-top: 8px; font-size: 12px;">{$t('app.retry')}</button>
         </div>
@@ -5589,7 +5660,7 @@
                       {#if ar.image_url}
                         <img src={ar.image_url} alt={ar.name} class="discovery-artwork" loading="lazy" />
                       {:else}
-                        <div class="lib-art-fallback">🎤</div>
+                        <div class="lib-art-fallback"><img class="fluent-emoji" src="/icons/fluent/microphone.png" alt="" width="24" height="24" /></div>
                       {/if}
                       <div class="discovery-play-overlay">
                         <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
@@ -5608,7 +5679,7 @@
         </div>
       {:else}
         <div class="discover-empty" style="margin-top: 24px;">
-          <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">🎵</div>
+          <div style="margin-bottom: 12px; opacity: 0.5; display: flex; justify-content: center;"><img class="fluent-emoji" src="/icons/fluent/musical_note.png" alt="" width="28" height="28" /></div>
           <p style="opacity: 0.5;">{$t('app.click_refresh_to_load_your_library')}</p>
           <button on:click={loadSpotifyLibrary} style="margin-top: 8px; font-size: 12px;">{$t('app.load_library')}</button>
         </div>
@@ -5627,12 +5698,12 @@
         </div>
       {:else if appleLibraryLoading}
         <div class="discover-empty" style="margin-top: 24px;">
-          <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">⏳</div>
+          <div style="margin-bottom: 12px; opacity: 0.5; display: flex; justify-content: center;"><img class="fluent-emoji" src="/icons/fluent/hourglass.png" alt="" width="28" height="28" /></div>
           <p style="opacity: 0.5;">{$t('app.loading_your_apple_music_library')}</p>
         </div>
       {:else if appleLibraryError}
         <div class="discover-empty" style="margin-top: 24px;">
-          <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">⚠️</div>
+          <div style="margin-bottom: 12px; opacity: 0.7; display: flex; justify-content: center;"><img class="fluent-emoji" src="/icons/fluent/warning.png" alt="" width="28" height="28" /></div>
           <p style="opacity: 0.7; color: var(--error-color);">{appleLibraryError}</p>
           <button on:click={loadAppleMusicLibrary} style="margin-top: 8px; font-size: 12px;">{$t('app.retry')}</button>
         </div>
@@ -5719,7 +5790,7 @@
         </div>
       {:else}
         <div class="discover-empty" style="margin-top: 24px;">
-          <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">🎵</div>
+          <div style="margin-bottom: 12px; opacity: 0.5; display: flex; justify-content: center;"><img class="fluent-emoji" src="/icons/fluent/musical_note.png" alt="" width="28" height="28" /></div>
           <p style="opacity: 0.5;">{$t('app.click_refresh_to_load_your_apple_music')}</p>
           <button on:click={loadAppleMusicLibrary} style="margin-top: 8px; font-size: 12px;">{$t('app.load_library')}</button>
         </div>
@@ -5729,8 +5800,95 @@
     </div><!-- /lib-scroll-area -->
     {/if}
 
+    <!-- Discover tab: inline scrollable charts matching My Library layout -->
+    {#if activeTab === 'discover'}
+    <div class="lib-scroll-area">
+      {#if discoveryLoading}
+        <div class="discover-loading">
+          <div class="loading-spinner" style="font-size: 28px; margin-bottom: 14px;">↻</div>
+          {$t('discover.loading_charts')}
+        </div>
+      {:else if discoveryData}
+        <div class="discover-sections" style="margin-top: 8px;">
+          {#if (discoveryData.top_albums && discoveryData.top_albums.length > 0) || (discoveryData.genre_albums && discoveryData.genre_albums.length > 0)}
+            <div class="discover-section">
+              <div class="discover-section-header">
+                <h3 class="discover-section-title">{$t('discover.top_albums')}</h3>
+                <div class="discover-section-rule"></div>
+              </div>
+              <div class="discover-grid">
+                {#each (discoveryData.top_albums || discoveryData.genre_albums) as item}
+                  <!-- svelte-ignore a11y-click-events-have-key-events -->
+                  <!-- svelte-ignore a11y-no-static-element-interactions -->
+                  <div class="discovery-card" on:click={() => handleDiscoveryClick(item.url)}>
+                    <div class="discovery-artwork-wrapper">
+                      <img src={item.artwork_url} alt={item.name} class="discovery-artwork" loading="lazy" />
+                      <div class="discovery-play-overlay">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
+                      </div>
+                      {#if !previewUnavailable['disc:' + (item.url || item.name)]}
+                        <button
+                          class="disc-prev-btn"
+                          class:prev-playing={previewKey === 'disc:' + (item.url || item.name)}
+                          class:prev-loading={previewLoading === 'disc:' + (item.url || item.name)}
+                          class:prev-error={previewErrorKey === 'disc:' + (item.url || item.name)}
+                          on:click|stopPropagation={() => previewDiscoverAlbum(item)}
+                          title={previewKey === 'disc:' + (item.url || item.name) ? $t('app.tooltip_stop_preview') : $t('app.tooltip_preview_30s')}
+                          aria-label="{$t('discover.preview_30_seconds')}"
+                          aria-pressed={previewKey === 'disc:' + (item.url || item.name)}
+                        >
+                          {#if previewKey === 'disc:' + (item.url || item.name)}<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>{:else}<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>{/if}
+                        </button>
+                      {/if}
+                    </div>
+                    <div class="discovery-info">
+                      <div class="discovery-title" title={item.name}>{item.name}</div>
+                      <div class="discovery-subtitle" title={item.artist_name}>{item.artist_name}</div>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/if}
+
+          {#if (discoveryData.top_playlists && discoveryData.top_playlists.length > 0) || (discoveryData.genre_playlists && discoveryData.genre_playlists.length > 0)}
+            <div class="discover-section">
+              <div class="discover-section-header">
+                <h3 class="discover-section-title">{$t('discover.recommended_playlists')}</h3>
+                <div class="discover-section-rule"></div>
+              </div>
+              <div class="discover-grid">
+                {#each (discoveryData.top_playlists || discoveryData.genre_playlists) as item}
+                  <!-- svelte-ignore a11y-click-events-have-key-events -->
+                  <!-- svelte-ignore a11y-no-static-element-interactions -->
+                  <div class="discovery-card" on:click={() => handleDiscoveryClick(item.url)}>
+                    <div class="discovery-artwork-wrapper">
+                      <img src={item.artwork_url} alt={item.name} class="discovery-artwork" loading="lazy" />
+                      <div class="discovery-play-overlay">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
+                      </div>
+                    </div>
+                    <div class="discovery-info">
+                      <div class="discovery-title" title={item.name}>{item.name}</div>
+                      <div class="discovery-subtitle" title={item.curator_name || 'Apple Music'}>{item.curator_name || 'Apple Music'}</div>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
+      {:else}
+        <div class="discover-empty" style="margin-top: 24px;">
+          <div style="margin-bottom: 12px; opacity: 0.4; display: flex; justify-content: center;"><img class="fluent-emoji" src="/icons/fluent/musical_note.png" alt="" width="36" height="36" /></div>
+          <p>{$t('discover.no_items_found_for_this_selection')}</p>
+        </div>
+      {/if}
+    </div>
+    {/if}
+
     <!-- Tracklist: shows all tracks that have started, persists until next download -->
-    {#if activeTab !== 'library'}
+    {#if activeTab !== 'library' && activeTab !== 'discover'}
     <div class="tracklist-wrapper">
       {#if jobNotice}
         <div class="job-notice" role="status">
@@ -5862,7 +6020,7 @@
                       <span class="track-row-name">{trackLabel}</span>
                     </div>
                     <div class="track-row-side">
-                      <span class="track-row-status">{state.error || state.text}</span>
+                      <span class="track-row-status" style={state.tagsProblem && !state.error ? 'display:inline-flex; align-items:center; gap:5px;' : undefined}>{#if state.tagsProblem && !state.error}<img class="fluent-emoji" src="/icons/fluent/warning.png" alt="" width="13" height="13" />{/if}{state.error || state.text}</span>
                     </div>
                   </div>
                   {#if state.mode === 'progress'}
@@ -5883,10 +6041,10 @@
         <button class="tracklist-jump-btn" on:click={scrollTracklistToBottom} title="{$t('common.jump_to_bottom')}">↓</button>
       {/if}
     </div>
-    {/if}<!-- /activeTab !== 'library' -->
+    {/if}<!-- /activeTab !== 'library' && activeTab !== 'discover' -->
 
     <!-- ── Failed Tracks Panel (ST-4) ──────────────────────────────────────── -->
-    {#if activeTab !== 'library' && failedEntries.length > 0}
+    {#if activeTab !== 'library' && activeTab !== 'discover' && failedEntries.length > 0}
     <div class="failed-panel">
       <div class="failed-panel-head">
         <button class="failed-collapse-btn"
@@ -5939,7 +6097,7 @@
          of "something needs your attention" strip. Nothing is deleted until
          the button is pressed, and the card only ever shows basenames — the
          paths stay in Go (playlist_orphans.go). -->
-    {#if activeTab !== 'library' && orphanSets.length > 0}
+    {#if activeTab !== 'library' && activeTab !== 'discover' && orphanSets.length > 0}
       {#each orphanSets as set (set.id)}
         <div class="failed-panel orphan-panel">
           <div class="failed-panel-head">
@@ -5979,169 +6137,16 @@
       {/each}
     {/if}<!-- /orphan panels -->
 
-    <!-- Floating log toggle button (not shown on Library tab) -->
-    {#if activeTab !== 'library'}
+    <!-- Floating log toggle button (shown on all tabs) -->
     <button class="log-toggle" on:click={() => showLog = !showLog} title="{$t('common.activity_log')}">
-      📋 {showLog ? $t('log.hide_log') : 'Log'}
+      <img src="/icons/fluent/clipboard.png" alt="" width="15" height="15" style="display:block; width:15px; height:15px; object-fit:contain;" />
+      {showLog ? $t('log.hide_log') : 'Log'}
     </button>
-    {/if}
   </main>
 
-  <!-- ── Discover full-screen overlay ──────────────────────────────────────── -->
-  {#if activeTab === 'discover'}
-  <div class="discover-overlay">
-    <!-- Top bar: title + filters + close -->
-    <div class="discover-topbar">
-      <div class="discover-topbar-left">
-        <span class="discover-topbar-title">{$t('common.discover')}</span>
-        <select bind:value={discoverySource}
-                on:change={() => { loadDiscoveryGenres(); loadDiscoveryData(); }}
-                class="discover-select" title="{$t('discover.where_discover_content_comes_from')}">
-          <option value="apple">{$t('common.apple_music')}</option>
-          <option value="spotify" disabled={!config.spotify_sp_dc}>{config.spotify_sp_dc ? $t('discover.source_spotify') : $t('discover.source_spotify_connect')}</option>
-        </select>
-        <select bind:value={discoveryRegion} on:change={() => { loadDiscoveryGenres(); loadDiscoveryData(); }} class="discover-select">
-          <option value="in">{$t('discover.india_in')}</option>
-          <option value="us">{$t('discover.united_states_us')}</option>
-          <option value="gb">{$t('discover.united_kingdom_gb')}</option>
-          <option value="ca">{$t('discover.canada_ca')}</option>
-          <option value="au">{$t('discover.australia_au')}</option>
-          <option value="jp">{$t('discover.japan_jp')}</option>
-          <option value="de">{$t('discover.germany_de')}</option>
-          <option value="fr">{$t('discover.france_fr')}</option>
-          <option value="br">{$t('discover.brazil_br')}</option>
-          <option value="mx">{$t('discover.mexico_mx')}</option>
-          <option value="kr">{$t('discover.south_korea_kr')}</option>
-          <option value="sg">{$t('discover.singapore_sg')}</option>
-          <option value="ae">{$t('discover.uae_ae')}</option>
-          <option value="sa">{$t('discover.saudi_arabia_sa')}</option>
-          <option value="ng">{$t('discover.nigeria_ng')}</option>
-          <option value="za">{$t('discover.south_africa_za')}</option>
-          <option value="eg">{$t('discover.egypt_eg')}</option>
-          <option value="tr">{$t('discover.turkey_tr')}</option>
-          <option value="it">{$t('discover.italy_it')}</option>
-          <option value="es">{$t('discover.spain_es')}</option>
-          <option value="nl">{$t('discover.netherlands_nl')}</option>
-          <option value="se">{$t('discover.sweden_se')}</option>
-          <option value="no">{$t('discover.norway_no')}</option>
-          <option value="pl">{$t('discover.poland_pl')}</option>
-          <option value="ru">{$t('discover.russia_ru')}</option>
-          <option value="id">{$t('discover.indonesia_id')}</option>
-          <option value="ph">{$t('discover.philippines_ph')}</option>
-          <option value="th">{$t('discover.thailand_th')}</option>
-          <option value="my">{$t('discover.malaysia_my')}</option>
-          <option value="pk">{$t('discover.pakistan_pk')}</option>
-          <option value="nz">{$t('discover.new_zealand_nz')}</option>
-          <option value="cn">{$t('discover.china_cn')}</option>
-          <option value="hk">{$t('discover.hong_kong_hk')}</option>
-          <option value="tw">{$t('discover.taiwan_tw')}</option>
-        </select>
-        {#if discoveryGenres.length}
-          <select bind:value={discoveryGenre} on:change={loadDiscoveryData} class="discover-select discover-select-genre">
-            <option value="">{$t('discover.top_charts_all_genres')}</option>
-            {#each discoveryGenres as genre}
-              <option value={genre.id}>{genre.name}</option>
-            {/each}
-          </select>
-        {/if}
-        <button on:click={loadDiscoveryData} disabled={discoveryLoading} class="discover-refresh-btn">
-          {discoveryLoading ? '↻' : $t('discover.refresh')}
-        </button>
-      </div>
-      <button class="discover-close-btn" on:click={() => { activeTab = 'url'; }} title="{$t('discover.back_to_main')}">✕</button>
-    </div>
-
-    <!-- Scrollable content -->
-    <div class="discover-body">
-      {#if discoveryLoading}
-        <div class="discover-loading">
-          <div class="loading-spinner" style="font-size: 28px; margin-bottom: 14px;">↻</div>
-          {$t('discover.loading_charts')}
-        </div>
-      {:else if discoveryData}
-        <div class="discover-sections">
-          {#if (discoveryData.top_albums && discoveryData.top_albums.length > 0) || (discoveryData.genre_albums && discoveryData.genre_albums.length > 0)}
-            <div class="discover-section">
-              <div class="discover-section-header">
-                <h3 class="discover-section-title">{$t('discover.top_albums')}</h3>
-                <div class="discover-section-rule"></div>
-              </div>
-              <div class="discover-grid">
-                {#each (discoveryData.top_albums || discoveryData.genre_albums) as item}
-                  <!-- svelte-ignore a11y-click-events-have-key-events -->
-                  <!-- svelte-ignore a11y-no-static-element-interactions -->
-                  <div class="discovery-card" on:click={() => handleDiscoveryClick(item.url)}>
-                    <div class="discovery-artwork-wrapper">
-                      <img src={item.artwork_url} alt={item.name} class="discovery-artwork" loading="lazy" />
-                      <div class="discovery-play-overlay">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
-                      </div>
-                      {#if !previewUnavailable['disc:' + (item.url || item.name)]}
-                        <button
-                          class="disc-prev-btn"
-                          class:prev-playing={previewKey === 'disc:' + (item.url || item.name)}
-                          class:prev-loading={previewLoading === 'disc:' + (item.url || item.name)}
-                          class:prev-error={previewErrorKey === 'disc:' + (item.url || item.name)}
-                          on:click|stopPropagation={() => previewDiscoverAlbum(item)}
-                          title={previewKey === 'disc:' + (item.url || item.name) ? $t('app.tooltip_stop_preview') : $t('app.tooltip_preview_30s')}
-                          aria-label="{$t('discover.preview_30_seconds')}"
-                          aria-pressed={previewKey === 'disc:' + (item.url || item.name)}
-                        >
-                          {#if previewKey === 'disc:' + (item.url || item.name)}<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>{:else}<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>{/if}
-                        </button>
-                      {/if}
-                    </div>
-                    <div class="discovery-info">
-                      <div class="discovery-title" title={item.name}>{item.name}</div>
-                      <div class="discovery-subtitle" title={item.artist_name}>{item.artist_name}</div>
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            </div>
-          {/if}
-
-          {#if (discoveryData.top_playlists && discoveryData.top_playlists.length > 0) || (discoveryData.genre_playlists && discoveryData.genre_playlists.length > 0)}
-            <div class="discover-section">
-              <div class="discover-section-header">
-                <h3 class="discover-section-title">{$t('discover.recommended_playlists')}</h3>
-                <div class="discover-section-rule"></div>
-              </div>
-              <div class="discover-grid">
-                {#each (discoveryData.top_playlists || discoveryData.genre_playlists) as item}
-                  <!-- svelte-ignore a11y-click-events-have-key-events -->
-                  <!-- svelte-ignore a11y-no-static-element-interactions -->
-                  <div class="discovery-card" on:click={() => handleDiscoveryClick(item.url)}>
-                    <div class="discovery-artwork-wrapper">
-                      <img src={item.artwork_url} alt={item.name} class="discovery-artwork" loading="lazy" />
-                      <div class="discovery-play-overlay">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
-                      </div>
-                    </div>
-                    <div class="discovery-info">
-                      <div class="discovery-title" title={item.name}>{item.name}</div>
-                      <div class="discovery-subtitle" title={item.curator_name || 'Apple Music'}>{item.curator_name || 'Apple Music'}</div>
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            </div>
-          {/if}
-        </div>
-      {:else}
-        <div class="discover-empty">
-          <div style="font-size: 36px; margin-bottom: 12px; opacity: 0.3;">🎵</div>
-          <p>{$t('discover.no_items_found_for_this_selection')}</p>
-        </div>
-      {/if}
-    </div>
-  </div>
-  {/if}
-
-  <!-- Slide-in log panel (outside main so it overlays everything) -->
-  {#if showLog}
-  <div class="log-panel" data-resizing={logResizing ? '1' : null}
-       style="--log-panel-width: {logPanelWidth}px">
+  <!-- Docked resizable Activity Log side panel -->
+  <aside class="log-panel" class:open={showLog} data-resizing={logResizing ? '1' : null}
+       style="--log-panel-width: {logPanelWidth}px" aria-label="{$t('common.activity_log')}" aria-hidden={!showLog}>
     <!-- ARIA's Window Splitter pattern: a FOCUSABLE separator is a widget and
          carries aria-valuenow/min/max (it does, below). Svelte's rule does not
          model that case and flags the tabindex, so the rule is suppressed here
@@ -6156,7 +6161,7 @@
       aria-valuenow={logPanelWidth}
       aria-valuemin={LOG_PANEL_MIN}
       aria-valuemax={Math.floor((typeof window !== 'undefined' ? window.innerWidth : 1280) * LOG_PANEL_MAX_VW)}
-      tabindex="0"
+      tabindex={showLog ? 0 : -1}
       title="{$t('log.drag_to_resize_u00b7_arrow_keys_to_nudge')}"
       on:pointerdown={logResizeStart}
       on:pointermove={logResizeMove}
@@ -6166,40 +6171,42 @@
       on:dblclick={resetLogPanelWidth}
       on:keydown={logResizeKey}
     ></div>
-    <div class="log-panel-head">
-      <span>{$t('common.activity_log')}</span>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button
-          class="log-save-btn"
-          on:click={saveActivityLog}
-          disabled={savingLog || logs.length === 0}
-          title="{$t('log.save_this_log_to_a_txt_file_credentials')}"
-        >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v11" /><path d="M7.5 10.5 12 15l4.5-4.5" /><path d="M4 20h16" />
-          </svg>
-          <span>{savingLog ? 'Saving…' : $t('log.save_log_tooltip')}</span>
-        </button>
-        {#if !logAtBottom}
-          <button class="log-jump-btn" on:click={() => scrollToBottom(true)} title="{$t('common.jump_to_bottom')}">↓</button>
-        {/if}
-        <button on:click={() => showLog = false} style="padding: 2px 8px; font-size: 12px;">✕</button>
+    <div class="log-panel-inner">
+      <div class="log-panel-head">
+        <span>{$t('common.activity_log')}</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button
+            class="log-save-btn"
+            on:click={saveActivityLog}
+            disabled={savingLog || logs.length === 0}
+            title="{$t('log.save_this_log_to_a_txt_file_credentials')}"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v11" /><path d="M7.5 10.5 12 15l4.5-4.5" /><path d="M4 20h16" />
+            </svg>
+            <span>{savingLog ? 'Saving…' : $t('log.save_log_tooltip')}</span>
+          </button>
+          {#if !logAtBottom}
+            <button class="log-jump-btn" on:click={() => scrollToBottom(true)} title="{$t('common.jump_to_bottom')}">↓</button>
+          {/if}
+          <button on:click={() => showLog = false} style="padding: 2px 8px; font-size: 12px;">✕</button>
+        </div>
+      </div>
+      <div class="log-panel-body" bind:this={terminalContainer} on:scroll={updateAutoScrollState}>
+        {#each logs as log (log.id)}
+          <div class="log-line {log.type}">
+            {#if log.isRawHtml}
+              {@html log.text}
+            {:else}
+              <span class="prefix">❯</span> {log.text}
+            {/if}
+          </div>
+        {/each}
+        <div bind:this={terminalEnd}></div>
       </div>
     </div>
-    <div class="log-panel-body" bind:this={terminalContainer} on:scroll={updateAutoScrollState}>
-      {#each logs as log (log.id)}
-        <div class="log-line {log.type}">
-          {#if log.isRawHtml}
-            {@html log.text}
-          {:else}
-            <span class="prefix">❯</span> {log.text}
-          {/if}
-        </div>
-      {/each}
-      <div bind:this={terminalEnd}></div>
-    </div>
+  </aside>
   </div>
-  {/if}
 {/if}
 
 <!-- ── Sponsor toast ────────────────────────────────────────────────────────── -->
@@ -6225,12 +6232,12 @@
 <!-- ── Album Availability Studio ─────────────────────────────────────────── -->
 {#if showAvailability}
 <div class="modal-overlay" use:backdropClose={() => showAvailability = false}>
-  <div class="modal-content" on:click|stopPropagation style="max-width: 700px; width: 100%; max-height: 88vh; display: flex; flex-direction: column;">
+  <div class="modal-content" style="max-width: 700px; width: 100%; max-height: 88vh; display: flex; flex-direction: column;">
 
     <!-- Header -->
     <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:16px; margin-bottom:16px; flex-shrink:0;">
       <div>
-        <h3 style="margin:0 0 4px; color:var(--accent-color); font-size:16px;">{$t('availability.album_availability_studio')}</h3>
+        <h3 style="margin:0 0 4px; color:var(--accent-color); font-size:16px; display:flex; align-items:center; gap:8px;"><img class="fluent-emoji" src="/icons/fluent/globe.png" alt="" width="18" height="18" />{$t('availability.album_availability_studio')}</h3>
         <p style="margin:0; font-size:12px; color:#555; line-height:1.4;">{$t('availability.paste_a_single_spotify_or_deezer_album')}</p>
       </div>
       <button on:click={() => showAvailability = false} style="padding:4px 10px; font-size:12px; flex-shrink:0; margin-left:16px;">{$t('availability.close')}</button>
@@ -6249,15 +6256,15 @@
         on:click={inspectAlbum}
         disabled={availabilityLoading || !availabilityUrl.trim()}
         style="padding:7px 16px; font-size:13px; white-space:nowrap; flex-shrink:0;"
-      >{availabilityLoading ? $t('availability.inspecting') : $t('availability.inspect_album')}</button>
+      >{#if availabilityLoading}<img class="fluent-emoji" src="/icons/fluent/hourglass.png" alt="" width="14" height="14" style="margin-right:6px;" />{$t('availability.inspecting')}{:else}<img class="fluent-emoji" src="/icons/fluent/magnifying_glass.png" alt="" width="14" height="14" style="margin-right:6px;" />{$t('availability.inspect_album')}{/if}</button>
     </div>
 
     <!-- Results / empty state -->
     <div style="flex:1; overflow-y:auto; padding-right:4px;">
 
       {#if availabilityError}
-        <div style="background:rgba(255,85,85,0.08); border:1px solid rgba(255,85,85,0.25); border-radius:8px; padding:14px 16px; color:#ff8888; font-size:13px;">
-          ⚠ {availabilityError}
+        <div style="background:rgba(255,85,85,0.08); border:1px solid rgba(255,85,85,0.25); border-radius:8px; padding:14px 16px; color:#ff8888; font-size:13px; display:flex; align-items:center; gap:8px;">
+          <img class="fluent-emoji" src="/icons/fluent/warning.png" alt="" width="15" height="15" /> {availabilityError}
         </div>
 
       {:else if availabilityResult}
@@ -6320,7 +6327,7 @@
       {:else if !availabilityLoading}
         <!-- Empty state -->
         <div style="text-align:center; padding:60px 0; color:#444;">
-          <div style="font-size:52px; margin-bottom:16px; opacity:0.3;">🌍</div>
+          <div style="margin-bottom:16px; opacity:0.35; display:flex; justify-content:center;"><img class="fluent-emoji" src="/icons/fluent/globe.png" alt="" width="52" height="52" /></div>
           <p style="margin:0; font-size:13px;">{$t('availability.paste_a_spotify_or_deezer_album_url')}<br>{$t('availability.country_by_country_availability')}</p>
         </div>
       {:else}
@@ -6337,10 +6344,10 @@
 <!-- ── Themes Panel ────────────────────────────────────────────────────────── -->
 {#if showThemes}
 <div class="themes-overlay" use:backdropClose={() => showThemes = false}>
-  <div class="themes-panel" on:click|stopPropagation>
+  <div class="themes-panel">
     <div class="themes-header">
       <div>
-        <h2 class="themes-title">{$t('themes.themes')}</h2>
+        <h2 class="themes-title" style="display:flex; align-items:center; gap:8px;"><img class="fluent-emoji" src="/icons/fluent/palette.png" alt="" width="20" height="20" />{$t('themes.themes')}</h2>
         <p class="themes-subtitle">{$t('themes.choose_from_antra_originals_or_streaming')}</p>
       </div>
       <button on:click={() => showThemes = false} style="padding: 6px 14px; font-size: 13px; flex-shrink: 0;">{$t('common.close')}</button>
@@ -6405,7 +6412,7 @@
             class="font-card{!config.language ? ' font-card--active' : ''}"
             on:click={() => applyLanguage('')}
           >
-            <span class="font-card-sample">🌐</span>
+            <span class="font-card-sample" style="display:inline-flex; align-items:center; justify-content:center;"><img class="fluent-emoji" src="/icons/fluent/globe_with_meridians.png" alt="" width="24" height="24" /></span>
             <span class="font-card-body">
               <span class="font-card-name">{$t('themes.language_system')}</span>
               <span class="font-card-desc">{$t('themes.language_system_desc', { name: systemLocaleName })}</span>
@@ -6708,10 +6715,10 @@
 <!-- ── Downloaded Music Modal ─────────────────────────────────────────────── -->
 {#if showDownloadedMusic}
 <div class="modal-overlay" use:backdropClose={() => showDownloadedMusic = false}>
-  <div class="modal-content downloaded-modal" on:click|stopPropagation>
+  <div class="modal-content downloaded-modal">
     <div class="downloaded-modal-head">
       <div>
-        <h3 style="margin:0; color:var(--accent-color);">{$t('player.downloaded_music')}</h3>
+        <h3 style="margin:0; color:var(--accent-color); display:flex; align-items:center; gap:8px;"><img class="fluent-emoji" src="/icons/fluent/musical_note.png" alt="" width="18" height="18" />{$t('player.downloaded_music')}</h3>
         <p style="margin:4px 0 0; font-size:12px; opacity:0.55;">{$t('player.browse_and_play_albums_or_playlists')}</p>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
@@ -6957,9 +6964,9 @@
 
 {#if showHistory}
 <div class="modal-overlay" use:backdropClose={() => showHistory = false}>
-  <div class="modal-content" on:click|stopPropagation>
+  <div class="modal-content">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 16px; margin-bottom: 16px;">
-      <h3 style="margin:0; color:var(--accent-color);">{$t('history.library_build_history')}</h3>
+      <h3 style="margin:0; color:var(--accent-color); display:flex; align-items:center; gap:8px;"><img class="fluent-emoji" src="/icons/fluent/three_oclock.png" alt="" width="18" height="18" />{$t('history.library_build_history')}</h3>
       <button on:click={() => showHistory = false} style="padding: 4px 8px; font-size: 12px;">{$t('common.close')}</button>
     </div>
     <div style="overflow-y: auto; max-height: 400px; display: flex; flex-direction: column; gap: 12px; padding-right: 8px;">
@@ -6972,7 +6979,7 @@
               {#if item.artwork_url}
                 <img src={item.artwork_url} alt="" style="width:44px; height:44px; border-radius:5px; object-fit:cover; flex-shrink:0;" />
               {:else}
-                <div style="width:44px; height:44px; border-radius:5px; background:rgba(255,255,255,0.06); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:20px;">🎵</div>
+                <div style="width:44px; height:44px; border-radius:5px; background:rgba(255,255,255,0.06); flex-shrink:0; display:flex; align-items:center; justify-content:center;"><img class="fluent-emoji" src="/icons/fluent/musical_note.png" alt="" width="22" height="22" /></div>
               {/if}
               <div style="flex: 1; min-width: 0;">
                 <div style="font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px;">
@@ -7023,9 +7030,9 @@
 
 {#if showSettings}
 <div class="modal-overlay" use:backdropClose={saveSettings}>
-  <div class="modal-content" on:click|stopPropagation style="max-height: 88vh; display: flex; flex-direction: column;">
+  <div class="modal-content" style="max-height: 88vh; display: flex; flex-direction: column;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 16px; margin-bottom: 16px; flex-shrink: 0;">
-      <h3 style="margin:0; color:var(--accent-color);">{$t('settings.settings')}</h3>
+      <h3 style="margin:0; color:var(--accent-color); display:flex; align-items:center; gap:8px;"><img class="fluent-emoji" src="/icons/fluent/gear.png" alt="" width="18" height="18" />{$t('settings.settings')}</h3>
       <button on:click={saveSettings} style="padding: 4px 8px; font-size: 12px;">{$t('settings.save_close')}</button>
     </div>
     <div style="display: flex; flex-direction: column; gap: 16px; overflow-y: auto; flex: 1; padding-right: 4px;">
@@ -7037,7 +7044,7 @@
              tier by EITHER route, not merely anyone with a key in the box. -->
         {#if !isSupporter}
         <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 14px 16px;">
-          <p style="font-size: 13px; font-weight: 700; margin: 0 0 6px; color: var(--accent-color);">{$t('settings.want_the_full_experience')}</p>
+          <p style="font-size: 13px; font-weight: 700; margin: 0 0 6px; color: var(--accent-color); display:flex; align-items:center; gap:6px;"><img class="fluent-emoji" src="/icons/fluent/wrapped_gift.png" alt="" width="15" height="15" />{$t('settings.want_the_full_experience')}</p>
           <p style="font-size: 11.5px; color: var(--text-secondary); margin: 0 0 12px; line-height: 1.5;">
             {$t('settings.patreon_promo')}
           </p>
@@ -7052,7 +7059,7 @@
         <!-- v1.1.8 FEAT-8 — account login. The app never sees a password: it
              shows a short code and the browser does the actual sign-in. -->
         <div style="background: rgba(0,255,204,0.03); border: 1px solid rgba(0,255,204,0.12); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px;">
-          <p style="font-size: 13px; font-weight: 600; margin: 0 0 4px; color: var(--accent-color);">{$t('settings.antra_account')}</p>
+          <p style="font-size: 13px; font-weight: 600; margin: 0 0 4px; color: var(--accent-color); display:flex; align-items:center; gap:6px;"><img class="fluent-emoji" src="/icons/fluent/bust_in_silhouette.png" alt="" width="15" height="15" />{$t('settings.antra_account')}</p>
           {#if isSignedIn}
             <p style="font-size: 11px; color: #86efac; margin: 0 0 4px;">
               {(accountStatus?.username || deviceLoginUser) ? (accountIsSupporter ? $t('settings.signed_in_as_supporter', { name: accountStatus?.username || deviceLoginUser }) : $t('settings.signed_in_as', { name: accountStatus?.username || deviceLoginUser })) : (accountIsSupporter ? $t('settings.signed_in_supporter') : $t('settings.signed_in')) }
@@ -7066,8 +7073,9 @@
                 {$t('settings.this_session_has_ended_sign_in_again')}
               </p>
             {:else if accountStatus && !accountStatus.reachable}
-              <p style="font-size: 11px; color: #fcd34d; margin: 0 0 10px;">
-                {keyIsSupporter ? $t('settings.tier_unknown_with_key') : $t('settings.tier_unknown')}
+              <p style="font-size: 11px; color: #fcd34d; margin: 0 0 10px; display: flex; align-items: flex-start; gap: 6px;">
+                <img class="fluent-emoji" src="/icons/fluent/warning.png" alt="" width="13" height="13" style="margin-top: 1px;" />
+                <span>{keyIsSupporter ? $t('settings.tier_unknown_with_key') : $t('settings.tier_unknown')}</span>
               </p>
             {:else if accountStatus?.valid && !accountIsSupporter}
               <p style="font-size: 11px; color: #888; margin: 0 0 10px;">
@@ -7101,7 +7109,7 @@
         </div>
 
         <div style="background: rgba(0,255,204,0.03); border: 1px solid rgba(0,255,204,0.12); border-radius: 10px; padding: 14px 16px;">
-          <p style="font-size: 13px; font-weight: 600; margin: 0 0 4px; color: var(--accent-color);">{$t('settings.supporter_key')}</p>
+          <p style="font-size: 13px; font-weight: 600; margin: 0 0 4px; color: var(--accent-color); display:flex; align-items:center; gap:6px;"><img class="fluent-emoji" src="/icons/fluent/key.png" alt="" width="15" height="15" />{$t('settings.supporter_key')}</p>
           <p style="font-size: 11px; color: #666; margin: 0 0 12px; line-height: 1.45;">
             {#if accountIsSupporter}
               {$t('settings.key_not_needed')}
@@ -7144,8 +7152,9 @@
               {$t('settings.key_rejected', { reason: keyError || $t('settings.key_not_recognized') })}
             </p>
           {:else if keyState === 'unverified'}
-            <p style="font-size: 11px; color: #fcd34d; margin: 8px 0 0;">
-              {$t('settings.could_not_reach_the_antra_servers_so')}
+            <p style="font-size: 11px; color: #fcd34d; margin: 8px 0 0; display: flex; align-items: flex-start; gap: 6px;">
+              <img class="fluent-emoji" src="/icons/fluent/warning.png" alt="" width="13" height="13" style="margin-top: 1px;" />
+              <span>{$t('settings.could_not_reach_the_antra_servers_so')}</span>
             </p>
           {/if}
         </div>
@@ -7685,12 +7694,13 @@
 
         {#if config.auto_sync_enabled}
           <div data-setting="auto_sync_time" style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px;">
-            <label style="font-size: 12px;">{$t('settings.time')}</label>
-            <input type="number" min="0" max="23" bind:value={config.auto_sync_hour}
+            <label for="auto-sync-hour" style="font-size: 12px;">{$t('settings.time')}</label>
+            <input id="auto-sync-hour" type="number" min="0" max="23" bind:value={config.auto_sync_hour}
               style="width: 52px; text-align: center;"
               on:change={() => SaveConfig(config)} />
             <span style="font-size: 12px; opacity: 0.6;">:</span>
             <input type="number" min="0" max="59" bind:value={config.auto_sync_minute}
+              aria-label="{$t('settings.time')} (minutes)"
               style="width: 52px; text-align: center;"
               on:change={() => SaveConfig(config)} />
           </div>
@@ -7703,7 +7713,7 @@
                   checked={!!((config.auto_sync_days ?? 127) & (1 << i))}
                   on:change={(e) => {
                     const days = config.auto_sync_days ?? 127;
-                    const checked = e.target.checked;
+                    const checked = e.currentTarget.checked;
                     config.auto_sync_days = checked ? days | (1 << i) : days & ~(1 << i);
                     SaveConfig(config);
                   }} />
@@ -7781,7 +7791,7 @@
 <div class="modal-overlay" use:backdropClose={closeFolderSettings} on:keydown={(e) => e.key === 'Escape' && closeFolderSettings()} role="dialog" aria-modal="true" tabindex="-1">
   <div class="modal-content" on:click|stopPropagation on:keydown|stopPropagation style="max-height: 88vh; display: flex; flex-direction: column;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 16px; margin-bottom: 16px; flex-shrink: 0;">
-      <h3 style="margin:0; color:var(--accent-color);">{$t('folder.folder_structure_2')}</h3>
+      <h3 style="margin:0; color:var(--accent-color); display:flex; align-items:center; gap:8px;"><img class="fluent-emoji" src="/icons/fluent/folder.png" alt="" width="18" height="18" />{$t('folder.folder_structure_2')}</h3>
       <button on:click={saveFolderSettings} disabled={folderSettingsSaving} style="padding: 4px 8px; font-size: 12px;">{folderSettingsSaving ? 'Saving…' : $t('settings.save_and_close')}</button>
     </div>
     <div style="display: flex; flex-direction: column; gap: 16px; overflow-y: auto; flex: 1; padding-right: 4px;">
@@ -8110,7 +8120,7 @@
             {#if artist.artwork_url}
               <img src={artist.artwork_url} alt="" style="width:44px; height:44px; border-radius:50%; object-fit:cover; flex-shrink:0;"/>
             {:else}
-              <div style="width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,0.07); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:20px;">🎤</div>
+              <div style="width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,0.07); flex-shrink:0; display:flex; align-items:center; justify-content:center;"><img class="fluent-emoji" src="/icons/fluent/microphone.png" alt="" width="22" height="22" /></div>
             {/if}
             <div style="flex:1; min-width:0;">
               <div style="font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{artist.name}</div>
@@ -8219,7 +8229,7 @@
             {#if row.artwork_url}
               <img src={row.artwork_url} alt="" style="width:44px; height:44px; border-radius:4px; object-fit:cover; flex-shrink:0;"/>
             {:else}
-              <div style="width:44px; height:44px; border-radius:4px; background:rgba(255,255,255,0.07); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:18px;">{row.kind === 'album' ? '💿' : '🎵'}</div>
+              <div style="width:44px; height:44px; border-radius:4px; background:rgba(255,255,255,0.07); flex-shrink:0; display:flex; align-items:center; justify-content:center;"><img class="fluent-emoji" src={row.kind === 'album' ? '/icons/fluent/optical_disk.png' : '/icons/fluent/musical_note.png'} alt="" width="20" height="20" /></div>
             {/if}
             <div style="flex:1; min-width:0;">
               <div style="font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
@@ -8250,7 +8260,7 @@
 <!-- ── Artist Discography Modal ───────────────────────────────────────────── -->
 {#if showDiscography}
 <div class="modal-overlay" use:backdropClose={() => { discographyReqId++; showDiscography = false; }}>
-  <div class="modal-content" on:click|stopPropagation style="max-width: 640px; width: 100%; max-height: 80vh; display: flex; flex-direction: column;">
+  <div class="modal-content" style="max-width: 640px; width: 100%; max-height: 80vh; display: flex; flex-direction: column;">
 
     <!-- Header -->
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,255,204,0.2); padding-bottom:16px; margin-bottom:16px; flex-shrink:0;">
@@ -8347,12 +8357,12 @@
 
 {#if showAnalyzer}
 <div class="modal-overlay" use:backdropClose={() => { analyzerReset(); showAnalyzer = false; }}>
-  <div class="analyzer-shell" on:click|stopPropagation>
+  <div class="analyzer-shell">
 
     <!-- Title bar -->
     <div class="analyzer-titlebar">
       <div style="display:flex;align-items:center;gap:10px;">
-        <span style="color:var(--accent-color);font-weight:600;font-size:14px;">{$t('analyzer.audio_quality_analyzer')}</span>
+        <span style="color:var(--accent-color);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;"><img class="fluent-emoji" src="/icons/fluent/microscope.png" alt="" width="16" height="16" />{$t('analyzer.audio_quality_analyzer')}</span>
         {#if analyzerTracks.length > 0}
           <span style="font-size:11px;color:#555;">{$t('analyzer.n_analyzed', { done: analyzerDoneCount, total: analyzerTracks.length })}</span>
         {/if}
@@ -8389,7 +8399,10 @@
           <div
             class="az-sidebar-item"
             class:active={analyzerCurrentIndex === i}
+            role="button"
+            tabindex="0"
             on:click={() => { analyzerCurrentIndex = i; if (analyzerViewMode === 'gallery') analyzerViewMode = 'single'; }}
+            on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); analyzerCurrentIndex = i; if (analyzerViewMode === 'gallery') analyzerViewMode = 'single'; } }}
           >
             <span class="az-track-num">{String(i + 1).padStart(2, '0')}</span>
             <span class="az-track-name" title={track.fileName}>{track.fileName}</span>
@@ -8413,12 +8426,15 @@
         <div
           class="az-dropzone"
           class:drag-over={analyzerDragOver}
+          role="button"
+          tabindex="0"
           on:dragover|preventDefault={() => analyzerDragOver = true}
           on:dragleave={() => analyzerDragOver = false}
           on:drop={analyzerOnDrop}
           on:click={analyzerPickFiles}
+          on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); analyzerPickFiles(); } }}
         >
-          <div class="az-drop-icon">🎵</div>
+          <div class="az-drop-icon" style="display:flex; justify-content:center;"><img class="fluent-emoji" src="/icons/fluent/musical_note.png" alt="" width="40" height="40" /></div>
           <p>{$t('analyzer.drop_audio_files_or_a_folder_here')}</p>
           <p class="az-drop-sub">{$t('analyzer.supports_flac_mp3_m4a_aac_alac_wav_aiff')}</p>
           <button class="az-btn-sm az-btn-accent" style="margin-top:12px;" on:click|stopPropagation={analyzerPickFiles}>{$t('analyzer.browse_files')}</button>
@@ -8455,7 +8471,7 @@
                 <span>{track.status === 'analyzing' ? 'Analyzing...' : 'Queued'}</span>
               </div>
             {:else if track.status === 'error'}
-              <div class="az-error">⚠ {track.error}</div>
+              <div class="az-error"><img class="fluent-emoji" src="/icons/fluent/warning.png" alt="" width="14" height="14" style="margin-right:6px;" />{track.error}</div>
             {:else if track.spectrogram}
               <img src={track.spectrogram} class="az-spectrogram" alt="{$t('analyzer.spectrogram')}" />
             {/if}
@@ -8469,7 +8485,7 @@
               </div>
               {#if track.stats}
                 <div class="az-stats-panel">
-                  <div class="az-stats-title">{$t('analyzer.audio_stats')}</div>
+                  <div class="az-stats-title" style="display:flex; align-items:center; gap:6px;"><img class="fluent-emoji" src="/icons/fluent/bar_chart.png" alt="" width="14" height="14" />{$t('analyzer.audio_stats')}</div>
                   <div class="az-stats-grid">
                     {#each analyzerFormatStats(track) as row}
                       <span class="az-stat-label">{row.label}</span>
@@ -8482,7 +8498,7 @@
                    is exactly what made the old analyzer untrustworthy. -->
               {#if track.spectral}
                 <div class="az-stats-panel">
-                  <div class="az-stats-title">{$t('analyzer.spectral_analysis')}</div>
+                  <div class="az-stats-title" style="display:flex; align-items:center; gap:6px;"><img class="fluent-emoji" src="/icons/fluent/microscope.png" alt="" width="14" height="14" />{$t('analyzer.spectral_analysis')}</div>
                   <div class="az-stats-grid">
                     <span class="az-stat-label">{$t('analyzer.verdict')}</span>
                     <span class="az-stat-value" style="color:{track.spectral.verdict === 'lossless' ? '#86efac' : track.spectral.verdict === 'lossy' ? '#f87171' : '#facc15'};">
@@ -8551,7 +8567,7 @@
                 </div>
               {:else if track.spectralError}
                 <div class="az-stats-panel">
-                  <div class="az-stats-title">{$t('analyzer.spectral_analysis')}</div>
+                  <div class="az-stats-title" style="display:flex; align-items:center; gap:6px;"><img class="fluent-emoji" src="/icons/fluent/microscope.png" alt="" width="14" height="14" />{$t('analyzer.spectral_analysis')}</div>
                   <p style="font-size: 11px; color: #888; margin: 6px 0 0;">
                     {$t('analyzer.fft_failed', { error: track.spectralError })}
                   </p>
@@ -8568,7 +8584,9 @@
             on:drop={analyzerOnDrop}
           >
             {#each analyzerTracks as track, i}
-              <div class="az-gallery-item" on:click={() => { analyzerCurrentIndex = i; analyzerViewMode = 'single'; }}>
+              <div class="az-gallery-item" role="button" tabindex="0"
+                on:click={() => { analyzerCurrentIndex = i; analyzerViewMode = 'single'; }}
+                on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); analyzerCurrentIndex = i; analyzerViewMode = 'single'; } }}>
                 <div class="az-gallery-label">
                   <span class="az-track-num">{String(i + 1).padStart(2, '0')}</span>
                   <span class="az-track-name">{track.fileName}</span>
@@ -8583,7 +8601,7 @@
                     <span>{track.status === 'analyzing' ? 'Analyzing...' : 'Queued'}</span>
                   </div>
                 {:else if track.status === 'error'}
-                  <div class="az-error az-error-sm">⚠ {track.error}</div>
+                  <div class="az-error az-error-sm"><img class="fluent-emoji" src="/icons/fluent/warning.png" alt="" width="13" height="13" style="margin-right:5px;" />{track.error}</div>
                 {:else if track.spectrogram}
                   <img src={track.spectrogram} class="az-spectrogram az-spectrogram-gallery" alt={$t('analyzer.spectrogram_alt', { name: track.fileName })} />
                 {/if}
@@ -8657,6 +8675,14 @@
     overflow: hidden;
   }
 
+  .app-shell {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-color);
+  }
+
   main {
     display: flex;
     flex-direction: column;
@@ -8667,6 +8693,11 @@
     box-sizing: border-box;
     min-height: 0;
     overflow: hidden;
+  }
+  main.app {
+    flex: 1;
+    min-width: 0;
+    position: relative;
   }
   .loading {
     justify-content: center;
@@ -8919,7 +8950,6 @@
     font-size: 13px;
     text-align: center;
   }
-  .tracklist-empty strong { color: #666; }
 
   .track-row {
     background: rgba(0, 0, 0, 0.3);
@@ -9252,9 +9282,9 @@
   }
   .progress-bar-fg.error { background: var(--error-color); }
 
-  /* ── Floating log toggle ─────────────────────────────────────────────────── */
+  /* ── Floating log toggle (scoped to main.app so it stays off the log pane) ─ */
   .log-toggle {
-    position: fixed;
+    position: absolute;
     bottom: 20px;
     right: 20px;
     padding: 7px 14px;
@@ -9277,22 +9307,64 @@
     border-color: rgba(0, 255, 204, 0.55);
   }
 
-  /* ── Slide-in log panel ──────────────────────────────────────────────────── */
+  /* ── Docked resizable log panel (reflows main beside it) ─────────────────── */
   .log-panel {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
+    position: relative;
+    flex: 0 0 auto;
+    width: 0;
+    min-width: 0;
+    max-width: max(260px, calc(100% - 400px));
+    height: 100%;
+    box-sizing: border-box;
+    background: rgba(8, 8, 8, 0.97);
+    border-left: 1px solid transparent;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms ease,
+      border-left-color 220ms ease,
+      visibility 0s linear 280ms;
+  }
+  .log-panel.open {
     /* PORT-5 — the fallback is the pre-PORT-5 width, so a render before the
        inline variable lands is byte-identical to the old panel. */
     width: var(--log-panel-width, 380px);
-    background: rgba(8, 8, 8, 0.97);
-    border-left: 1px solid rgba(0, 255, 204, 0.18);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    border-left-color: rgba(0, 255, 204, 0.18);
+    transition:
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease 40ms,
+      border-left-color 220ms ease,
+      visibility 0s linear 0s;
+  }
+
+  /* Keeps log lines at their steady target width while the outer panel slides
+     open or closed, so text never re-wraps mid-animation. */
+  .log-panel-inner {
     display: flex;
     flex-direction: column;
-    z-index: 60;
-    backdrop-filter: blur(14px);
-    box-shadow: -8px 0 32px rgba(0, 0, 0, calc(0.6 * var(--shd-k)));
+    width: min(var(--log-panel-width, 380px), max(260px, calc(100vw - 400px)));
+    height: 100%;
+    transform: translateX(20px);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .log-panel.open .log-panel-inner {
+    transform: translateX(0);
+  }
+  .log-panel[data-resizing] .log-panel-inner {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .log-panel,
+    .log-panel.open,
+    .log-panel-inner {
+      transition: none;
+    }
   }
 
   .log-panel-head {
@@ -9308,14 +9380,14 @@
     letter-spacing: 0.03em;
   }
 
-  /* PORT-5 — drag handle. Straddles the panel's left border so the grab area
-     is wider than the 1px line it sits on. */
+  /* PORT-5 — drag handle positioned along the panel's inner left border so it
+     is never clipped by overflow: hidden during slide transitions. */
   .log-resize-handle {
     position: absolute;
-    left: -3px;
+    left: 0;
     top: 0;
     bottom: 0;
-    width: 9px;
+    width: 8px;
     cursor: ew-resize;
     z-index: 2;
     /* Without this a touch drag scrolls the page instead of resizing. */
@@ -10012,9 +10084,6 @@
     color: rgba(0, 255, 204, 0.7);
     letter-spacing: 0.03em;
     transition: color 0.15s;
-  }
-  .key-reminder-toast:hover .key-reminder-cta {
-    color: var(--accent-color);
   }
 
   .key-reminder-close {
@@ -10932,45 +11001,7 @@
 
   /* Discovery Tab Styles */
 
-  /* ── Discover full-screen overlay ──────────────────────────────────────── */
-  .discover-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 200;
-    background: var(--bg-color, #0d0d0d);
-    display: flex;
-    flex-direction: column;
-    animation: fadeIn 0.18s ease-out;
-  }
-
-  .discover-topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 20px;
-    border-bottom: 1px solid oklch(var(--bord-tint-l) var(--tint-c) var(--tint-h) / 0.07);
-    flex-shrink: 0;
-    gap: 12px;
-    background: oklch(var(--surf-tint-l) var(--tint-c) var(--tint-h) / 0.02);
-  }
-
-  .discover-topbar-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .discover-topbar-title {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--accent-color);
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-    margin-right: 4px;
-  }
-
+  /* ── Discover tab controls ─────────────────────────────────────────────── */
   .discover-select {
     padding: 5px 10px;
     border-radius: 4px;
@@ -10999,29 +11030,6 @@
     white-space: nowrap;
   }
 
-  .discover-close-btn {
-    background: oklch(var(--surf-tint-l) var(--tint-c) var(--tint-h) / 0.06);
-    border: 1px solid oklch(var(--bord-tint-l) var(--tint-c) var(--tint-h) / 0.1);
-    color: oklch(var(--text-tint-l) var(--tint-c) var(--tint-h) / 0.7);
-    border-radius: 6px;
-    padding: 5px 12px;
-    font-size: 14px;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background 0.12s, color 0.12s;
-  }
-  .discover-close-btn:hover {
-    background: oklch(var(--surf-tint-l) var(--tint-c) var(--tint-h) / 0.12);
-    color: #fff;
-  }
-
-  .discover-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 24px 20px 32px;
-    min-height: 0;
-  }
-
   .discover-loading {
     padding: 80px 20px;
     text-align: center;
@@ -11043,8 +11051,6 @@
     gap: 40px;
     animation: fadeIn 0.3s ease-out;
   }
-
-  .discover-section {}
 
   .discover-section-header {
     display: flex;
@@ -11907,5 +11913,13 @@
   }
   @media (prefers-reduced-motion: reduce) {
     :global(.setting-flash) { animation: none; box-shadow: 0 0 0 2px var(--accent-color); }
+  }
+  .fluent-emoji {
+    display: inline-block;
+    object-fit: contain;
+    vertical-align: middle;
+    flex-shrink: 0;
+    user-select: none;
+    pointer-events: none;
   }
 </style>
