@@ -23,6 +23,43 @@
   import { SETTINGS_CATALOG, type SettingSurface } from './lib/settings-catalog';
   import { t, tr, locale, setLocale, LOCALES, systemLocale } from './lib/i18n';
 
+  // Only dismiss a modal when both pointer-down and click happen directly on
+  // the backdrop itself. Dragging text selection out of an input and releasing
+  // over the overlay fires a click event on the overlay and would otherwise
+  // close the modal unexpectedly.
+  function backdropClose(node: HTMLElement, onClose: () => void) {
+    let pressedOnSelf = false;
+    let currentClose = onClose;
+    function handleMouseDown(e: MouseEvent) {
+      pressedOnSelf = e.target === node;
+    }
+    function handleClick(e: MouseEvent) {
+      if (pressedOnSelf && e.target === node) {
+        currentClose();
+      }
+      pressedOnSelf = false;
+    }
+    function handleWindowMouseUp() {
+      // Clear stale state if pointer was released outside the window
+      setTimeout(() => {
+        pressedOnSelf = false;
+      }, 0);
+    }
+    node.addEventListener('mousedown', handleMouseDown);
+    node.addEventListener('click', handleClick);
+    window.addEventListener('mouseup', handleWindowMouseUp);
+    return {
+      update(nextClose: () => void) {
+        currentClose = nextClose;
+      },
+      destroy() {
+        node.removeEventListener('mousedown', handleMouseDown);
+        node.removeEventListener('click', handleClick);
+        window.removeEventListener('mouseup', handleWindowMouseUp);
+      },
+    };
+  }
+
   /* ── v2.0.0 DMX-1 — per-tag write toggles ──────────────────────────────
      The ids here MUST match TAG_FIELDS in antra/utils/tagger.py; a name that
      exists on only one side is a switch that silently does nothing, so
@@ -6187,7 +6224,7 @@
 
 <!-- ── Album Availability Studio ─────────────────────────────────────────── -->
 {#if showAvailability}
-<div class="modal-overlay" on:click={() => showAvailability = false}>
+<div class="modal-overlay" use:backdropClose={() => showAvailability = false}>
   <div class="modal-content" on:click|stopPropagation style="max-width: 700px; width: 100%; max-height: 88vh; display: flex; flex-direction: column;">
 
     <!-- Header -->
@@ -6299,7 +6336,7 @@
 
 <!-- ── Themes Panel ────────────────────────────────────────────────────────── -->
 {#if showThemes}
-<div class="themes-overlay" on:click={() => showThemes = false}>
+<div class="themes-overlay" use:backdropClose={() => showThemes = false}>
   <div class="themes-panel" on:click|stopPropagation>
     <div class="themes-header">
       <div>
@@ -6670,7 +6707,7 @@
 
 <!-- ── Downloaded Music Modal ─────────────────────────────────────────────── -->
 {#if showDownloadedMusic}
-<div class="modal-overlay" on:click={() => showDownloadedMusic = false}>
+<div class="modal-overlay" use:backdropClose={() => showDownloadedMusic = false}>
   <div class="modal-content downloaded-modal" on:click|stopPropagation>
     <div class="downloaded-modal-head">
       <div>
@@ -6855,7 +6892,7 @@
 
 {#if showImport}
 <!-- v2.0.0 PORT-3 - preview of an imported playlist file -->
-<div class="modal-overlay" on:click|self={closeImport} on:keydown={(e) => e.key === 'Escape' && closeImport()} role="dialog" aria-modal="true" aria-label="{$t('importer.import_playlist_file')}" tabindex="-1">
+<div class="modal-overlay" use:backdropClose={closeImport} on:keydown={(e) => e.key === 'Escape' && closeImport()} role="dialog" aria-modal="true" aria-label="{$t('importer.import_playlist_file')}" tabindex="-1">
   <div class="modal-content import-modal">
     <div class="import-head">
       <h3>{$t('importer.import_playlist_file')}</h3>
@@ -6919,7 +6956,7 @@
 {/if}
 
 {#if showHistory}
-<div class="modal-overlay" on:click={() => showHistory = false}>
+<div class="modal-overlay" use:backdropClose={() => showHistory = false}>
   <div class="modal-content" on:click|stopPropagation>
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 16px; margin-bottom: 16px;">
       <h3 style="margin:0; color:var(--accent-color);">{$t('history.library_build_history')}</h3>
@@ -6985,7 +7022,7 @@
 {/if}
 
 {#if showSettings}
-<div class="modal-overlay" on:click={saveSettings}>
+<div class="modal-overlay" use:backdropClose={saveSettings}>
   <div class="modal-content" on:click|stopPropagation style="max-height: 88vh; display: flex; flex-direction: column;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 16px; margin-bottom: 16px; flex-shrink: 0;">
       <h3 style="margin:0; color:var(--accent-color);">{$t('settings.settings')}</h3>
@@ -7741,7 +7778,7 @@
 
 <!-- ── Folder & Library Settings Modal ───────────────────────────────────── -->
 {#if showFolderSettings}
-<div class="modal-overlay" on:click|self={closeFolderSettings} on:keydown={(e) => e.key === 'Escape' && closeFolderSettings()} role="dialog" aria-modal="true" tabindex="-1">
+<div class="modal-overlay" use:backdropClose={closeFolderSettings} on:keydown={(e) => e.key === 'Escape' && closeFolderSettings()} role="dialog" aria-modal="true" tabindex="-1">
   <div class="modal-content" on:click|stopPropagation on:keydown|stopPropagation style="max-height: 88vh; display: flex; flex-direction: column;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 16px; margin-bottom: 16px; flex-shrink: 0;">
       <h3 style="margin:0; color:var(--accent-color);">{$t('folder.folder_structure_2')}</h3>
@@ -8046,7 +8083,7 @@
 
 <!-- ── Artist Search Results Modal ───────────────────────────────────────── -->
 {#if showArtistSearch}
-<div class="modal-overlay" on:click={() => { artistSearchReqId++; showArtistSearch = false; }} on:keydown={(e) => e.key === 'Escape' && (showArtistSearch = false)} role="dialog" aria-modal="true" tabindex="-1">
+<div class="modal-overlay" use:backdropClose={() => { artistSearchReqId++; showArtistSearch = false; }} on:keydown={(e) => e.key === 'Escape' && (showArtistSearch = false)} role="dialog" aria-modal="true" tabindex="-1">
   <div class="modal-content" on:click|stopPropagation on:keydown|stopPropagation style="max-width: 560px; width: 100%; max-height: 75vh; display: flex; flex-direction: column;">
 
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,255,204,0.2); padding-bottom:14px; margin-bottom:14px; flex-shrink:0;">
@@ -8100,7 +8137,7 @@
 
 <!-- ── Connection diagnostic (issue #72) ───────────────────────────────────── -->
 {#if showDiagnostic}
-<div class="modal-overlay" on:click={() => showDiagnostic = false} on:keydown={(e) => e.key === 'Escape' && (showDiagnostic = false)} role="dialog" aria-modal="true" tabindex="-1">
+<div class="modal-overlay" use:backdropClose={() => showDiagnostic = false} on:keydown={(e) => e.key === 'Escape' && (showDiagnostic = false)} role="dialog" aria-modal="true" tabindex="-1">
   <div class="modal-content" on:click|stopPropagation on:keydown|stopPropagation style="max-width: 640px; width: 100%; max-height: 80vh; display: flex; flex-direction: column;">
 
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,255,204,0.2); padding-bottom:14px; margin-bottom:14px; flex-shrink:0;">
@@ -8155,7 +8192,7 @@
 
 <!-- ── Song / Album Search Results (issue #58) ─────────────────────────────── -->
 {#if showCatalogResults}
-<div class="modal-overlay" on:click={() => { artistSearchReqId++; showCatalogResults = false; }} on:keydown={(e) => e.key === 'Escape' && (showCatalogResults = false)} role="dialog" aria-modal="true" tabindex="-1">
+<div class="modal-overlay" use:backdropClose={() => { artistSearchReqId++; showCatalogResults = false; }} on:keydown={(e) => e.key === 'Escape' && (showCatalogResults = false)} role="dialog" aria-modal="true" tabindex="-1">
   <div class="modal-content" on:click|stopPropagation on:keydown|stopPropagation style="max-width: 620px; width: 100%; max-height: 75vh; display: flex; flex-direction: column;">
 
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,255,204,0.2); padding-bottom:14px; margin-bottom:14px; flex-shrink:0;">
@@ -8212,7 +8249,7 @@
 
 <!-- ── Artist Discography Modal ───────────────────────────────────────────── -->
 {#if showDiscography}
-<div class="modal-overlay" on:click={() => { discographyReqId++; showDiscography = false; }}>
+<div class="modal-overlay" use:backdropClose={() => { discographyReqId++; showDiscography = false; }}>
   <div class="modal-content" on:click|stopPropagation style="max-width: 640px; width: 100%; max-height: 80vh; display: flex; flex-direction: column;">
 
     <!-- Header -->
@@ -8309,7 +8346,7 @@
 <svelte:window on:keydown={analyzerHandleKey} on:mouseup={onSpecDragEnd} />
 
 {#if showAnalyzer}
-<div class="modal-overlay" on:click={() => { analyzerReset(); showAnalyzer = false; }}>
+<div class="modal-overlay" use:backdropClose={() => { analyzerReset(); showAnalyzer = false; }}>
   <div class="analyzer-shell" on:click|stopPropagation>
 
     <!-- Title bar -->
