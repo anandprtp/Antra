@@ -9,6 +9,9 @@
   const uid = $props.id();
   let el = $state<HTMLDialogElement>();
   let back: Element | null = null;
+  // a press that starts inside (selecting text in a field) and ends on the backdrop is still a click on the <dialog>:
+  // close only when the press also started on the backdrop (Discord report: the post-command text closed the gate)
+  let fromBackdrop = false;
 
   $effect(() => {
     if (!el) return;
@@ -26,7 +29,9 @@
   }
 </script>
 
-<dialog bind:this={el} class="dlg" class:wide aria-labelledby="{uid}-t" onclose={closed} onclick={(e) => { if (e.target === el) el?.close(); }}>
+<dialog bind:this={el} class="dlg" class:wide aria-labelledby="{uid}-t" onclose={closed}
+  onpointerdown={(e) => (fromBackdrop = e.target === el)}
+  onclick={(e) => { if (fromBackdrop && e.target === el) el?.close(); fromBackdrop = false; }}>
   <div class="box">
     <h2 id="{uid}-t" class="t-16">{title}</h2>
     {#if children}<div class="body t-14 ink-2">{@render children()}</div>{/if}

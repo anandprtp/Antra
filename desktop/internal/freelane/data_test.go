@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,7 @@ func TestIDsQueryAndNulls(t *testing.T) {
 	c, fk, _ := activated(t)
 	fk.IDsBody = map[string]any{"deezer": "123", "tidal": nil, "asin": "B0ABCDEFGH"}
 	got, err := c.IDs(ctx, meta.Track{ISRC: "usum72401994", Title: "Birds & Feather?", Artist: "Billie Eilish", DurationMs: 210000}, false)
-	if err != nil || got != (IDs{Deezer: "123", ASIN: "B0ABCDEFGH"}) {
+	if err != nil || !reflect.DeepEqual(got, IDs{Deezer: "123", ASIN: "B0ABCDEFGH"}) {
 		t.Fatalf("got %+v %v", got, err)
 	}
 	q := fk.LastIDs
@@ -30,6 +31,37 @@ func TestIDsQueryAndNulls(t *testing.T) {
 	if _, err = c.IDs(ctx, meta.Track{ISRC: "USUM72401994", Title: long, Artist: long}, false); err != nil ||
 		len(fk.LastIDs["title"]) != 200 || !utf8.ValidString(fk.LastIDs["artist"]) {
 		t.Fatalf("cut: %v %d", err, len(fk.LastIDs["title"]))
+	}
+}
+
+// QZ-Q1: each source's best master rides along with the ids; nulls and nonsense are dropped (unknown).
+func TestIDsQuality(t *testing.T) {
+	c, fk, _ := activated(t)
+	fk.IDsBody = map[string]any{"tidal": "1", "qobuz": "2", "asin": "B0ABCDEFGH", "quality": map[string]any{
+		"tidal":  map[string]any{"bit_depth": 24, "sample_rate": 96000},
+		"qobuz":  map[string]any{"bit_depth": 24, "sample_rate": 192000},
+		"amazon": nil, "deezer": map[string]any{"bit_depth": 99, "sample_rate": 44100}}}
+	got, err := c.IDs(ctx, meta.Track{ISRC: "USUM72401994"}, false)
+	want := map[string]Master{"tidal": {24, 96000}, "qobuz": {24, 192000}}
+	if err != nil || !reflect.DeepEqual(got.Quality, want) || got.Qobuz != "2" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}
+
+func TestQobuzMeta(t *testing.T) {
+	c, fk, _ := activated(t)
+	fk.QobuzBody = map[string]any{"album/uq8ew5w1qak96": map[string]any{"title": "A"}}
+	b, err := c.QobuzMeta(ctx, "album", "uq8ew5w1qak96")
+	if err != nil || !strings.Contains(string(b), `"A"`) || fk.Hits["/go/v1/free/qobuz/album/uq8ew5w1qak96"] != 1 {
+		t.Fatalf("%s %v", b, err)
+	}
+	if _, err := c.QobuzMeta(ctx, "album", "missing1"); err == nil || !strings.Contains(err.Error(), "not found on Qobuz") {
+		t.Fatalf("404: %v", err)
+	}
+	for _, bad := range [][2]string{{"album", "a.b"}, {"track", "12a"}, {"artist", "1"}, {"playlist", "x"}} {
+		if _, err := c.QobuzMeta(ctx, bad[0], bad[1]); err == nil || !strings.Contains(err.Error(), "bad Qobuz") {
+			t.Fatalf("%v: %v", bad, err)
+		}
 	}
 }
 

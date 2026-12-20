@@ -58,24 +58,30 @@ func (t TidalLane) load(ctx context.Context, l links.Link) (Release, error) {
 	if err != nil {
 		return Release{}, err
 	}
+	return parseLane(b, links.Tidal, l)
+}
+
+// parseLane reads the gateway's whitelisted release shape (/go/v1/free/tidal and /go/v1/free/qobuz answer the same).
+func parseLane(b []byte, svc links.Service, l links.Link) (Release, error) {
+	kind := string(l.Kind)
 	var d laneRelease
 	if err := json.Unmarshal(b, &d); err != nil {
-		return Release{}, fmt.Errorf("tidal: unreadable answer")
+		return Release{}, fmt.Errorf("%s: unreadable answer", svc)
 	}
-	r := Release{Service: links.Tidal, Kind: l.Kind, Title: d.Title, Artist: d.Artist, ArtURL: httpsOnly(d.ArtURL),
+	r := Release{Service: svc, Kind: l.Kind, Title: d.Title, Artist: d.Artist, ArtURL: httpsOnly(d.ArtURL),
 		Date: datePart(d.Date)}
 	for _, lt := range d.Tracks {
 		if lt.Title == "" {
 			continue
 		}
-		tr := laneToTrack(lt)
+		tr := laneToTrack(lt, svc)
 		if l.Kind == links.Album && d.TotalTracks > 0 {
 			tr.TrackTotal = d.TotalTracks
 		}
 		r.Tracks = append(r.Tracks, tr)
 	}
 	if len(r.Tracks) == 0 {
-		return Release{}, fmt.Errorf("tidal: no tracks in this %s", kind)
+		return Release{}, fmt.Errorf("%s: no tracks in this %s", svc, kind)
 	}
 	if l.Kind == links.Track {
 		one := r.Tracks[0]
@@ -87,10 +93,13 @@ func (t TidalLane) load(ctx context.Context, l links.Link) (Release, error) {
 	return r, nil
 }
 
-func laneToTrack(d laneTrack) Track {
+func laneToTrack(d laneTrack, svc links.Service) Track {
 	t := Track{Title: d.Title, Album: d.Album, AlbumID: d.AlbumID, ArtURL: httpsOnly(d.ArtURL),
 		ReleaseDate: datePart(d.Date), TrackNumber: d.TrackNumber, DiscNumber: d.DiscNumber,
-		DurationMs: d.DurationMs, Explicit: d.Explicit, Source: "tidal", AlbumArtist: d.AlbumArtist}
+		DurationMs: d.DurationMs, Explicit: d.Explicit, Source: string(svc), AlbumArtist: d.AlbumArtist}
+	if svc == links.Qobuz && qobuzTrackID.MatchString(d.ID) {
+		t.QobuzID = d.ID // the exact edition, as the direct Qobuz loader keeps it
+	}
 	for _, a := range d.Artists {
 		if a = strings.TrimSpace(a); a != "" {
 			t.Artists = append(t.Artists, a)

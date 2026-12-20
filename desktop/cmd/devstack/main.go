@@ -38,6 +38,17 @@ func handler(site string) (http.Handler, *freelanetest.Server) {
 	fake := freelanetest.New(devTB{})
 	fake.Lock()
 	fake.IDsBody = map[string]any{"deezer": "3135556", "tidal": nil, "asin": nil} // any track without its own id plays this
+	// a Qobuz album Qobuz's public API does not have, so the app loads it through the gateway's lane (QZ-M1):
+	// paste https://open.qobuz.com/album/devqobuz1
+	fake.QobuzBody = map[string]any{"album/devqobuz1": map[string]any{"kind": "album", "id": "devqobuz1",
+		"title": "Dev Qobuz Album", "artist": "Dev Artist", "artwork_url": "", "date": "2024-03-01", "total_tracks": 2,
+		"tracks": []any{
+			map[string]any{"id": "900001", "title": "Lane One", "artists": []string{"Dev Artist"}, "album": "Dev Qobuz Album",
+				"album_id": "devqobuz1", "album_artist": "Dev Artist", "date": "2024-03-01", "isrc": "USAAA0000001",
+				"track_number": 1, "disc_number": 1, "duration_ms": 4000},
+			map[string]any{"id": "900002", "title": "Lane Two", "artists": []string{"Dev Artist"}, "album": "Dev Qobuz Album",
+				"album_id": "devqobuz1", "album_artist": "Dev Artist", "date": "2024-03-01", "isrc": "USAAA0000002",
+				"track_number": 2, "disc_number": 1, "duration_ms": 4000}}}}
 	fake.Unlock()
 	target, _ := url.Parse(fake.URL)
 	proxy := httputil.NewSingleHostReverseProxy(target)

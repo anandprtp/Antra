@@ -11,6 +11,7 @@ import (
 	"github.com/anandprtp/Antra/desktop/internal/account"
 	"github.com/anandprtp/Antra/desktop/internal/devicekey"
 	"github.com/anandprtp/Antra/desktop/internal/freelane"
+	"github.com/anandprtp/Antra/desktop/internal/links"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -54,6 +55,12 @@ func TestDevStackSignInAndStream(t *testing.T) {
 	st.Body.Close()
 	if !bytes.Equal(b, tone) || !bytes.HasPrefix(b, []byte("fLaC")) {
 		t.Fatalf("stream body %d bytes", len(b))
+	}
+	// QZ-M1: a Qobuz album the public API refuses loads through the gateway lane
+	q := meta.Qobuz{Base: srv.URL + "/nope", Web: srv.URL + "/nope", Lane: lane.QobuzMeta}
+	r, err := q.Load(ctx, links.Link{Service: links.Qobuz, Kind: links.Album, ID: "devqobuz1"})
+	if err != nil || len(r.Tracks) != 2 || r.Tracks[0].QobuzID != "900001" || r.Title != "Dev Qobuz Album" {
+		t.Fatalf("qobuz lane %+v %v", r, err)
 	}
 }
 

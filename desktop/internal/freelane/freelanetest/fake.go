@@ -66,6 +66,7 @@ type Server struct {
 	IgnoreRange bool              // answer 200 with the whole body to a Range request
 	NotFound    map[string]bool   // service -> 404
 	TidalBody   map[string]any    // "<kind>/<id>" -> answer of /tidal/<kind>/<id> (missing = 404)
+	QobuzBody   map[string]any    // "<kind>/<id>" -> answer of /qobuz/<kind>/<id> (missing = 404)
 
 	devices map[string]*device
 	tokens  map[string]token
@@ -319,6 +320,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(w, 200, s.LyricsBody)
+	case strings.HasPrefix(path, "/go/v1/free/qobuz/"):
+		b, ok := s.QobuzBody[strings.TrimPrefix(path, "/go/v1/free/qobuz/")]
+		if !ok {
+			errReply(w, 404, "not_found", 0)
+			return
+		}
+		reply(w, 200, b)
 	case strings.HasPrefix(path, "/go/v1/free/tidal/"):
 		b, ok := s.TidalBody[strings.TrimPrefix(path, "/go/v1/free/tidal/")]
 		if !ok {

@@ -63,7 +63,7 @@ func (a *App) loaderFor(s links.Service) meta.Loader {
 	if a.loaders == nil {
 		a.loaders = map[links.Service]meta.Loader{
 			links.Deezer: meta.Deezer{}, links.Spotify: &meta.Spotify{}, links.Apple: &meta.Apple{},
-			links.Qobuz: meta.Qobuz{}, links.Amazon: meta.Amazon{}, links.SoundCloud: meta.SoundCloud{}, links.YouTubeMusic: meta.YTMusic{},
+			links.Qobuz: meta.Qobuz{Lane: a.qobuzMeta}, links.Amazon: meta.Amazon{}, links.SoundCloud: meta.SoundCloud{}, links.YouTubeMusic: meta.YTMusic{},
 			links.Tidal: meta.TidalLane{Fetch: a.tidalMeta}, // through the gateway: no TIDAL token in the free app (C4 ruling)
 		}
 	}
@@ -77,6 +77,15 @@ func (a *App) tidalMeta(ctx context.Context, kind, id string) ([]byte, error) {
 		return nil, err
 	}
 	return acc.lane.TidalMeta(ctx, kind, id)
+}
+
+// qobuzMeta is the Qobuz loader's fallback when Qobuz's public API refuses: the free lane's /go/v1/free/qobuz route.
+func (a *App) qobuzMeta(ctx context.Context, kind, id string) ([]byte, error) {
+	acc, err := a.acct()
+	if err != nil {
+		return nil, err
+	}
+	return acc.lane.QobuzMeta(ctx, kind, id)
 }
 
 // loaderForLink picks the loader by kind first: artist links belong to Search (C7-R15),

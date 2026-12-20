@@ -21,6 +21,7 @@ var (
 
 	qobuzScriptRe = regexp.MustCompile(`<script[^>]+src="([^"]+/js/[^"]+\.js)"`)
 	qobuzAppIDRe  = regexp.MustCompile(`app_id:"(\d{9})",app_secret:"`)
+	qobuzTrackID  = regexp.MustCompile(`^[0-9]{1,20}$`)
 )
 
 const qobuzAppIDTTL = 6 * time.Hour
@@ -106,6 +107,9 @@ type Qobuz struct {
 	HTTP *http.Client
 	Base string // empty = the real API
 	Web  string // empty = open.qobuz.com
+	// Lane is the free gateway's /go/v1/free/qobuz fetch, tried when Qobuz's public API refuses (it answers 404 from
+	// some countries, e.g. India): the gateway's Qobuz mirror walks its accounts' regions, as v2 did. Nil = none.
+	Lane func(ctx context.Context, kind, id string) ([]byte, error)
 }
 
 func (q Qobuz) client() *http.Client {
@@ -207,6 +211,13 @@ func (q Qobuz) get(ctx context.Context, path string, v any) error {
 // Load implements Loader.
 func (q Qobuz) Load(ctx context.Context, l links.Link) (Release, error) {
 	r, err := q.load(ctx, l)
+	if err != nil && q.Lane != nil && ctx.Err() == nil {
+		if b, lerr := q.Lane(ctx, string(l.Kind), l.ID); lerr == nil {
+			if lr, perr := parseLane(b, links.Qobuz, l); perr == nil {
+				r, err = lr, nil
+			}
+		}
+	}
 	return stampRelease(r, string(l.Kind)), err
 }
 
@@ -289,7 +300,7 @@ func qobuzToTrack(d qobuzTrack, head *qobuzAlbum) Track {
 	}
 	t := Track{Title: d.Title, Artist: d.Performer.Name, DurationMs: d.Duration * 1000,
 		TrackNumber: d.TrackNumber, DiscNumber: d.MediaNumber, Explicit: d.ParentalWarning,
-		Source: "qobuz", ReleaseDate: datePart(d.ReleaseDateOriginal)}
+		Source: "qobuz", ReleaseDate: datePart(d.ReleaseDateOriginal), QobuzID: d.ID.String()}
 	if v := strings.TrimSpace(d.Version); v != "" && !versionInTitle(d.Title, v) {
 		t.Version = v
 	}

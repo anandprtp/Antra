@@ -8,7 +8,7 @@ const RAIL = 'test_rail.cjs', CLEAN = 'test_public_clean.cjs';
 const MUT = [
   ['lib/rail.ts', 'the state is not remembered', "try { st?.setItem(RAIL_KEY, v ? '1' : '0'); }", 'try { }', RAIL],
   ['lib/rail.ts', 'folding no longer sets data-rail', 'if (v) o.root.dataset.rail = \'\';', 'if (v) {}', RAIL],
-  ['App.svelte', 'the mark folds nothing in the app', ' fold={inApp} />', ' />', RAIL],
+  ['App.svelte', 'the mark folds nothing in the app', ' fold={inApp} user=', ' user=', RAIL],
   ['components/shell/Sidebar.svelte', 'the sidebar fold button is gone', '<button class="row" onclick={toggleRail}', '<button class="row" onclick={() => {}}', RAIL],
   ['lib/rail.ts', 'the narrow default is ignored', 'let on = !!o.narrow;', 'let on = false;', RAIL],
   ['lib/rail.ts', 'the narrow default beats a stored choice', "if (v === '1' || v === '0') on = v === '1';", "if (v === '1') on = true;", RAIL],
