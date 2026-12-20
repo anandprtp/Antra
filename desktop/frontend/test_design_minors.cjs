@@ -24,5 +24,14 @@ ok('M11 Search h1 is visible', /<h1 class="t-22">\{t\('search\.title'\)\}<\/h1>/
 const st = R('views/Start/Start.svelte');
 ok('M12 Setup fills the window height', /\.fr \{[^}]*place-items: center;[^}]*min-height: calc\(100vh - var\(--title-h\)/.test(st));
 
+// Discord report: selecting text in a dialog (the post-command gate) and releasing on the backdrop closed it. A dialog
+// closes from the backdrop only when the press also started there; sabotage proves the check reads the guard.
+const dlgOk = (src) => /onpointerdown=\{\(e\) => \(fromBackdrop = e\.target === el\)\}/.test(src)
+  && /onclick=\{\(e\) => \{ if \(fromBackdrop && e\.target === el\) el\?\.close\(\); fromBackdrop = false; \}\}/.test(src);
+const dlg = R('components/ui/Dialog.svelte');
+ok('dialog: a drag that ends on the backdrop does not close it', dlgOk(dlg));
+ok('dialog: sabotage (old click-only close) is caught', !dlgOk(dlg.replace('fromBackdrop && e.target === el', 'e.target === el')));
+ok('dialog: no other backdrop click-to-close left', !/onclick=\{\(e\) => \{ if \(e\.target === el\)/.test(dlg));
+
 console.log(fail ? `design minors: ${fail} of ${n} FAILED` : `design minors: ${n}/${n} ok`);
 process.exit(fail ? 1 : 0);
