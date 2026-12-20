@@ -92,6 +92,7 @@ type AccountStatus struct {
 	TracksPerDay int    `json:"tracksPerDay"`
 	UsageKnown   bool   `json:"usageKnown"` // false when the counts could not be fetched
 	ResetsAt     string `json:"resetsAt"`   // next UTC midnight, RFC 3339
+	Username     string `json:"username"`   // the website account name (from at.json), "" when unknown
 }
 
 // accountState is created lazily so a broken config dir shows up as a sign-in error, not a crash.
@@ -256,6 +257,7 @@ func (a *App) AccountStatus() AccountStatus {
 		return st
 	}
 	st.SignedIn = true
+	st.Username = s.store.Username()
 	if err == nil {
 		st.UsageKnown = true
 		st.TracksToday, st.TracksPerDay = me.Usage.TracksToday, me.Usage.TracksPerDay

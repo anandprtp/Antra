@@ -41,5 +41,19 @@
   },
   "loading": "Loading",
   "signout": "Sign out",
-  "signout_failed": "You are signed out on this computer, but the server could not be reached, so this device may still count toward your device limit."
+  "signout_failed": "You are signed out on this computer, but the server could not be reached, so this device may still count toward your device limit.",
+  "bell": {
+    "label": "Notifications",
+    "label_new_one": "Notifications: {count} new",
+    "label_new_other": "Notifications: {count} new",
+    "title": "Notifications",
+    "clear": "Clear all",
+    "empty": "Nothing new. Finished downloads and new Antra versions show up here.",
+    "update": "Antra {version} is available. Open Settings to update.",
+    "job_done": "Finished “{name}” ({done} saved)",
+    "job_partly": "Finished “{name}” ({done} saved, {failed} failed)",
+    "sync_one": "Auto-sync added {count} new track to Downloads.",
+    "sync_other": "Auto-sync added {count} new tracks to Downloads."
+  },
+  "account": "Signed in as {name}. Open Settings"
 }

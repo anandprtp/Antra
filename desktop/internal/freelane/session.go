@@ -1,10 +1,13 @@
 package freelane
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
+	"unicode"
 )
 
 // Session is the free-lane access token, kept in session.json (0600).
@@ -66,6 +69,36 @@ func (s *Store) LoadAT() (string, error) {
 		return "", ErrSignedOut
 	}
 	return v.AT, nil
+}
+
+// Username is the website account name carried in at.json's token ("at_" + base64url(JSON payload) + "." + sig),
+// for display only: the payload is not verified here (the server does that). "" when unknown.
+func (s *Store) Username() string {
+	at, err := s.LoadAT()
+	if err != nil {
+		return ""
+	}
+	body, _, ok := strings.Cut(strings.TrimPrefix(at, "at_"), ".")
+	if !ok || len(body) > 4096 {
+		return ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(body, "="))
+	var p struct {
+		Usr string `json:"usr"`
+	}
+	if err != nil || json.Unmarshal(raw, &p) != nil {
+		return ""
+	}
+	name := strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, p.Usr))
+	if r := []rune(name); len(r) > 40 {
+		name = string(r[:40])
+	}
+	return name
 }
 
 // write is atomic (temp file + rename) and 0600: these files hold secrets.

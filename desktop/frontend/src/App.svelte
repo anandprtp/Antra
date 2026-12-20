@@ -8,7 +8,8 @@
   import Toast from './components/ui/Toast.svelte';
   import OfflineBar from './components/ui/OfflineBar.svelte';
   import UpdateBar from './components/ui/UpdateBar.svelte';
-  import { startUpdatePoll } from './lib/update';
+  import { startUpdatePoll, update } from './lib/update';
+  import { notify, fromJob, fromUpdate } from './lib/notify';
   import Palette from './components/palette/Palette.svelte';
   import { paletteShown } from './lib/palette';
   import Downloads from './views/Downloads/Downloads.svelte';
@@ -75,10 +76,12 @@
   onMount(() => {
     void refresh();
     const stopUpdates = startUpdatePoll();
+    const offBell = update.subscribe((i) => notify(fromUpdate(i))); // a new Antra release rings the bell, once per version
     downloads.start();
     const offEnd = downloads.onEnd((jobs) => {
       const busy = get(queue).jobs.some((j) => !finished(j));
       for (const j of jobs) if (sponsorWorthy(j)) jobFinished(busy); // C6-R8: a job that saved something counts; never shown during work
+      for (const j of jobs) notify(fromJob(j)); // the bell keeps finished downloads
       void refresh(); // the day's usage moved
     });
     // C6-R5: the light follows the running job's cover, else the newest finished one
@@ -97,6 +100,7 @@
         const n = syncAdded(r, seenAt);
         seenAt = r?.At ?? '';
         if (n) toast(t('shell.autosync_added', { count: n }), { action: { label: t('shell.autosync_view'), run: () => go('download') } });
+        if (n) notify({ id: 'sync:' + (r?.At ?? Date.now()), key: 'shell.bell.sync', vars: { count: n }, at: Date.now(), go: 'download' });
       } catch { /* the next tick asks again */ }
     };
     void askSync();
@@ -115,7 +119,7 @@
     const mouse = (e: MouseEvent) => { if (e.button === 3) goBack(); else if (e.button === 4) goForward(); };
     window.addEventListener('keydown', key);
     window.addEventListener('mouseup', mouse);
-    return () => { stopUpdates(); offEnd(); stopArtworkTheme(); clearInterval(timer); clearInterval(syncTimer); untip(); window.removeEventListener('keydown', key); window.removeEventListener('mouseup', mouse); };
+    return () => { stopUpdates(); offBell(); offEnd(); stopArtworkTheme(); clearInterval(timer); clearInterval(syncTimer); untip(); window.removeEventListener('keydown', key); window.removeEventListener('mouseup', mouse); };
   });
 </script>
 
@@ -123,7 +127,7 @@
   <p class="wait t-14 ink-3" role="status">{t('shell.loading')}</p>
 {:else}
   <div class="app">
-    <TitleStrip onpalette={inApp ? togglePalette : undefined} fold={inApp} />
+    <TitleStrip onpalette={inApp ? togglePalette : undefined} fold={inApp} user={inApp ? (acct.username ?? '') : undefined} />
     <div class="body">
       {#if inApp}<Sidebar downloads={waiting} />{/if}
       <div class="col">

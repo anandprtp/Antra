@@ -1,7 +1,8 @@
 <script lang="ts">
   // The 40px title strip (from Antra-GO's): drag region, history, the command palette trigger, a status slot, the
   // window buttons (only when the window is frameless). Signed out there is no palette trigger. In the app the Antra mark
-  // folds and unfolds the sidebar (lib/rail) and sits on the rail's icon axis; the community links sit top right.
+  // folds and unfolds the sidebar (lib/rail) and sits on the rail's icon axis; the community links sit top right, then
+  // (signed in, in the app: `user` is set) the notification bell and the account name, which opens Settings.
   import type { Snippet } from 'svelte';
   import Icon from '../ui/Icon.svelte';
   import Mark from './Mark.svelte';
@@ -12,8 +13,10 @@
   import { COMMUNITY } from '../../lib/links';
   import { OpenExternal } from '../../lib/api';
   import { onMount } from 'svelte';
+  import Bell from './Bell.svelte';
+  import { go } from '../../lib/route';
 
-  let { onpalette, status, fold = false }: { onpalette?: () => void; status?: Snippet; fold?: boolean } = $props();
+  let { onpalette, status, fold = false, user }: { onpalette?: () => void; status?: Snippet; fold?: boolean; user?: string } = $props();
   const foldLabel = $derived($rail ? t('shell.nav.unfold') : t('shell.nav.fold'));
   let os = $state('windows');
   let maxed = $state(false);
@@ -55,6 +58,14 @@
       <button class="icon-btn sm" aria-label={t('shell.links.' + l.id)} title={t('shell.links.' + l.id)} onclick={() => void OpenExternal(l.url).catch(() => {})}><Icon name={l.icon} size={16} /></button>
     {/each}
   </nav>
+  {#if user !== undefined}
+    <div class="me" style="--wails-draggable: no-drag">
+      <Bell />
+      {#if user}<button class="who t-14" type="button" title={t('shell.account', { name: user })} aria-label={t('shell.account', { name: user })} onclick={() => go('settings')}>
+        <Icon name="user" size={16} /><span class="nm">{user}</span>
+      </button>{/if}
+    </div>
+  {/if}
   {#if status}<div class="slot" style="--wails-draggable: no-drag">{@render status()}</div>{/if}
   {#if FRAMELESS && !mac}
     <div class="win" style="--wails-draggable: no-drag">
@@ -96,6 +107,11 @@
   kbd { font-family: inherit; padding: 1px 6px; border-radius: 6px; background: var(--raised); color: var(--ink-2); }
   .grow { flex: 1; }
   .slot { display: flex; align-items: center; }
+  .me { display: flex; align-items: center; gap: 4px; padding-left: 6px; margin-left: 2px; border-left: 1px solid var(--rule); }
+  .who { display: flex; align-items: center; gap: 6px; height: 28px; max-width: 180px; padding: 0 10px 0 8px; border-radius: var(--r-pill); color: var(--ink-2); }
+  .who:hover { background: var(--hover); color: var(--ink); }
+  .who :global(.icon) { color: var(--ink-3); flex: none; }
+  .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pad { width: 8px; flex: none; }
   .win { display: flex; height: 100%; }
   .win button { width: 46px; height: 100%; display: grid; place-items: center; color: var(--ink-2); }

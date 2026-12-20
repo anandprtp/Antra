@@ -1,6 +1,6 @@
 import { SignInStart, SignInPoll, SignOut, AccountStatus, BrowserOpenURL } from './api'
 
-export type Status = { signedIn: boolean; tracksToday: number; tracksPerDay: number; usageKnown: boolean; resetsAt: string }
+export type Status = { signedIn: boolean; tracksToday: number; tracksPerDay: number; usageKnown: boolean; resetsAt: string; username?: string }
 
 export const startSignIn = () => SignInStart()
 export const pollSignIn = (code: string) => SignInPoll(code)
