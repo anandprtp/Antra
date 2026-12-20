@@ -5411,8 +5411,8 @@
       {#if libActiveService === 'spotify'}
       {#if !config.spotify_sp_dc}
         <div class="discover-empty" style="margin-top: 24px;">
-          <div style="font-size: 36px; margin-bottom: 12px; opacity: 0.3;">
-            <img src="/icons/spotify.png" alt="{$t('app.spotify')}" style="width:40px;height:40px;object-fit:contain;opacity:0.3;" />
+          <div style="font-size: 36px; margin-bottom: 12px; opacity: 0.35; display:flex; justify-content:center;">
+            <img src="/icons/spotify.png" alt="{$t('app.spotify')}" style="width:40px;height:40px;object-fit:contain;" />
           </div>
           <p style="opacity: 0.6;">{$t('app.connect_your_spotify_account_in_settings')}</p>
           <button on:click={() => { showSettings = true; }} style="margin-top: 8px; font-size: 12px;">{$t('app.open_settings')}</button>
@@ -11218,9 +11218,9 @@
   }
 
   .lib-tab-icon-spotify {
-    background: #1DB954;
+    background: transparent;
     border-radius: 50%;
-    padding: 2px;
+    padding: 0;
   }
 
   .lib-tab-icon-apple {
