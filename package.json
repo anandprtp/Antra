@@ -1,0 +1,14 @@
+{
+  "name": "antra",
+  "private": true,
+  "version": "2.0.0",
+  "workspaces": [
+    "antra-wails/frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=antra-wails/frontend",
+    "build": "npm run build --workspace=antra-wails/frontend",
+    "preview": "npm run preview --workspace=antra-wails/frontend",
+    "lint": "npm run check --workspace=antra-wails/frontend"
+  }
+}

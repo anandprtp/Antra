@@ -1,3 +1,4 @@
+import './wails-shim'
 import './style.css'
 import App from './App.svelte'
 
