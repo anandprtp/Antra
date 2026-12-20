@@ -2,7 +2,7 @@
   // Download (C6 Task 6, from Antra-GO's Downloads family): paste links or import a playlist file, preview each release and
   // pick its tracks, then watch the persisted Go queue (C6-R1) develop job by job. Failures stay inline (C6-R3); a job's end
   // plays one sound (store.ts) and opens its summary with orphans and Export. The log panel polls only while open.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import Icon from '../../components/ui/Icon.svelte';
   import Dialog from '../../components/ui/Dialog.svelte';
@@ -15,7 +15,7 @@
   import { banner, finished, linkErrorCopy, artistPaste, createPace, createRates, nextSummary, afterClose, deleteOutcome, queueErrorCopy } from '../../lib/downloads';
   import { pickLibrary, previewLinks, pickPlaylistFile, cancelPreview, onPreviewProgress, downloadSelection, type PreviewResult, type ReleaseView } from '../../lib/account';
   import { stopPreview } from '../../lib/player.svelte';
-  import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans } from '../../lib/api';
+  import { ShowInFolder, ExportTracklist, DeleteOrphans, DismissOrphans, ClipboardGetText } from '../../lib/api';
   import { toast } from '../../lib/toast';
   import { pendingLink, pendingCmd, paletteShown } from '../../lib/palette';
   import { go } from '../../lib/route';
@@ -25,6 +25,20 @@
 
   // ── paste and preview ──
   let text = $state('');
+  let box: HTMLTextAreaElement | undefined = $state();
+
+  // v2: a right-click on the link box pastes the clipboard at the caret (a release build has no browser context menu)
+  async function pasteHere(e: MouseEvent) {
+    if (loading || !box) return;
+    e.preventDefault();
+    const clip = await ClipboardGetText().catch(() => '');
+    if (!clip) return;
+    const a = box.selectionStart ?? text.length, b = box.selectionEnd ?? text.length;
+    text = text.slice(0, a) + clip + text.slice(b);
+    await tick();
+    box.focus();
+    box.setSelectionRange(a + clip.length, a + clip.length);
+  }
   let loading = $state(false);
   let progress = $state({ Done: 0, Total: 0 });
   let releases = $state<ReleaseView[]>([]);
@@ -146,7 +160,7 @@
   <section class="paste" aria-labelledby="paste-h">
     <h2 class="sr-only" id="paste-h">{t('downloads.paste.label')}</h2>
     <div class="field">
-      <textarea bind:value={text} rows="3" spellcheck="false" placeholder={t('downloads.paste.placeholder')} aria-label={t('downloads.paste.placeholder')}
+      <textarea bind:this={box} bind:value={text} oncontextmenu={pasteHere} rows="3" spellcheck="false" placeholder={t('downloads.paste.placeholder')} aria-label={t('downloads.paste.placeholder')}
         disabled={loading} onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); preview(); } }}></textarea>
       <div class="pa">
         <span class="t-12 ink-3">{t('downloads.paste.hint')}</span>

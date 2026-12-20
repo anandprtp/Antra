@@ -7,6 +7,7 @@ const ST = 'src/views/Downloads/store.ts', TS = 'test_downloads_store.cjs';
 const T = 'test_downloads.cjs', TA = 'test_applog.cjs', TN = 'test_nohtml.cjs';
 const SAB = [
   [T, 'src/views/Downloads/Downloads.svelte', "!opened && $paletteShown ? null : nextSummary", "nextSummary", 'summary opens over the palette'],
+  [T, 'src/views/Downloads/Downloads.svelte', ' oncontextmenu={pasteHere}', '', 'right-click paste dropped'],
   [T, D, "sources: j.sources && typeof j.sources === 'object' ? j.sources : {},", "sources: {},", 'job sources dropped'],
   [T, D, "return opened ? left : left.filter(", "return true ? left : left.filter(", 'closing an auto summary opens the next one'],
   [T, D, "return opened ? left : left.filter(", "return opened ? left : [].filter(", 'an auto close drops a pending orphan decision'],

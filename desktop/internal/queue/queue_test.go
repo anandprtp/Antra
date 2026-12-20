@@ -266,6 +266,39 @@ func TestRetryMakesOneRowJob(t *testing.T) {
 	}
 }
 
+// A job whose last row is retried or dismissed leaves no empty "0 / 0 Saved" card behind.
+func TestEmptiedJobDropped(t *testing.T) {
+	allFail := func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary {
+		for _, tr := range w.Tracks {
+			ev(job.RowEvent{RowID: tr.RowID, State: "failed", Kind: "other"})
+		}
+		return job.Summary{Failed: len(w.Tracks)}
+	}
+	q, _ := open(t, &stub{fn: allFail})
+	q.Add("A", "", "album", tracks("a", 1), true, nil)
+	q.Wait()
+	if err := q.Retry(q.Snapshot().Jobs[0].Rows[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	q.Wait()
+	if sn := q.Snapshot(); len(sn.Jobs) != 1 || sn.Jobs[0].Counts.Total != 1 {
+		t.Fatalf("retry of the last row: %+v", sn.Jobs)
+	}
+	if err := q.RetryFailed(q.Snapshot().Jobs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	q.Wait()
+	if sn := q.Snapshot(); len(sn.Jobs) != 1 {
+		t.Fatalf("retry failed: %+v", sn.Jobs)
+	}
+	if err := q.Dismiss(q.Snapshot().Jobs[0].Rows[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if sn := q.Snapshot(); len(sn.Jobs) != 0 {
+		t.Fatalf("dismiss of the last row: %+v", sn.Jobs)
+	}
+}
+
 func TestDismissKeepsCounts(t *testing.T) {
 	q, _ := open(t, &stub{fn: failOne})
 	q.Add("A", "", "album", tracks("a", 3), true, nil)

@@ -267,6 +267,7 @@ const S = (jobs, extra = {}) => ({ paused: false, reason: '', reset_at: null, jo
   ok('with errors the artist is offered too', AP(['spotify:a'], 0, 1).offer === 'spotify:a');
   const dlv = fs.readFileSync(path.join(__dirname, 'src/views/Downloads/Downloads.svelte'), 'utf8');
   ok('Downloads names the skipped lines and keeps the text then', /artist_skipped', \{ count: p\.skipped \}/.test(dlv) && /if \(!p\.skipped\) text = ''/.test(dlv) && /artist_found', \{ count: p\.count \}/.test(dlv));
+  ok('right-click pastes into the link box (v2)', /oncontextmenu=\{pasteHere\}/.test(dlv) && /e\.preventDefault\(\);\r?\n\s*const clip = await ClipboardGetText\(\)/.test(dlv));
   console.log(fail ? `downloads: ${fail} of ${n} FAILED` : `downloads: ${n}/${n} ok`);
   process.exit(fail ? 1 : 0);
 })();
