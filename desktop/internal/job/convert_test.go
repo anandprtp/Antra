@@ -468,3 +468,52 @@ func TestLinkFirst(t *testing.T) {
 		}
 	}
 }
+
+// QZ-Q1: Auto takes the best master the sources reported, not the first 24-bit step; unknown keeps the ladder place.
+func TestBestMaster(t *testing.T) {
+	steps := format.Ladder(format.FLAC24, format.Options{Allow16: true})
+	lab := func(ss []format.Step) string {
+		var o []string
+		for _, s := range ss {
+			o = append(o, s.Service+":"+s.Quality)
+		}
+		return strings.Join(o, " ")
+	}
+	m := func(b, r int) freelane.Master { return freelane.Master{Bits: b, Rate: r} }
+	tail := " deezer:lossless tidal:lossless amazon:lossless qobuz:lossless netease:"
+	for _, c := range []struct {
+		q    map[string]freelane.Master
+		want string
+	}{
+		{nil, "tidal:hires qobuz:hires amazon:hires" + tail},
+		{map[string]freelane.Master{"tidal": m(24, 192000), "qobuz": m(24, 88200), "amazon": m(24, 48000)}, "tidal:hires qobuz:hires amazon:hires" + tail},
+		{map[string]freelane.Master{"tidal": m(24, 48000), "qobuz": m(24, 96000), "amazon": m(24, 192000)}, "amazon:hires qobuz:hires tidal:hires" + tail},
+		{map[string]freelane.Master{"tidal": m(16, 44100), "qobuz": m(24, 96000)}, "qobuz:hires tidal:hires amazon:hires" + tail},
+		{map[string]freelane.Master{"tidal": m(24, 0), "amazon": m(24, 48000)}, "tidal:hires qobuz:hires amazon:hires" + tail}, // rate unknown: tie
+		{map[string]freelane.Master{"qobuz": m(24, 96000), "amazon": m(24, 192000)}, "tidal:hires amazon:hires qobuz:hires" + tail},
+	} {
+		if got := lab(bestMaster(steps, c.q)); got != c.want {
+			t.Errorf("%v: %s, want %s", c.q, got, c.want)
+		}
+	}
+	if got := lab(bestMaster(linkFirst(steps, meta.Track{Source: "qobuz", QobuzID: "1"}),
+		map[string]freelane.Master{"tidal": m(24, 192000), "qobuz": m(24, 44100)})); !strings.HasPrefix(got, "tidal:hires qobuz:hires") {
+		t.Errorf("a better TIDAL master beats the Qobuz link's own edition: %s", got)
+	}
+}
+
+func TestAutoDownloadsBestMaster(t *testing.T) {
+	ff := needFF(t)
+	c, fk, lib, _ := libSetup(t)
+	fk.IDsBody = map[string]any{"tidal": "222", "qobuz": "444", "asin": "B000000001", "quality": map[string]any{
+		"tidal": map[string]any{"bit_depth": 24, "sample_rate": 48000}, "qobuz": map[string]any{"bit_depth": 24, "sample_rate": 96000},
+		"amazon": map[string]any{"bit_depth": 24, "sample_rate": 44100}}}
+	body := gen(t, ff, sine, "-ar", "96000", "-sample_fmt", "s32", "-c:a", "flac", "-f", "flac")
+	for _, s := range [][2]string{{"tidal", "222"}, {"qobuz", "444"}, {"amazon", "B000000001"}} {
+		fk.Stream(s[0], s[1], body, "audio/flac")
+	}
+	r, err := DownloadTrack(ctx, c, lib, tagged, Config{Format: format.FLAC24, FFmpeg: ff}, nil)
+	if err != nil || r.Source != "qobuz" || fk.Hits["/go/v1/free/stream/tidal/222"] != 0 || fk.Hits["/go/v1/free/ids"] != 1 {
+		t.Fatalf("%+v %v hits %v", r, err, fk.Hits)
+	}
+}

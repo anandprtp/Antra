@@ -32,8 +32,18 @@ type BadRangeError struct{ Size int64 }
 func (e *BadRangeError) Error() string        { return fmt.Sprintf("%v (size %d)", ErrBadRange, e.Size) }
 func (e *BadRangeError) Is(target error) bool { return target == ErrBadRange }
 
-// IDs are the per-source ids of one track; empty means the source does not have it.
-type IDs struct{ Deezer, Tidal, ASIN, Apple, Qobuz string }
+// IDs are the per-source ids of one track; empty means the source does not have it. Quality is the best master
+// each source reported ("tidal", "qobuz", "amazon"); a source missing from it is unknown.
+type IDs struct {
+	Deezer, Tidal, ASIN, Apple, Qobuz string
+	Quality                           map[string]Master
+}
+
+// Master is a source's best master for a track.
+type Master struct {
+	Bits int `json:"bit_depth"`
+	Rate int `json:"sample_rate"` // Hz
+}
 
 // qualities and id shapes the free gateway accepts per service (go_free.FREE_MIRRORS, _ID_RE).
 var (
@@ -83,9 +93,21 @@ func (c *Client) IDs(ctx context.Context, t meta.Track, withApple bool) (IDs, er
 		return IDs{}, statusErr(resp)
 	}
 	defer resp.Body.Close()
-	var v struct{ Deezer, Tidal, ASIN, Apple, Qobuz *string }
+	var v struct {
+		Deezer, Tidal, ASIN, Apple, Qobuz *string
+		Quality                           map[string]*Master
+	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&v); err != nil {
 		return IDs{}, err
+	}
+	var masters map[string]Master
+	for k, m := range v.Quality {
+		if m != nil && m.Bits >= 8 && m.Bits <= 32 && m.Rate >= 0 && m.Rate <= 768000 {
+			if masters == nil {
+				masters = map[string]Master{}
+			}
+			masters[k] = *m
+		}
 	}
 	s := func(p *string) string {
 		if p == nil {
@@ -93,7 +115,7 @@ func (c *Client) IDs(ctx context.Context, t meta.Track, withApple bool) (IDs, er
 		}
 		return *p
 	}
-	return IDs{s(v.Deezer), s(v.Tidal), s(v.ASIN), s(v.Apple), s(v.Qobuz)}, nil
+	return IDs{s(v.Deezer), s(v.Tidal), s(v.ASIN), s(v.Apple), s(v.Qobuz), masters}, nil
 }
 
 // Lyrics asks the gateway for Apple/Deezer lyrics. A track without a valid ISRC gets empty
@@ -201,6 +223,22 @@ func (c *Client) OpenStream(ctx context.Context, service, id, quality string, fr
 	return st, nil
 }
 
+// QobuzMeta fetches a Qobuz track, album or playlist through the gateway's Qobuz mirror, which walks its
+// accounts' regions; the app uses it when Qobuz's public API refuses the link. A 404 reads "not found".
+func (c *Client) QobuzMeta(ctx context.Context, kind, id string) ([]byte, error) {
+	re := qobuzMetaID[kind]
+	if re == nil || !re.MatchString(id) {
+		return nil, fmt.Errorf("free lane: bad Qobuz %s id", kind)
+	}
+	return c.laneMeta(ctx, "qobuz", kind, id)
+}
+
+var qobuzMetaID = map[string]*regexp.Regexp{
+	"track":    numID,
+	"album":    regexp.MustCompile(`^[0-9A-Za-z]{1,40}$`),
+	"playlist": numID,
+}
+
 var tidalMetaID = map[string]*regexp.Regexp{
 	"track":    numID,
 	"album":    numID,
@@ -214,13 +252,18 @@ func (c *Client) TidalMeta(ctx context.Context, kind, id string) ([]byte, error)
 	if re == nil || !re.MatchString(id) {
 		return nil, fmt.Errorf("free lane: bad TIDAL %s id", kind)
 	}
-	resp, err := c.Do(ctx, "GET", "/go/v1/free/tidal/"+kind+"/"+id, nil, nil)
+	return c.laneMeta(ctx, "tidal", kind, id)
+}
+
+func (c *Client) laneMeta(ctx context.Context, svc, kind, id string) ([]byte, error) {
+	resp, err := c.Do(ctx, "GET", "/go/v1/free/"+svc+"/"+kind+"/"+id, nil, nil)
 	if err != nil {
 		return nil, err
 	}
 	if resp.StatusCode == http.StatusNotFound {
 		resp.Body.Close()
-		return nil, errors.New("tidal: not found on TIDAL")
+		return nil, map[string]error{"tidal": errors.New("tidal: not found on TIDAL"),
+			"qobuz": errors.New("qobuz: not found on Qobuz")}[svc]
 	}
 	if resp.StatusCode != 200 {
 		return nil, statusErr(resp)

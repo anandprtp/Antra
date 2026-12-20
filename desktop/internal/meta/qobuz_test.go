@@ -1,6 +1,7 @@
 package meta
 
 import (
+	"errors"
 	"context"
 	"fmt"
 	"net/http"
@@ -227,5 +228,43 @@ func TestQobuzTrack(t *testing.T) {
 	r, err := s.loader(t).Load(context.Background(), links.Link{Service: links.Qobuz, Kind: links.Track, ID: "35615398"})
 	if err != nil || len(r.Tracks) != 1 || r.Tracks[0].Title != "Flagpole Sitta" || r.Tracks[0].Album == "" || r.Tracks[0].ISRC == "" || r.Tracks[0].QobuzID == "" {
 		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+// QZ-M1: Qobuz's public API 404s some links from some countries (India); the gateway's Qobuz mirror walks regions.
+// A refusal falls back to the lane; a working API never calls it; a lane failure keeps the API's error.
+func TestQobuzLaneFallback(t *testing.T) {
+	lane := []byte(`{"title":"Estigia","artist":"Stamina","artwork_url":"https://static.qobuz.com/images/covers/a_600.jpg",
+		"date":"2024-03-01","total_tracks":2,"tracks":[{"id":"2501","title":"Uno","artists":["Stamina"],"album":"Estigia",
+		"album_id":"uq8ew5w1qak96","album_artist":"Stamina","date":"2024-03-01","isrc":"esa011234567","track_number":1,"disc_number":1,
+		"duration_ms":300000}]}`)
+	var asked []string
+	s := &qobuzServer{status: 404}
+	q := s.loader(t)
+	q.Lane = func(ctx context.Context, kind, id string) ([]byte, error) {
+		asked = append(asked, kind+"/"+id)
+		return lane, nil
+	}
+	r, err := q.Load(context.Background(), links.Link{Service: links.Qobuz, Kind: links.Album, ID: "uq8ew5w1qak96"})
+	if err != nil || r.Service != links.Qobuz || r.Title != "Estigia" || len(r.Tracks) != 1 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	tr := r.Tracks[0]
+	if tr.QobuzID != "2501" || tr.Source != "qobuz" || tr.ISRC != "ESA011234567" || tr.TrackTotal != 2 || tr.Year != 2024 {
+		t.Fatalf("track %+v", tr)
+	}
+	if len(asked) != 1 || asked[0] != "album/uq8ew5w1qak96" {
+		t.Fatalf("lane asked %v", asked)
+	}
+	ok := &qobuzServer{}
+	q2 := ok.loader(t)
+	q2.Lane = func(context.Context, string, string) ([]byte, error) { t.Fatal("lane called while the API works"); return nil, nil }
+	if _, err := q2.Load(context.Background(), links.Link{Service: links.Qobuz, Kind: links.Album, ID: "0093624915713"}); err != nil {
+		t.Fatal(err)
+	}
+	q.Lane = func(context.Context, string, string) ([]byte, error) { return nil, errors.New("qobuz: not found on Qobuz") }
+	if _, err := q.Load(context.Background(), links.Link{Service: links.Qobuz, Kind: links.Album, ID: "x"}); err == nil ||
+		!strings.Contains(err.Error(), "404") {
+		t.Fatalf("lane failure must keep the API error: %v", err)
 	}
 }

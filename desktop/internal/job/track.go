@@ -138,6 +138,43 @@ func linkFirst(steps []format.Step, t meta.Track) []format.Step {
 	return out
 }
 
+// bestMaster reorders the 24-bit gateway steps (in their own slots) by the master each source reported: more bits
+// first, then the higher sample rate when both rates are known. A source with no report keeps its ladder place
+// relative to the others, so the v2 order (Tidal, Qobuz, Amazon) still decides ties. Auto mode only.
+func bestMaster(steps []format.Step, q map[string]freelane.Master) []format.Step {
+	var at []int
+	for i, s := range steps {
+		if s.Kind == format.Gateway && s.Quality == "hires" {
+			at = append(at, i)
+		}
+	}
+	if len(at) < 2 || len(q) == 0 {
+		return steps
+	}
+	better := func(a, b format.Step) bool {
+		x, okx := q[a.Service]
+		y, oky := q[b.Service]
+		if !okx || !oky {
+			return false
+		}
+		return x.Bits > y.Bits || (x.Bits == y.Bits && x.Rate > 0 && y.Rate > 0 && x.Rate > y.Rate)
+	}
+	hi := make([]format.Step, len(at))
+	for k, i := range at {
+		hi[k] = steps[i]
+	}
+	for i := 1; i < len(hi); i++ { // insertion sort: stable, and fine with "unknown" being neither better nor worse
+		for j := i; j > 0 && better(hi[j], hi[j-1]); j-- {
+			hi[j], hi[j-1] = hi[j-1], hi[j]
+		}
+	}
+	out := append([]format.Step(nil), steps...)
+	for k, i := range at {
+		out[i] = hi[k]
+	}
+	return out
+}
+
 func (c Config) ladderOptions() format.Options {
 	o := format.Options{Allow16: c.Allow16}
 	if len(c.DisabledSources) > 0 {
@@ -351,6 +388,16 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 			}
 		}
 		return idsErr
+	}
+	if len(cfg.SourceOrder) == 0 && validISRC { // Auto: the best master across Tidal/Qobuz/Amazon, not the first 24-bit
+		for _, s := range steps {
+			if s.Kind == format.Gateway && s.Quality == "hires" {
+				if lookup() == nil {
+					steps = bestMaster(steps, ids.Quality)
+				}
+				break
+			}
+		}
 	}
 	accept := acceptFor(cfg.Format)
 	noFF := cfg.FFmpeg == ""
