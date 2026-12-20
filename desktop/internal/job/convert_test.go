@@ -430,3 +430,41 @@ func TestALAC24KeepsDepthAndRefusesSixteen(t *testing.T) {
 		t.Fatalf("a 16-bit body passed as ALAC 24-bit: %v", err)
 	}
 }
+
+// A Qobuz link's own track id is streamed on the Qobuz step (that exact edition), no id lookup.
+func TestQobuzLinkOwnID(t *testing.T) {
+	ff := needFF(t)
+	c, fk, lib, _ := libSetup(t)
+	tr := tagged
+	tr.ISRC, tr.DeezerID, tr.Source, tr.QobuzID = "", "", "qobuz", "35615398"
+	fk.Stream("qobuz", "35615398", gen(t, ff, sine, "-c:a", "flac", "-f", "flac"), "audio/flac")
+	r, err := DownloadTrack(ctx, c, lib, tr, Config{Format: format.FLAC16, FFmpeg: ff}, nil)
+	if err != nil || r.Source != "qobuz" || fk.Hits["/go/v1/free/ids"] != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+// A Qobuz or Amazon link's service goes first in each quality tier (v2 pinned it); 24-bit steps stay before 16-bit.
+func TestLinkFirst(t *testing.T) {
+	steps := format.Ladder(format.FLAC24, format.Options{Allow16: true})
+	lab := func(ss []format.Step) string {
+		var o []string
+		for _, s := range ss {
+			o = append(o, s.Service+":"+s.Quality)
+		}
+		return strings.Join(o, " ")
+	}
+	for _, c := range []struct {
+		tr   meta.Track
+		want string
+	}{
+		{meta.Track{Source: "qobuz", QobuzID: "1"}, "qobuz:hires tidal:hires amazon:hires qobuz:lossless deezer:lossless tidal:lossless amazon:lossless netease:"},
+		{meta.Track{Source: "amazon", AmazonASIN: "B000000001"}, "amazon:hires tidal:hires qobuz:hires amazon:lossless deezer:lossless tidal:lossless qobuz:lossless netease:"},
+		{meta.Track{Source: "qobuz"}, lab(steps)},
+		{meta.Track{Source: "spotify"}, lab(steps)},
+	} {
+		if got := lab(linkFirst(steps, c.tr)); got != c.want {
+			t.Errorf("%s: %s, want %s", c.tr.Source, got, c.want)
+		}
+	}
+}

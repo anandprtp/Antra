@@ -111,6 +111,33 @@ func (c Config) chain() (steps []format.Step, reasons []string) {
 	return steps, reasons
 }
 
+// linkFirst puts the service a link came from first within each quality tier when the track carries that service's
+// own id (a Qobuz or Amazon link): the exact edition the user pasted, as v2 pinned the link's adapter, without
+// trading a 24-bit step for its 16-bit one. Auto mode only.
+func linkFirst(steps []format.Step, t meta.Track) []format.Step {
+	svc := map[bool]string{true: t.Source}[(t.Source == "qobuz" && t.QobuzID != "") || (t.Source == "amazon" && t.AmazonASIN != "")]
+	if svc == "" {
+		return steps
+	}
+	own := func(s format.Step) bool { return s.Kind == format.Gateway && s.Service == svc }
+	out, placed := make([]format.Step, 0, len(steps)), map[int]bool{}
+	for i, s := range steps {
+		if own(s) {
+			if !placed[i] {
+				out, placed[i] = append(out, s), true
+			}
+			continue
+		}
+		for k, o := range steps { // the link's step of this tier goes before it
+			if own(o) && !placed[k] && o.Quality == s.Quality {
+				out, placed[k] = append(out, o), true
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
 func (c Config) ladderOptions() format.Options {
 	o := format.Options{Allow16: c.Allow16}
 	if len(c.DisabledSources) > 0 {
@@ -295,6 +322,9 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 		}
 	}()
 	steps, skipped := cfg.chain()
+	if len(cfg.SourceOrder) == 0 {
+		steps = linkFirst(steps, t)
+	}
 	if len(steps) == 0 {
 		if len(skipped) == 0 {
 			skipped = []string{allOffNote}
@@ -374,6 +404,8 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 				id = t.DeezerID
 			case "amazon":
 				id = t.AmazonASIN
+			case "qobuz":
+				id = t.QobuzID
 			}
 			if id == "" {
 				if err := lookup(); err != nil && !errors.Is(err, freelane.ErrNoISRC) {

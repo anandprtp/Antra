@@ -289,7 +289,7 @@ func qobuzToTrack(d qobuzTrack, head *qobuzAlbum) Track {
 	}
 	t := Track{Title: d.Title, Artist: d.Performer.Name, DurationMs: d.Duration * 1000,
 		TrackNumber: d.TrackNumber, DiscNumber: d.MediaNumber, Explicit: d.ParentalWarning,
-		Source: "qobuz", ReleaseDate: datePart(d.ReleaseDateOriginal)}
+		Source: "qobuz", ReleaseDate: datePart(d.ReleaseDateOriginal), QobuzID: d.ID.String()}
 	if v := strings.TrimSpace(d.Version); v != "" && !versionInTitle(d.Title, v) {
 		t.Version = v
 	}

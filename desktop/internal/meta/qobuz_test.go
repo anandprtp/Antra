@@ -225,7 +225,7 @@ func TestQobuzPlaylistPageFailsKeepsEarlierPages(t *testing.T) {
 func TestQobuzTrack(t *testing.T) {
 	s := &qobuzServer{}
 	r, err := s.loader(t).Load(context.Background(), links.Link{Service: links.Qobuz, Kind: links.Track, ID: "35615398"})
-	if err != nil || len(r.Tracks) != 1 || r.Tracks[0].Title != "Flagpole Sitta" || r.Tracks[0].Album == "" || r.Tracks[0].ISRC == "" {
+	if err != nil || len(r.Tracks) != 1 || r.Tracks[0].Title != "Flagpole Sitta" || r.Tracks[0].Album == "" || r.Tracks[0].ISRC == "" || r.Tracks[0].QobuzID == "" {
 		t.Fatalf("%v %+v", err, r)
 	}
 }
