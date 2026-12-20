@@ -118,7 +118,7 @@ func ladder(f Format, o Options) []Step {
 	case FLAC16:
 		return append([]Step(nil), flac16Steps...)
 	case FLAC24:
-		steps := []Step{gw("tidal", "hires"), gw("amazon", "hires"), gw("qobuz", "hires")}
+		steps := []Step{gw("tidal", "hires"), gw("qobuz", "hires"), gw("amazon", "hires")} // v2 order: Qobuz often has the higher master (24/88.2-192 vs Amazon 24/48)
 		if o.Allow16 {
 			steps = append(steps, flac16Steps...)
 		}
@@ -127,7 +127,7 @@ func ladder(f Format, o Options) []Step {
 		return append([]Step{{Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}}, flac16Steps...)
 	case ALAC24: // the 24-bit FLAC sources (converted without loss) before Apple, whose ALAC may be 16-bit:
 		// with the 16-bit fallback on, Apple first kept a 16-bit body while a 24-bit one was available
-		steps := []Step{gw("tidal", "hires"), gw("amazon", "hires"), gw("qobuz", "hires"), {Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}}
+		steps := []Step{gw("tidal", "hires"), gw("qobuz", "hires"), gw("amazon", "hires"), {Kind: Gateway, Service: "apple", Quality: "lossless", NeedsApple: true}}
 		if o.Allow16 {
 			steps = append(steps, flac16Steps...)
 		}
@@ -154,8 +154,8 @@ func ladder(f Format, o Options) []Step {
 	// FLAC
 	return []Step{
 		gw("tidal", "hires"),
-		gw("amazon", "hires"),
 		gw("qobuz", "hires"),
+		gw("amazon", "hires"),
 		gw("deezer", "lossless"),
 		gw("tidal", "lossless"),
 		gw("amazon", "lossless"),

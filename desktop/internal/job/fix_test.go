@@ -53,7 +53,7 @@ func TestNoFFmpegFLACOpensOnlyDeezer(t *testing.T) {
 	fk.Stream("deezer", "111", flac(5000), "audio/flac")
 	r, err := DownloadTrack(ctx, c, p, track, Config{Format: format.FLAC}, nil)
 	if err != nil || r.Source != "deezer" || streamOpens(fk) != 1 || fk.Hits["/go/v1/free/stream/deezer/111"] != 1 ||
-		r.Reasons[0] != "tidal:hires: "+needsFF || r.Reasons[1] != "amazon:hires: "+needsFF {
+		r.Reasons[0] != "tidal:hires: "+needsFF || r.Reasons[2] != "amazon:hires: "+needsFF {
 		t.Fatalf("%+v %v opens=%d", r, err, streamOpens(fk))
 	}
 }

@@ -19,8 +19,8 @@ func TestLadders(t *testing.T) {
 	}{
 		{FLAC, []Step{
 			gw("tidal", "hires"),
-			gw("amazon", "hires"),
 			gw("qobuz", "hires"),
+			gw("amazon", "hires"),
 			gw("deezer", "lossless"),
 			gw("tidal", "lossless"),
 			gw("amazon", "lossless"),
@@ -55,7 +55,7 @@ func TestLadders(t *testing.T) {
 }
 
 func TestFLAC24Ladder(t *testing.T) {
-	hires := []Step{gw("tidal", "hires"), gw("amazon", "hires"), gw("qobuz", "hires")}
+	hires := []Step{gw("tidal", "hires"), gw("qobuz", "hires"), gw("amazon", "hires")}
 	if got := Ladder(FLAC24, Options{Allow16: false}); !reflect.DeepEqual(got, hires) {
 		t.Errorf("flac24 without Allow16 = %+v, want the three hires steps", got)
 	}
