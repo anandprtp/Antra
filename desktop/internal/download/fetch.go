@@ -160,6 +160,10 @@ func Fetch(ctx context.Context, open Opener, partPath string, accept func(media.
 		opened := size
 		total := st.Total // the whole file's size (Content-Range's, for a 206), -1 if unknown
 		for {
+			if err := ctx.Err(); err != nil { // a cancel during the last chunk must not save the file
+				st.Body.Close()
+				return 0, err
+			}
 			n, rerr := st.Body.Read(buf)
 			if n > 0 {
 				if _, werr := f.Write(buf[:n]); werr != nil {
