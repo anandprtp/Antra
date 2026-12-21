@@ -9,7 +9,7 @@ Antra is now one native app. The Python engine is gone: metadata, matching, down
 
 ### Downloads
 
-- `Antra-Windows.zip`: Windows 10+. Unzip and run `Antra.exe`; keep `ffmpeg.exe` and `fpcalc.exe` next to it.
+- `Antra.exe`: Windows 10+. One file, nothing else to install.
 - `Antra-macOS.dmg`: macOS, Apple Silicon.
 - `Antra-macOS-Intel.dmg`: macOS, Intel.
 - `Antra-Linux.flatpak`: Linux, nothing else to install (`flatpak install --user ./Antra-Linux.flatpak`).
