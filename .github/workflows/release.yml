@@ -357,6 +357,11 @@ jobs:
           "$APP/Contents/MacOS/ffmpeg" -hide_banner -encoders | grep -q " flac "
           mkdir -p "$APP/Contents/Resources/licenses"
           cp desktop/frontend/public/licenses/* "$APP/Contents/Resources/licenses/"
+          # files added after `wails build` break the bundle's seal, which a downloaded app reports as "damaged";
+          # ad-hoc sign helpers then the bundle so Gatekeeper offers Open Anyway (real fix: Developer ID + notarize)
+          codesign --force --sign - "$APP/Contents/MacOS/ffmpeg" "$APP/Contents/MacOS/fpcalc"
+          codesign --force --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
       - name: Package as DMG
         run: |
           APP=$(find desktop/build/bin -maxdepth 1 -name "*.app" | head -1)
