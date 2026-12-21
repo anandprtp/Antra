@@ -104,17 +104,49 @@ jobs:
           name: ffmpeg-windows-x64
           path: ~/ffslim/out/windows-x64-full-lossless/ffmpeg.exe
 
+  # build-macos.sh smoke-tests every slice against build-scripts/smoke/, which FFmpeg-Audio does not commit:
+  # made here with the distro's full ffmpeg (a Homebrew ffmpeg on the Mac runner could leak dylibs into the build).
+  smoke-fixtures:
+    name: FFmpeg smoke fixtures
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Make the inputs smoke.sh and smoke-lossless.sh read
+        run: |
+          set -eu
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          mkdir smoke && cd smoke
+          ff() { out=$1; shift; ffmpeg -nostdin -hide_banner -loglevel error -y -f lavfi -i sine=frequency=1000:sample_rate=44100:duration=10 -ac 2 "$@" "$out"; }
+          ff sine.flac -c:a flac
+          ff sine_alac.m4a -c:a alac
+          ff sine_flac_frag.mp4 -c:a flac -strict -2 -movflags +frag_keyframe+empty_moov -f mp4
+          ff sine.mp3 -c:a libmp3lame -b:a 192k
+          ff sine_aac.m4a -c:a aac -b:a 192k
+          ff sine.opus -c:a libopus -ar 48000
+          ff sine.ogg -c:a libvorbis
+          ff sine_ac3.mp4 -c:a ac3
+          ff sine_eac3.mp4 -c:a eac3
+          ff noext_aac -c:a aac -f ipod
+          ff noext_flac -c:a flac -f flac
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-fixtures
+          path: smoke/
+
   ffmpeg-macos:
     name: FFmpeg-Audio (macOS arm64 + x86_64)
+    needs: smoke-fixtures
     runs-on: macos-15
-    env:
-      MACOSX_DEPLOYMENT_TARGET: '11.0' # clang otherwise targets the runner's own macOS, and ffmpeg would not start on older Macs
     steps:
       - uses: actions/checkout@v4
         with:
           repository: anandprtp/FFmpeg-Audio
           ref: ${{ env.FFMPEG_AUDIO_REF }}
           path: ffa
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-fixtures
+          path: ffa/build-scripts/smoke
       - uses: actions/cache@v4
         id: cache
         with:
