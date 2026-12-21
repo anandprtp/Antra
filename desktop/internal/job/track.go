@@ -115,7 +115,8 @@ func (c Config) chain() (steps []format.Step, reasons []string) {
 // own id (a Qobuz or Amazon link): the exact edition the user pasted, as v2 pinned the link's adapter, without
 // trading a 24-bit step for its 16-bit one. Auto mode only.
 func linkFirst(steps []format.Step, t meta.Track) []format.Step {
-	svc := map[bool]string{true: t.Source}[(t.Source == "qobuz" && t.QobuzID != "") || (t.Source == "amazon" && t.AmazonASIN != "")]
+	svc := map[bool]string{true: t.Source}[(t.Source == "qobuz" && t.QobuzID != "") || (t.Source == "amazon" && t.AmazonASIN != "") ||
+		(t.Source == "tidal" && t.TidalID != "")]
 	if svc == "" {
 		return steps
 	}
@@ -453,6 +454,8 @@ func DownloadTrack(ctx context.Context, c *freelane.Client, p Placer, t meta.Tra
 				id = t.AmazonASIN
 			case "qobuz":
 				id = t.QobuzID
+			case "tidal":
+				id = t.TidalID
 			}
 			if id == "" {
 				if err := lookup(); err != nil && !errors.Is(err, freelane.ErrNoISRC) {

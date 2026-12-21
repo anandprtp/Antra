@@ -115,7 +115,8 @@ func TestTidalAlbumPaged(t *testing.T) {
 		seen[tr.Title] = true
 	}
 	tr := r.Tracks[0]
-	if tr.ISRC != "USABC1900001" || tr.Explicit == nil || !*tr.Explicit || tr.Version != "Live" || tr.Title != "Song 1" {
+	if tr.ISRC != "USABC1900001" || tr.Explicit == nil || !*tr.Explicit || tr.Version != "Live" || tr.Title != "Song 1" ||
+		!tidalTrackID.MatchString(tr.TidalID) {
 		t.Fatalf("track %+v", tr)
 	}
 	if tr.Album != "Example Album" || tr.AlbumArtist != "Example Artist" || tr.ReleaseDate != "2019-04-12" || tr.Year != 2019 ||

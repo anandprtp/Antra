@@ -21,6 +21,7 @@ type Track struct {
 	YouTubeID              string // YouTube Music videoId; the only identity such a track has
 	AmazonASIN             string // the track ASIN an Amazon link carries: the Amazon step streams it without an ISRC (v2 amazon_asin)
 	QobuzID                string // the track id a Qobuz link carries: the Qobuz step streams that exact edition
+	TidalID                string // the track id a TIDAL link carries: the Tidal step streams it without an ISRC lookup
 
 	// Tag fields: filled only from what a loader's payload already carries.
 	Genres                []string

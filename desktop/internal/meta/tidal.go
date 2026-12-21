@@ -216,6 +216,9 @@ func tidalToTrack(d tidalTrack, albumArtist string) Track {
 		Explicit: d.Explicit, Source: "tidal", ReleaseDate: datePart(d.Album.ReleaseDate),
 		ArtURL: tidalImage(d.Album.Cover), AlbumID: d.Album.ID.String(), AudioTraits: d.AudioModes,
 	}
+	if id := d.ID.String(); tidalTrackID.MatchString(id) {
+		t.TidalID = id // the exact recording the link names
+	}
 	for _, a := range d.Artists {
 		if a.Name != "" {
 			t.Artists = append(t.Artists, a.Name)

@@ -100,6 +100,9 @@ func laneToTrack(d laneTrack, svc links.Service) Track {
 	if svc == links.Qobuz && qobuzTrackID.MatchString(d.ID) {
 		t.QobuzID = d.ID // the exact edition, as the direct Qobuz loader keeps it
 	}
+	if svc == links.Tidal && tidalTrackID.MatchString(d.ID) {
+		t.TidalID = d.ID
+	}
 	for _, a := range d.Artists {
 		if a = strings.TrimSpace(a); a != "" {
 			t.Artists = append(t.Artists, a)
