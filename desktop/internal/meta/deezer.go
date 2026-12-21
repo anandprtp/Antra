@@ -149,7 +149,9 @@ func (d Deezer) get(ctx context.Context, path string, v any) error {
 	if base == "" {
 		base = deezerBase
 	}
-	if err := getJSON(ctx, c, base+path, nil, v); err != nil {
+	// api.deezer.com localises names by the caller's IP (from Finland artist 5080
+	// "Various Artists" comes back "Eri esittäjiä"); this header pins English.
+	if err := getJSON(ctx, c, base+path, http.Header{"Accept-Language": {"en"}}, v); err != nil {
 		return fmt.Errorf("deezer: %w", err)
 	}
 	return nil

@@ -70,7 +70,12 @@ func TestDeezerAlbumAllTracks(t *testing.T) {
 	head := readJSON(t, "album.json") // embeds 2 tracks, nb_tracks 57, no next
 	mux := http.NewServeMux()
 	mux.HandleFunc("/album/53105092/tracks", pager(t, 57, 25, false))
-	mux.HandleFunc("/album/53105092", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, head) })
+	mux.HandleFunc("/album/53105092", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Accept-Language") != "en" { // else Deezer localises "Various Artists" by IP
+			t.Errorf("Accept-Language %q", r.Header.Get("Accept-Language"))
+		}
+		writeJSON(w, head)
+	})
 	r, err := deezerFor(t, mux).Load(context.Background(), links.Link{Service: links.Deezer, Kind: links.Album, ID: "53105092"})
 	if err != nil {
 		t.Fatal(err)
