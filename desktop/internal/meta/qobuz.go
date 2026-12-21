@@ -22,6 +22,7 @@ var (
 	qobuzScriptRe = regexp.MustCompile(`<script[^>]+src="([^"]+/js/[^"]+\.js)"`)
 	qobuzAppIDRe  = regexp.MustCompile(`app_id:"(\d{9})",app_secret:"`)
 	qobuzTrackID  = regexp.MustCompile(`^[0-9]{1,20}$`)
+	tidalTrackID  = qobuzTrackID // both are plain numeric track ids
 )
 
 const qobuzAppIDTTL = 6 * time.Hour

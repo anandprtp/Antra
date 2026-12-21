@@ -444,6 +444,19 @@ func TestQobuzLinkOwnID(t *testing.T) {
 	}
 }
 
+// QZ-T1: a TIDAL link streams its own track id first in Auto, even when /ids has no Tidal id (a slow Tidal lookup).
+func TestTidalLinkOwnID(t *testing.T) {
+	ff := needFF(t)
+	c, fk, lib, _ := libSetup(t)
+	tr := tagged
+	tr.DeezerID, tr.Source, tr.TidalID = "", "tidal", "21277660"
+	fk.Stream("tidal", "21277660", gen(t, ff, sine, "-ac", "2", "-ar", "96000", "-sample_fmt", "s32", "-c:a", "flac", "-f", "mp4"), "audio/mp4")
+	r, err := DownloadTrack(ctx, c, lib, tr, Config{Format: format.FLAC24, FFmpeg: ff}, nil)
+	if err != nil || r.Source != "tidal" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
 // A Qobuz or Amazon link's service goes first in each quality tier (v2 pinned it); 24-bit steps stay before 16-bit.
 func TestLinkFirst(t *testing.T) {
 	steps := format.Ladder(format.FLAC24, format.Options{Allow16: true})
@@ -460,6 +473,7 @@ func TestLinkFirst(t *testing.T) {
 	}{
 		{meta.Track{Source: "qobuz", QobuzID: "1"}, "qobuz:hires tidal:hires amazon:hires qobuz:lossless deezer:lossless tidal:lossless amazon:lossless netease:"},
 		{meta.Track{Source: "amazon", AmazonASIN: "B000000001"}, "amazon:hires tidal:hires qobuz:hires amazon:lossless deezer:lossless tidal:lossless qobuz:lossless netease:"},
+		{meta.Track{Source: "tidal", TidalID: "1"}, "tidal:hires qobuz:hires amazon:hires tidal:lossless deezer:lossless amazon:lossless qobuz:lossless netease:"},
 		{meta.Track{Source: "qobuz"}, lab(steps)},
 		{meta.Track{Source: "spotify"}, lab(steps)},
 	} {
