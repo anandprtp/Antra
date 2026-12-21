@@ -106,7 +106,9 @@ jobs:
 
   ffmpeg-macos:
     name: FFmpeg-Audio (macOS arm64 + x86_64)
-    runs-on: macos-14
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0' # clang otherwise targets the runner's own macOS, and ffmpeg would not start on older Macs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -117,10 +119,15 @@ jobs:
         id: cache
         with:
           path: ffmac
-          key: ffmpeg-audio-lossless-macos-${{ env.FFMPEG_AUDIO_REF }}
+          key: ffmpeg-audio-lossless-macos11-${{ env.FFMPEG_AUDIO_REF }}
       - name: Build (both slices, ad-hoc signed, smoke-tested by the script)
         if: steps.cache.outputs.cache-hit != 'true'
         run: PROFILE=lossless bash ffa/build-scripts/build-macos.sh ffmac
+      - name: Check both slices run on macOS 11
+        run: |
+          for s in arm64 x86_64; do
+            otool -l ffmac/$s/ffmpeg | grep -A4 LC_BUILD_VERSION | grep -E 'minos 11\.0$' || { echo "$s ffmpeg does not target macOS 11"; exit 1; }
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ffmpeg-macos-arm64
