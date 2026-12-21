@@ -1,122 +1,124 @@
+<a href="#download">
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/readme/hero-phone.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-light.svg">
+    <img src="assets/readme/hero-light.svg" width="100%" alt="Antra downloading the album La mer: the cover fills from grey to colour track by track until all nine are saved as FLAC 24/96 in Music / Claude Debussy / La mer.">
+  </picture>
+</a>
+
 <p align="center">
-  <img src="assets/antra-flow.svg" width="100%" alt="Paste a link, Antra resolves it across six sources, you get a tagged lossless file."/>
+  <strong>Antra builds your music library from links.</strong><br>
+  Paste an album, playlist or track from Spotify, Apple Music, Tidal, Qobuz, Deezer, Amazon Music, YouTube Music or SoundCloud. Antra finds a lossless copy, tags it, and files it in your music folder.
 </p>
 
 <p align="center">
-  <img src="assets/antra-showcase.svg" width="100%" alt="The Antra desktop app previewing a playlist, and the Antra website showing a live download."/>
+  <a href="#download"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="https://github.com/anandprtp/Antra-Go">Antra-GO</a> &nbsp;·&nbsp;
+  <a href="https://discord.gg/gAJ3QymUta">Discord</a> &nbsp;·&nbsp;
+  <a href="https://t.me/antraaverse">Telegram</a>
 </p>
 
-<p align="center">
-  <sub>🌐 Running live at <a href="https://antra.hoshi.cfd/">antra.hoshi.cfd</a></sub>
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/library-dark.webp">
+  <img src="assets/readme/library-light.webp" width="100%" alt="The Antra window showing Downloaded Music: a grid of album covers with titles, composers and years.">
+</picture>
 
-<p align="center">
-  <strong>A desktop music library builder that turns Spotify, YouTube Music, Apple Music, Amazon Music, Tidal, Qobuz, and Deezer links into a fully tagged local library in FLAC, ALAC, AAC, Opus or MP3.</strong>
-</p>
+Free for Windows, macOS and Linux. One app, nothing else to install.
 
-<h3 align="center">
-  Want a player too? <a href="https://github.com/anandprtp/Antra-Go">Antra-GO</a> plays lossless and hi-res, made for Antra's supporters
-</h3>
+## Download
 
-<p align="center">
-  <a href="https://github.com/anandprtp/Antra/releases"><img src="https://img.shields.io/github/v/release/anandprtp/Antra?color=0ea5e9&label=latest&style=flat-square&labelColor=0d1117"/></a>
-  <img src="https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-supported-0ea5e9?style=flat-square&labelColor=0d1117"/>
-  <a href="https://t.me/antraaverse"><img src="https://img.shields.io/badge/Community-Telegram-26A5E4?style=flat-square&labelColor=0d1117&logo=telegram&logoColor=white"/></a>
-  <a href="https://discord.com/invite/gAJ3QymUta"><img src="https://img.shields.io/badge/Community-Discord-5865F2?style=flat-square&labelColor=0d1117&logo=discord&logoColor=white"/></a>
-</p>
+| Your computer | Download |
+|:--|:--|
+| Windows 10 or 11 | [**Antra.exe**](https://github.com/anandprtp/Antra/releases/latest/download/Antra.exe) |
+| Mac with Apple silicon | [**Antra-macOS.dmg**](https://github.com/anandprtp/Antra/releases/latest/download/Antra-macOS.dmg) |
+| Mac with Intel | [**Antra-macOS-Intel.dmg**](https://github.com/anandprtp/Antra/releases/latest/download/Antra-macOS-Intel.dmg) |
+| Linux | [**Antra-Linux.AppImage**](https://github.com/anandprtp/Antra/releases/latest/download/Antra-Linux.AppImage) (needs `webkit2gtk-4.1`)<br>[**Antra-Linux.flatpak**](https://github.com/anandprtp/Antra/releases/latest/download/Antra-Linux.flatpak) (nothing else needed) |
 
-<p align="center">
-  <a href="https://github.com/anandprtp/Antra/releases">
-    <img src="https://img.shields.io/badge/⬇_Download_Latest_Release-0ea5e9?style=for-the-badge&labelColor=0d1117"/>
-  </a>
-  &nbsp;
-  <a href="FEATURES.md">
-    <img src="https://img.shields.io/badge/✦_Feature_Guide-7DD3FC?style=for-the-badge&labelColor=0d1117"/>
-  </a>
-</p>
+Downloads need a free Antra account. Antra opens your browser to sign you in, so the app never sees your password. A free account has a daily download allowance.
 
----
+<details>
+<summary><b>First launch:</b> Windows or macOS says the app is not trusted</summary>
 
-## What it is
+<br>
 
-Antra is a desktop music library manager. It helps you bring tracks into a tidy local library — automatically tagged with full metadata (title, artist, album, artwork, genre, and lyrics) and filed into a clean `Artist / Album` folder structure that works out of the box with media servers like Navidrome, Jellyfin, and Plex.
+Antra is not signed with a paid developer certificate, so your computer warns you the first time. The source code is all in this repository.
 
-Built-in themes let you set the look and feel from Settings.
+**Windows.** If SmartScreen says *Windows protected your PC*, click **More info**, then **Run anyway**.
 
-Written in Go. No Python, no setup: unzip or install and run. Sign in with a free Antra account (in your browser) and paste a link.
+**macOS.** Drag Antra to Applications and open it. When macOS says it cannot check the app, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. If macOS says the app is damaged, run this once in Terminal:
 
+```sh
+xattr -dr com.apple.quarantine /Applications/Antra.app
 ```
-Formats:  FLAC (16 or 24-bit) · ALAC · AAC · Opus · MP3
-Output:   Auto-tagged · artwork + lyrics · media-server ready
-```
 
-→ **[Feature guide](FEATURES.md)**
+**Linux.** Make the AppImage executable (`chmod +x Antra-Linux.AppImage`), or install the Flatpak with `flatpak install --user Antra-Linux.flatpak`.
 
----
+</details>
 
-## Install
+## How it works
 
-Download the build for your platform from [Releases](https://github.com/anandprtp/Antra/releases) and run it. No installation required.
+### Paste and preview
 
-| Platform | File |
-|---|---|
-| Windows 10+ | `Antra.exe` (one file, nothing else to install) |
-| macOS 12+ (Apple Silicon) | `Antra-macOS.dmg` |
-| macOS 12+ (Intel) | `Antra-macOS-Intel.dmg` |
-| Linux | `Antra-Linux.AppImage` (needs `webkit2gtk-4.1`) or `Antra-Linux.flatpak` (nothing else to install) |
+Paste one link or many. Antra shows the cover, every track and its length before anything downloads, so you can untick what you don't want. Artist links open the full discography.
 
-> **Windows Defender flag?** False positive — packaged app bundles sometimes trip AV heuristics. The full source is in this repository and is auditable.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/preview-dark.webp">
+  <img src="assets/readme/preview-light.webp" width="100%" alt="A pasted album link previewed: cover, title, composer, and nine selectable tracks with play buttons and lengths, above a Download now button.">
+</picture>
 
----
+### Download in the format you want
 
-## Quick start
+FLAC at 24-bit or 16-bit, ALAC, AAC, Opus or MP3. Antra tries the best sources for each format in turn, and each row shows where the track came from and at what quality. You can also pick the sources yourself and set their order.
 
-1. Launch Antra and sign in with your free Antra account (the app opens your browser; no password is typed into the app)
-2. Pick your music library folder
-3. Choose your preferred output format
-4. Paste one or more links, preview, and press **Download now**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-dark.webp">
+  <img src="assets/readme/download-light.webp" width="100%" alt="The download queue: five of nine tracks done, each labelled FLAC 24/96 with its source, the sixth in progress with its size.">
+</picture>
 
-> Supporters: Dolby Atmos, Qobuz downloads and the faster lanes are in **Antra-GO**, not in this free app.
+### A library that is already organised
 
-Everything is fetched, tagged, and filed into the right folder automatically.
+Every file gets its cover, tags and lyrics, and lands in an Artist / Album folder. You choose how folders and files are named. Playlists can be saved as `.m3u` files, and the playlists you track in **My Library** download their new tracks by themselves.
 
----
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/album-dark.webp">
+  <img src="assets/readme/album-light.webp" width="100%" alt="A downloaded album open in Antra: large cover, title, composer and year, Play and Shuffle buttons, and the track list with lengths.">
+</picture>
+
+### Check what you have
+
+The audio analyser draws a spectrogram of any file and tells you whether it is really lossless or was made from a lossy copy. The availability tool shows the countries where an album can be played.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tools-dark.webp">
+  <img src="assets/readme/tools-light.webp" width="100%" alt="The Tools screen: a drop zone for audio files next to two example spectrograms, one real lossless and one made from an MP3 with a flat ceiling near 16 kHz.">
+</picture>
+
+## Antra-GO
+
+[**Antra-GO**](https://github.com/anandprtp/Antra-Go) is the app for Antra's supporters. It also plays your lossless and hi-res library, and adds Dolby Atmos and faster downloads.
 
 ## Third-party software
 
-Antra ships two helper programs next to itself and runs them as separate processes:
+Antra runs two helper programs as separate processes. On Windows they are packed inside `Antra.exe`.
 
-- **ffmpeg**: an audio-only FFmpeg 9.1 build ([FFmpeg-Audio](https://github.com/anandprtp/FFmpeg-Audio)), LGPL 2.1 or later, with LAME (LGPL) and Opus (BSD). Full source and build scripts are in that repository. You can swap in your own build: put it next to Antra or set `ANTRA_FFMPEG`.
-- **fpcalc**: [Chromaprint](https://github.com/acoustid/chromaprint) 1.6.1, LGPL 2.1 or later, for the optional audio fingerprint check. Swap it the same way, or set `ANTRA_FPCALC`.
+- **ffmpeg**: an audio-only FFmpeg build ([FFmpeg-Audio](https://github.com/anandprtp/FFmpeg-Audio)), LGPL 2.1 or later, with LAME (LGPL) and Opus (BSD). The full source and build scripts are in that repository. To use your own build, put it next to Antra or set `ANTRA_FFMPEG`.
+- **fpcalc**: [Chromaprint](https://github.com/acoustid/chromaprint), LGPL 2.1 or later, for the optional audio fingerprint check. Swap it the same way, or set `ANTRA_FPCALC`.
 
-The licence texts ship with every build (`licenses/`) and are shown in **Settings → About**.
+The licence texts ship with every build and are shown in **Settings → About**.
 
----
+## Licence
 
-## Keep Antra alive
+Antra is source-available under the [Elastic License 2.0](LICENSE).
 
-Antra takes real time to maintain and improve. If it's useful to you, consider becoming a patron:
+## Support Antra
 
-<p align="center">
-  <a href="https://www.patreon.com/AntraVerse">
-    <img src="https://img.shields.io/badge/Support_on_Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Support Antra on Patreon"/>
-  </a>
-</p>
-
----
-
-> [!TIP]
-> Star the repo to get notified about new releases directly from GitHub.
-
----
+Antra takes real time to build and keep running. If it is useful to you, you can support it on [Patreon](https://www.patreon.com/AntraVerse). Starring the repository gets you notified of new releases.
 
 ## Contributing
 
-Thank you for your interest in contributing to Antra. At this time I am not actively looking for contributions, and pull requests may not be merged into the main codebase. I appreciate the thought and effort behind them regardless.
-
-If you have found a bug or have a feature idea, feel free to open an issue and I will take a look when I can.
-
----
+I am not looking for contributions at the moment, and pull requests may not be merged. If you find a bug or have an idea, [open an issue](https://github.com/anandprtp/Antra/issues) and I will look at it when I can.
 
 ## Disclaimer
 
@@ -129,20 +131,14 @@ This repository and its contents are provided strictly for educational and resea
 - The author(s) disclaim all liability for any direct, indirect, incidental, or consequential damages arising from the use or misuse of this software. Users assume all risk associated with its use.
 - If you are a copyright holder or authorised representative and believe this repository infringes upon your rights, please contact the maintainer with sufficient detail (including relevant URLs and proof of ownership). The matter will be promptly investigated and appropriate action taken, which may include removal of the referenced material.
 
----
+## Thanks
 
-## Shoutout to the Day Ones
+To the day ones who brought ideas, feedback and tested the beta builds before everyone else: [@rafaelmolivebh](https://github.com/rafaelmolivebh), [@robarnoldio](https://github.com/robarnoldio) and [@mishrabiswajit](https://github.com/mishrabiswajit).
 
-Huge thanks to these folks for bringing new ideas, feedback, and testing the beta builds before everyone else:
+Album covers in the screenshots are public-domain works from [The Metropolitan Museum of Art](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access).
 
-<p align="center">
-  <a href="https://github.com/rafaelmolivebh">@rafaelmolivebh</a> &nbsp;·&nbsp;
-  <a href="https://github.com/robarnoldio">@robarnoldio</a> &nbsp;·&nbsp;
-  <a href="https://github.com/mishrabiswajit">@mishrabiswajit</a>
-</p>
-
----
+<br>
 
 <p align="center">
-  <sub>Built with ❤️ by <a href="https://github.com/anandprtp">Hoshiyaar Singh</a> · <a href="https://github.com/anandprtp/Antra/issues">Report an Issue</a> · <a href="https://t.me/antraaverse">Telegram</a> · <a href="https://discord.gg/gAJ3QymUta">Discord</a></sub>
+  <sub>Made by <a href="https://github.com/anandprtp">Hoshiyaar Singh</a> · <a href="https://github.com/anandprtp/Antra/issues">Report an issue</a> · <a href="https://discord.gg/gAJ3QymUta">Discord</a> · <a href="https://t.me/antraaverse">Telegram</a></sub>
 </p>
