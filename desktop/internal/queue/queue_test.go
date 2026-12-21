@@ -129,6 +129,7 @@ func TestRestoreMidJob(t *testing.T) {
 	var got Work
 	s2 := &stub{fn: func(ctx context.Context, w Work, ev func(job.RowEvent)) job.Summary { got = w; return job.Summary{} }}
 	q2 := Open(p, s2.run)
+	t.Cleanup(q2.Close) // its delayed save must land before the temp dir goes
 	sn := q2.Snapshot()
 	j := sn.Jobs[0]
 	if !sn.Paused || sn.Reason != ReasonRestored || j.State != "queued" || j.Counts.Done != 4 {
