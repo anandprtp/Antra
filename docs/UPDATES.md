@@ -30,7 +30,7 @@ GitHub, a CDN or a network attacker can only withhold an update. They cannot mak
 
 | Platform | Asset the updater uses | What is replaced |
 |---|---|---|
-| Windows | `Antra.exe` (also inside `Antra-Windows.zip`) | `Antra.exe` only; `ffmpeg.exe`/`fpcalc.exe` beside it stay |
+| Windows | `Antra.exe` (ffmpeg and fpcalc embedded) | `Antra.exe`, and with it the embedded ffmpeg/fpcalc |
 | macOS arm64 / Intel | `Antra-macOS-arm64.app.tar.gz` / `Antra-macOS-Intel.app.tar.gz` | the whole `Antra.app` bundle |
 | Linux AppImage | `Antra-Linux.AppImage` | the AppImage file (`$APPIMAGE`) |
 | Linux Flatpak | none | nothing: in-app updates are **off**; Flathub updates it, and About says so |
@@ -73,7 +73,7 @@ replace the secret and stop using the old key.
 - Builds are not code-signed. The first manual download shows Windows SmartScreen or macOS Gatekeeper
   ("Open Anyway" in System Settings > Privacy & Security). A file the updater downloads carries no
   quarantine or Mark-of-the-Web flag, so updates do not prompt again.
-- Windows: only `Antra.exe` is replaced. A release that needs a newer `ffmpeg.exe` must say so in its notes.
+- Windows: `Antra.exe` carries ffmpeg and fpcalc inside it (`internal/bundled`) and unpacks them to `%LOCALAPPDATA%\Antra\bin\<hash>`, so an update brings its own ffmpeg. An `ffmpeg.exe` placed next to `Antra.exe` still wins.
 - If the user quits instead of pressing Restart now, the new version simply starts next time. The 30-second start
   check only runs on Restart now.
 

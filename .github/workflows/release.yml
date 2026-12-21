@@ -193,35 +193,33 @@ jobs:
         id: v
         shell: bash
         run: python tools/release_version.py "${{ github.ref }}" "${{ github.event.inputs.tag }}" desktop/wails.json >> "$GITHUB_OUTPUT"
-      - name: Build Wails app
-        working-directory: desktop
-        run: wails build -clean -ldflags "-X main.version=${{ steps.v.outputs.version }}"
+      # ffmpeg.exe and fpcalc.exe go INSIDE Antra.exe (internal/bundled, -tags bundled): users get one file, as with v2
       - uses: actions/download-artifact@v4
         with:
           name: ffmpeg-windows-x64
-          path: desktop/build/bin
-      - name: Bundle fpcalc and licences, package
+          path: desktop/internal/bundled/bin
+      - name: Fetch fpcalc and check the helpers
         shell: bash
         run: |
           set -eu
-          python tools/fetch_fpcalc.py --dest desktop/build/bin
-          B=desktop/build/bin
+          python tools/fetch_fpcalc.py --dest desktop/internal/bundled/bin
+          B=desktop/internal/bundled/bin
           ./$B/ffmpeg.exe -hide_banner -encoders | grep -q " flac " || { echo "bundled ffmpeg lacks flac"; exit 1; }
           ./$B/fpcalc.exe -version
-          mkdir -p pkg/Antra/licenses
-          cp $B/Antra.exe $B/ffmpeg.exe $B/fpcalc.exe pkg/Antra/
-          cp desktop/frontend/public/licenses/* pkg/Antra/licenses/
-          cp LICENSE pkg/Antra/LICENSE.txt
-          cd pkg && 7z a -tzip ../Antra-Windows.zip Antra >/dev/null
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Antra-Windows
-          path: Antra-Windows.zip
-      # The in-app updater replaces only Antra.exe (docs/UPDATES.md); also keeps old .../latest/download/Antra.exe links alive.
+      - name: Build Wails app (helpers embedded)
+        working-directory: desktop
+        run: wails build -clean -tags bundled -ldflags "-X main.version=${{ steps.v.outputs.version }}"
+      - name: Check the helpers unpack from Antra.exe
+        working-directory: desktop
+        shell: bash
+        run: |
+          set -eu
+          export LOCALAPPDATA="$RUNNER_TEMP/unpack"
+          go test -tags bundled -run TestEmbeddedHelpersRun ./internal/bundled
       - uses: actions/upload-artifact@v4
         with:
           name: Antra-Windows-exe
-          path: pkg/Antra/Antra.exe
+          path: desktop/build/bin/Antra.exe
 
   build-linux:
     name: Build Linux
@@ -428,7 +426,6 @@ jobs:
             dist/Antra-Windows-exe/Antra.exe
             dist/Antra-macOS-arm64/Antra-macOS-arm64.app.tar.gz
             dist/Antra-macOS-x86_64/Antra-macOS-Intel.app.tar.gz
-            dist/Antra-Windows/Antra-Windows.zip
             dist/Antra-Linux/Antra-Linux.AppImage
             dist/Antra-Flatpak/Antra-Linux.flatpak
             dist/Antra-macOS-arm64/Antra-macOS.dmg

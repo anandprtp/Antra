@@ -60,7 +60,7 @@ Download the build for your platform from [Releases](https://github.com/anandprt
 
 | Platform | File |
 |---|---|
-| Windows 10+ | `Antra-Windows.zip` (unzip, keep `ffmpeg.exe` and `fpcalc.exe` next to `Antra.exe`) |
+| Windows 10+ | `Antra.exe` (one file, nothing else to install) |
 | macOS 12+ (Apple Silicon) | `Antra-macOS.dmg` |
 | macOS 12+ (Intel) | `Antra-macOS-Intel.dmg` |
 | Linux | `Antra-Linux.AppImage` (needs `webkit2gtk-4.1`) or `Antra-Linux.flatpak` (nothing else to install) |

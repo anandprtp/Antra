@@ -16,12 +16,13 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/anandprtp/Antra/desktop/internal/bundled"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
 var ErrNotFound = errors.New("ffmpeg not found")
 
-// Find returns ANTRA_FFMPEG, then an ffmpeg next to the app, then PATH.
+// Find returns ANTRA_FFMPEG, then an ffmpeg next to the app, then the one inside Antra.exe, then PATH.
 func Find() (string, error) {
 	if p := os.Getenv("ANTRA_FFMPEG"); p != "" {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
@@ -37,6 +38,9 @@ func Find() (string, error) {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil
 		}
+	}
+	if p := bundled.Path(name); p != "" {
+		return p, nil
 	}
 	if p, err := exec.LookPath("ffmpeg"); err == nil {
 		return p, nil

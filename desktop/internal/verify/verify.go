@@ -25,6 +25,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/anandprtp/Antra/desktop/internal/bundled"
 	"github.com/anandprtp/Antra/desktop/internal/meta"
 )
 
@@ -73,7 +74,7 @@ func previewURLOK(u *url.URL) error {
 	return nil
 }
 
-// FindFpcalc returns ANTRA_FPCALC, then fpcalc next to the app, then PATH.
+// FindFpcalc returns ANTRA_FPCALC, then fpcalc next to the app, then the one inside Antra.exe, then PATH.
 func FindFpcalc() (string, error) {
 	if p := os.Getenv("ANTRA_FPCALC"); p != "" {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
@@ -89,6 +90,9 @@ func FindFpcalc() (string, error) {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil
 		}
+	}
+	if p := bundled.Path(name); p != "" {
+		return p, nil
 	}
 	return exec.LookPath("fpcalc")
 }
