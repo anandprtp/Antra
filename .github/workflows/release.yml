@@ -147,6 +147,11 @@ jobs:
         with:
           name: smoke-fixtures
           path: ffa/build-scripts/smoke
+      # smoke-lossless.sh's ebur128 check writes `-f null`, a muxer the slim build leaves out, so it can never pass
+      - name: Point the ebur128 smoke check at the wav muxer
+        run: |
+          sed -i '' 's/-af ebur128 -f null -/-af ebur128 -c:a pcm_f32le -f wav -y \/dev\/null/' ffa/build-scripts/smoke-lossless.sh
+          grep -q 'ebur128 -c:a pcm_f32le -f wav' ffa/build-scripts/smoke-lossless.sh
       - uses: actions/cache@v4
         id: cache
         with:
