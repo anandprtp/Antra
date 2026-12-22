@@ -19,11 +19,11 @@ Antra loads links from Spotify, Apple Music, Amazon Music, Tidal, Qobuz, Deezer,
 ```
 Source ladder (per track):
 
-  Antra free lane  →  Deezer · Tidal · Amazon Music · Apple Music
+  Antra free lane  →  Tidal · Qobuz · Amazon Music · Deezer · Apple Music
   Direct sources   →  YouTube Music (Opus/MP3 only) · JioSaavn · NetEase
 ```
 
-The free lane needs a free Antra account: sign in once from the app (it opens your browser). Downloads are counted against a daily free allowance; the app shows what is left. Supporter features (Dolby Atmos, Qobuz downloads, faster lanes) live in **Antra-GO**.
+The free lane needs a free Antra account: sign in once from the app (it opens your browser). Downloads are counted against a daily free allowance; the app shows what is left. Supporter features (Dolby Atmos, faster lanes) live in **Antra-GO**.
 
 ---
 
@@ -298,11 +298,11 @@ A lossy file from a lossless source is never accepted, and a lossy file is not r
 
 ## Platform Support
 
-No Python and no runtime to install. Each build ships `ffmpeg` (audio-only, LGPL) and `fpcalc` next to the app.
+No Python and no runtime to install. Each build ships `ffmpeg` (audio-only, LGPL) and `fpcalc`; on Windows they are packed inside `Antra.exe`.
 
 | Platform | Minimum | File |
 |---|---|---|
-| Windows | 10+ | `Antra-Windows.zip` |
+| Windows | 10+ | `Antra.exe` |
 | macOS | 11+ (Apple Silicon) | `Antra-macOS.dmg` |
 | macOS | 11+ (Intel) | `Antra-macOS-Intel.dmg` |
 | Linux | Any (with `webkit2gtk-4.1`) | `Antra-Linux.AppImage` |

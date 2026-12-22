@@ -2,10 +2,10 @@
 
 Antra is now one native app. The Python engine is gone: metadata, matching, downloading, tagging and the library all run in Go, with the same features you had in Antra 2.
 
-- **Sign in with a free Antra account** from your browser. Downloads use the Antra free lane (Deezer, Tidal, Amazon Music, Apple Music) plus YouTube Music, JioSaavn and NetEase, and the app shows what is left of your daily allowance.
+- **Sign in with a free Antra account** from your browser. Downloads use the Antra free lane (Tidal, Qobuz, Amazon Music, Deezer, Apple Music) plus YouTube Music, JioSaavn and NetEase, and the app shows what is left of your daily allowance.
 - **Everything from Antra 2:** preview before you download, the queue (survives a restart), search, Discover, artist discographies, My Library (Spotify and Apple), auto-sync for tracked playlists, History, Downloaded Music with synced lyrics, the Audio Analyzer and spectrogram, Album Availability, podcasts, themes, the command palette, every tag and naming setting.
 - **Bring your settings over:** on first start Antra offers to import your Antra 2 settings, history and tracked playlists. Your old files are not changed.
-- **Supporters:** Dolby Atmos, Qobuz downloads and the faster lanes are in **Antra-GO**.
+- **Supporters:** Dolby Atmos and the faster lanes are in **Antra-GO**.
 
 ### Downloads
 
@@ -14,9 +14,9 @@ Antra is now one native app. The Python engine is gone: metadata, matching, down
 - `Antra-macOS-Intel.dmg`: macOS, Intel.
 - `Antra-Linux.flatpak`: Linux, nothing else to install (`flatpak install --user ./Antra-Linux.flatpak`).
 - `Antra-Linux.AppImage`: Linux; needs `webkit2gtk-4.1` (Ubuntu/Debian `libwebkit2gtk-4.1-0`, Arch `webkit2gtk-4.1`, Fedora `webkit2gtk4.1`).
-- `Antra.exe`, `*.app.tar.gz`, `latest.json(.sig)`: used by the in-app updater; download the zip/DMG/AppImage above instead.
+- `*.app.tar.gz`, `latest.json(.sig)`: used by the in-app updater; you do not need to download these.
 
-From 3.0 on, Antra updates itself: it checks for a new version at start and every few hours, and installs only what the release key signed (Settings > About; the Flatpak is updated by Flathub).
+From 3.0 on, Antra updates itself: it checks for a new version at start and every few hours, and installs only what the release key signed (Settings > About; the Flatpak does not update itself, so install the new file from here).
 
 <details>
 <summary>macOS first launch</summary>
