@@ -70,7 +70,7 @@ Paste one link or many. Antra shows the cover, every track and its length before
 
 ### Download in the format you want
 
-FLAC at 24-bit or 16-bit, ALAC, AAC, Opus or MP3. Antra tries the best sources for each format in turn, and each row shows where the track came from and at what quality. You can also pick the sources yourself and set their order.
+FLAC at 24-bit or 16-bit, ALAC, AAC, Opus or MP3. Antra downloads from Tidal, Qobuz, Amazon Music, Deezer and more, and tries the best sources for each format in turn, and each row shows where the track came from and at what quality. You can also pick the sources yourself and set their order.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-dark.webp">
