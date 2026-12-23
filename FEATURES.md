@@ -23,7 +23,7 @@ Source ladder (per track):
   Direct sources   →  YouTube Music (Opus/MP3 only) · JioSaavn · NetEase
 ```
 
-The free lane needs a free Antra account: sign in once from the app (it opens your browser). Downloads are counted against a daily free allowance; the app shows what is left. Supporter features (Dolby Atmos, faster lanes) live in **Antra-GO**.
+The free lane needs a free Antra account: sign in once from the app (it opens your browser). Downloads are counted against a daily free allowance; the app shows what is left. Supporter features (Dolby Atmos, up to 4 downloads at once) live in **Antra-GO**. See [Antra or Antra-GO?](README.md#antra-or-antra-go) for the full comparison.
 
 ---
 

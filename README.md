@@ -95,9 +95,24 @@ The audio analyser draws a spectrogram of any file and tells you whether it is r
   <img src="assets/readme/tools-light.webp" width="100%" alt="The Tools screen: a drop zone for audio files next to two example spectrograms, one real lossless and one made from an MP3 with a flat ceiling near 16 kHz.">
 </picture>
 
-## Antra-GO
+## Antra or Antra-GO?
 
-[**Antra-GO**](https://github.com/anandprtp/Antra-Go) is the app for Antra's supporters. It also plays your lossless and hi-res library, and adds Dolby Atmos and faster downloads.
+[**Antra-GO**](https://github.com/antraverse/Antra-Go) is the app for Antra's supporters. It also plays your lossless and hi-res library, and adds Dolby Atmos and faster downloads. Antra stays free, and it is a good choice if one track at a time is fine for you.
+
+|  | Antra (this app) | Antra-GO |
+|:--|:--|:--|
+| **Price** | Free, with a daily download allowance | For supporters on [Patreon](https://www.patreon.com/cw/AntraVerse) |
+| **Getting in** | A free Antra account; you sign in through your browser | A supporter key; one key works on three computers |
+| **Downloads at once** | One track at a time | Up to 4 at once (you pick 1 to 4) |
+| **Server accounts** | The shared free pool | Its own pools, apart from the free one (rolling out) |
+| **When it is busy** | A fair queue: you may wait up to about 25 seconds for your turn | No free-lane queue. Expected to stay fast, but not guaranteed |
+| **Status page** | [status.anandserver.cfd](https://status.anandserver.cfd/), Antra-Free tab coming | Same page, Antra-GO tab coming |
+| **Sources and quality** | Lossless and hi-res from the same music services | The same, plus Dolby Atmos and a player to listen before you keep |
+| **Open source** | Yes | No |
+
+**Why Antra-GO is faster.** Antra downloads one track at a time, and when the free lane is busy you wait your turn in a short queue. Antra-GO downloads up to four tracks at once, so albums and playlists finish sooner. It is also moving to its own server accounts, apart from the free ones, so a busy free lane does not slow it down; that split is rolling out now.
+
+Get Antra-GO on its [download page](https://go.anandserver.cfd/go/v1/get) once you have a key.
 
 ## Third-party software
 
