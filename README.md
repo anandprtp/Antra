@@ -101,8 +101,9 @@ The audio analyser draws a spectrogram of any file and tells you whether it is r
 
 |  | Antra (this app) | Antra-GO |
 |:--|:--|:--|
-| **Price** | Free, with a daily download allowance | For supporters on [Patreon](https://www.patreon.com/cw/AntraVerse) |
+| **Price** | Free | For supporters on [Patreon](https://www.patreon.com/cw/AntraVerse) |
 | **Getting in** | A free Antra account; you sign in through your browser | A supporter key; one key works on three computers |
+| **Downloads per day** | A daily allowance; the app shows what is left | Unlimited, no daily limit |
 | **Downloads at once** | One track at a time | Up to 4 at once (you pick 1 to 4) |
 | **Server accounts** | The shared free pool | Its own pools, apart from the free one (rolling out) |
 | **When it is busy** | A fair queue: you may wait up to about 25 seconds for your turn | No free-lane queue. Expected to stay fast, but not guaranteed |
@@ -111,6 +112,19 @@ The audio analyser draws a spectrogram of any file and tells you whether it is r
 | **Open source** | Yes | No |
 
 **Why Antra-GO is faster.** Antra downloads one track at a time, and when the free lane is busy you wait your turn in a short queue. Antra-GO downloads up to four tracks at once, so albums and playlists finish sooner. It is also moving to its own server accounts, apart from the free ones, so a busy free lane does not slow it down; that split is rolling out now.
+
+**Only in Antra-GO.** Antra-GO is also a full music app, so it does a lot the free app does not:
+
+- **A full player.** Play any song from the services before you keep it, with gapless playback, crossfade, loudness levelling, a 10-band equaliser, and word-timed lyrics with romanisation and translation.
+- **Dolby Atmos.** Play and keep Atmos mixes, in their own folder if you like.
+- **Hi-res upgrades.** Antra-GO looks for 24-bit versions of the 16-bit songs you kept and upgrades them.
+- **Your own account.** Use your own Deezer, TIDAL or Qobuz login if you have one.
+- **Casting.** Play to Chromecast and DLNA speakers on your network.
+- **All your computers.** Control playback from another of your computers, hand a song over, listen together, and keep your playlists, likes and settings in sync.
+- **Portable players.** Send kept songs to a Snowsky Disc, or to any player that shows up as a folder.
+- **Other apps.** A built-in OpenSubsonic server for your library, and Lidarr support as an indexer and download client.
+- **Your listening.** Hearts, 1 to 5 star ratings, smart playlists, listening stats, and scrobbling to Last.fm and ListenBrainz.
+- **On your desktop.** A tray icon, global hotkeys and Discord presence.
 
 Get Antra-GO on its [download page](https://go.anandserver.cfd/go/v1/get) once you have a key.
 
