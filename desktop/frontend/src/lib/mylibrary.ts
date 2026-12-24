@@ -158,7 +158,8 @@ export function parseTime(v: string): { h: number; m: number } | null {
 }
 
 /** Common Apple Music storefronts; Go accepts any two-letter code, so a stored one not listed is shown too.
- *  Names come from Intl.DisplayNames (English); a code it does not know shows as itself. */
+ *  Names come from Intl.DisplayNames (English); a code it does not know shows as itself.
+ *  storefronts() returns them sorted alphabetically by that name. */
 export const STOREFRONT_CODES = ['us', 'gb', 'ca', 'au', 'nz', 'ie', 'de', 'fr', 'es', 'it', 'nl', 'be', 'ch', 'at', 'se', 'no', 'dk', 'fi', 'pl', 'pt',
   'br', 'mx', 'ar', 'cl', 'co', 'in', 'jp', 'kr', 'tw', 'hk', 'sg', 'ph', 'id', 'tr', 'za', 'ae', 'sa', 'il'];
 export function countryName(code: string): string {
@@ -167,5 +168,5 @@ export function countryName(code: string): string {
 export function storefronts(cur: string): [string, string][] {
   const c = String(cur || '').toLowerCase();
   const codes = /^[a-z]{2}$/.test(c) && !STOREFRONT_CODES.includes(c) ? [...STOREFRONT_CODES, c] : STOREFRONT_CODES;
-  return codes.map((k) => [k, countryName(k)]);
+  return codes.map((k): [string, string] => [k, countryName(k)]).sort((a, b) => a[1].localeCompare(b[1], 'en'));
 }

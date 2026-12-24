@@ -141,6 +141,8 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   ok('the last day stays on', M.toggleDay(4, 2) === 4);
   ok('time round trip', M.timeValue(3, 5) === '03:05' && JSON.stringify(M.parseTime('23:59')) === '{"h":23,"m":59}' && M.parseTime('24:00') === null && M.parseTime('') === null);
   ok('a stored storefront not listed is still offered', M.storefronts('lu').some(([k, l]) => k === 'lu' && l === 'Luxembourg') && !M.storefronts('us').some(([k]) => k === 'lu'));
+  const byName = (l) => l.every(([, n], i) => i === 0 || l[i - 1][1].localeCompare(n, 'en') <= 0);
+  ok('storefronts sorted by country name, an unlisted stored one included', byName(M.storefronts('us')) && byName(M.storefronts('lu')) && M.storefronts('us')[0][1] === 'Argentina', M.storefronts('lu').map(([, n]) => n));
 
   // episodes
   const eps = [{ RowID: 'a', Title: 'Old', Date: '2024-01-02' }, { RowID: 'b', Title: 'Café talk', Date: '2025-03-01' }, { RowID: 'c', Title: 'No date' }, { RowID: 'd', Title: 'Mid', Date: '2024-06-01' }];
